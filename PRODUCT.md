@@ -26,10 +26,10 @@ they have learned, find what needs attention, and choose a focused activity.
 - **Journey** teaches countries and capitals by Subregion and ends guided
   Learning with recall. **Review** and **Strengthen** reinforce learned
   material using retained recall evidence.
-- **Playground** offers configurable recorded **Drill**, sequence-based
-  **Recite**, and **Quiz** activities for capitals, countries from capitals,
-  and land neighbours. Quiz supports retries without changing durable
-  learning progress.
+- **Playground** offers configurable recorded **Drill**, non-recording
+  **Practice**, and sequence-based **Recite**. **Quiz** covers capitals,
+  countries from capitals, and land neighbours. Quiz supports retries without
+  changing durable learning progress.
 - **Personalization** lets learners author geography order and add personal
   mnemonics in context. Settings provides a complete data export and separate
   geography order backup controls.
