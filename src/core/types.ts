@@ -15,6 +15,10 @@ export type Mode =
 
 export type AnswerMode = 'multiple-choice' | 'typing'
 
+export function isAnswerMode(value: unknown): value is AnswerMode {
+  return value === 'typing' || value === 'multiple-choice'
+}
+
 export type Direction = 'enc' | 'dec'
 
 export interface NumberStats {

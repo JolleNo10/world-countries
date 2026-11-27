@@ -5,14 +5,10 @@ import App from '@/app/App'
 import { DataMigrationGate } from '@/app/dataMigrations/DataMigrationGate'
 import { SettingsProvider } from '@/app/settings/SettingsContext'
 import { PageLayoutProvider } from '@/app/layout/PageLayoutContext'
-import { initAttempts } from '@/core/scoring/attemptStore'
 import {
   applyWorldCountriesCapitalBackfill,
   planWorldCountriesCapitalBackfill,
 } from '@/features/world-countries'
-
-// Open the standalone IndexedDB database at startup.
-initAttempts()
 
 // Recovery utilities are exposed for explicit console use in development only;
 // nothing here runs on its own.

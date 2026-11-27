@@ -1,7 +1,7 @@
-import { getDb, hasIdb, reqToPromise, txDone } from '@/core/scoring/attemptStore'
+import { getDb, hasIdb, MNEMONIC_STORE, reqToPromise, txDone } from '@/core/scoring/attemptStore'
 import type { Mnemonic, MnemonicRecord, MnemonicTargetId } from './types'
 
-export const MNEMONIC_STORE = 'mnemonics'
+export { MNEMONIC_STORE }
 
 export async function getMnemonic(targetId: MnemonicTargetId): Promise<Mnemonic | null> {
   if (!hasIdb) return null

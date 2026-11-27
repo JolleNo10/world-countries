@@ -1,6 +1,6 @@
 // User-adjustable settings (localStorage).
 
-import { readJSON, safeSet } from '@/core/storage'
+import { readString, safeSet } from '@/core/storage'
 import type {
   LearningSetMaximum,
   WorldCountriesEntityGroupId,
@@ -27,7 +27,11 @@ export interface Settings {
   worldCountriesIncludedEntityGroups: WorldCountriesEntityGroupId[]
 }
 
-const KEY = 'world-countries-settings'
+type SettingsForSerialization = Omit<Settings, 'worldCountriesIncludedEntityGroups'> & {
+  worldCountriesIncludedEntityGroups: readonly string[]
+}
+
+export const SETTINGS_STORAGE_KEY = 'world-countries-settings'
 
 export const DEFAULT_SETTINGS: Settings = {
   masteryLatencyFactor: 1.4, // ~1.7s recall — lenient enough that "not slow" counts
@@ -60,7 +64,7 @@ function normalizePersistedEntityGroupIds(value: unknown): WorldCountriesEntityG
   return [...new Set(value.filter((candidate): candidate is WorldCountriesEntityGroupId => typeof candidate === 'string'))]
 }
 
-function canonicalSettings(stored: Partial<Settings> | null): Settings {
+function canonicalSettings(stored: Partial<SettingsForSerialization> | null): Settings {
   const {
     masteryLatencyFactor,
     offlineMode,
@@ -86,10 +90,24 @@ function canonicalSettings(stored: Partial<Settings> | null): Settings {
   }
 }
 
+export function deserializeSettings(raw: string | null): Settings {
+  let stored: Partial<SettingsForSerialization> | null = null
+  try {
+    if (raw !== null) stored = JSON.parse(raw)
+  } catch {
+    // A malformed settings entry uses the normal defaults.
+  }
+  return canonicalSettings(stored)
+}
+
 export function loadSettings(): Settings {
-  return canonicalSettings(readJSON<Partial<Settings> | null>(KEY, null))
+  return deserializeSettings(readString(SETTINGS_STORAGE_KEY))
+}
+
+export function serializeSettings(settings: SettingsForSerialization): string {
+  return JSON.stringify(canonicalSettings(settings))
 }
 
 export function saveSettings(settings: Settings): void {
-  safeSet(KEY, JSON.stringify(canonicalSettings(settings)))
+  safeSet(SETTINGS_STORAGE_KEY, serializeSettings(settings))
 }

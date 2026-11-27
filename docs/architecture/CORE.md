@@ -38,8 +38,8 @@ World Countries.
   namespaces, validation, feature metadata, and backup envelopes.
 - `scoring/` supplies attempt logging, timing adjustment, round scheduling,
   and statistics helpers. `scoring/attemptStore` owns the standalone
-  `world-countries` IndexedDB connection and its schema version. Version 1
-  creates `attempts` and `mnemonics`. The attempt store also owns
+  `world-countries` IndexedDB connection and its schema version. Version 2
+  includes `attempts`, `mnemonics`, and `restoreJournal`. The attempt store also owns
   attempt-history retention and the `AttemptWriteOptions` contract. Learning
   callers may forward those options. Scoring owns their persistence policy.
 - `storage.ts` provides guarded localStorage reads/writes; it does not assign
@@ -69,6 +69,14 @@ available to the application and core.
 - `getMnemonicsOrThrow` uses the shared IndexedDB connection and propagates
   unavailable storage and read failures. `getMnemonics` remains best-effort
   and returns an empty list on failure.
+- Bulk restore accepts validated records, predicates for the caller's opaque
+  identities, and app-supplied storage writes. It checks for a pending restore,
+  replaces matching records, inserts the complete attempt history in input order
+  without retention pruning, and commits the journal in the same transaction.
+  Request errors and synchronous failures abort the replacement. Core exposes
+  strict journal read and deletion operations. The caller owns journal
+  validation, applies the strict localStorage writes, and clears the journal
+  after those writes succeed.
 - Feature-specific mastery may derive directly from retained raw attempts when
   aggregate `ItemProgress` cannot express the feature policy. The generic
   mastery policy remains available and unchanged for existing consumers.

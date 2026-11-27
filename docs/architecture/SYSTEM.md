@@ -46,9 +46,14 @@ because they add maintenance and dependency surface to the standalone app.
   persistence adapters.
 
 `src/app/dataMigrations/` owns one application-wide logical user-data version,
-its ordered migration registry, sequencing, and the required gate mounted before
-normal providers and feature composition. Normal application code mounts only
+its ordered migration registry, and the startup gate. The gate opens IndexedDB
+and completes any pending full-data restore before checking the logical version.
+It blocks normal providers and learning workflows during recovery and exposes a
+retry when recovery fails. The app mounts normal providers after recovery and
 after the persisted logical model reaches `CURRENT_DATA_MODEL_VERSION`.
+During a live restore App unmounts World Countries and its layout before
+replacement. A completed restore requires a reload so Home and all providers
+initialize from restored data.
 Registry entries may call feature-owned converters through feature root
 barrels. World Countries owns the semantics of its conversions. Future
 conversions extend the same application registry.

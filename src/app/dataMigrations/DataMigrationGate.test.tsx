@@ -1,9 +1,21 @@
 // @vitest-environment jsdom
 
-import { act, createElement } from 'react'
+import 'fake-indexeddb/auto'
+import { Blob as NodeBlob } from 'node:buffer'
+import { act, createElement, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isOverlayOpen } from '@/core/ui/overlayGuard'
+import { getAllAttemptsOrThrow } from '@/core/learning'
+import { getMnemonicsOrThrow } from '@/core/mnemonics'
+import { getDb, readPendingRestoreJournal, txDone } from '@/core/scoring/attemptStore'
+import { exportWorldCountriesData, parseWorldCountriesData } from '@/features/world-countries'
+import memoTransfer from '@/features/world-countries/memoFullDataV1.fixture.json'
+import { DEFAULT_SETTINGS, deserializeSettings, loadSettings, serializeSettings, SETTINGS_STORAGE_KEY } from '@/app/settings/settings'
+import { isAnswerMode } from '@/core/types'
+import { ANSWER_MODE_STORAGE_KEY } from '@/core/ui/useAnswerMode'
+import { IncompleteFullDataRestoreError, restoreFullData, resumeFullDataRestore } from './fullDataRestore'
+import { DATA_MODEL_VERSION_STORAGE_KEY } from './dataModelVersion'
 import { DataMigrationGate } from './DataMigrationGate'
 import type { AppDataMigration } from './migrationRunner'
 
@@ -14,13 +26,16 @@ afterEach(() => {
   act(() => root?.unmount())
   root = null
   document.body.replaceChildren()
+  localStorage.clear()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
-function renderGate(
+async function renderGate(
   storedVersion: { value: number },
   migrate: () => Promise<void>,
   writeVersion: (version: number) => void | Promise<void> = version => { storedVersion.value = version },
-): HTMLDivElement {
+): Promise<HTMLDivElement> {
   mount = document.createElement('div')
   document.body.append(mount)
   const migrations: AppDataMigration[] = [{
@@ -29,10 +44,11 @@ function renderGate(
     title: 'Test update',
     migrate,
   }]
-  act(() => {
+  await act(async () => {
     root = createRoot(mount)
     root.render(createElement(DataMigrationGate, {
       migrations,
+      resumeRestore: async () => undefined,
       readVersion: () => storedVersion.value,
       writeVersion,
       children: createElement('div', { 'data-testid': 'application-child' }, 'Application mounted'),
@@ -49,10 +65,10 @@ async function flushUpdate(button: HTMLButtonElement): Promise<void> {
 }
 
 describe('DataMigrationGate', () => {
-  it('mounts children immediately when the stored model is current', () => {
+  it('mounts children after the recovery check when the stored model is current', async () => {
     const stored = { value: 1 }
     const migrate = vi.fn(async () => undefined)
-    const view = renderGate(stored, migrate)
+    const view = await renderGate(stored, migrate)
 
     expect(view.querySelector('[data-testid="application-child"]')).not.toBeNull()
     expect(view.querySelector('[role="dialog"]')).toBeNull()
@@ -63,7 +79,7 @@ describe('DataMigrationGate', () => {
     const stored = { value: 0 }
     let resolveMigration!: () => void
     const migrate = vi.fn(() => new Promise<void>(resolve => { resolveMigration = resolve }))
-    const view = renderGate(stored, migrate)
+    const view = await renderGate(stored, migrate)
 
     expect(view.querySelector('[data-testid="application-child"]')).toBeNull()
     expect(view.querySelector('[role="dialog"]')?.textContent).toContain('Data update required')
@@ -91,7 +107,7 @@ describe('DataMigrationGate', () => {
     const migrate = vi.fn()
       .mockRejectedValueOnce(new Error('converter failed'))
       .mockResolvedValue(undefined)
-    const view = renderGate(stored, migrate)
+    const view = await renderGate(stored, migrate)
 
     await flushUpdate([...view.querySelectorAll('button')][0]!)
     expect(stored.value).toBe(0)
@@ -105,10 +121,10 @@ describe('DataMigrationGate', () => {
     expect(view.querySelector('[data-testid="application-child"]')).not.toBeNull()
   })
 
-  it('does not mount children or reset newer data', () => {
+  it('does not mount children or reset newer data', async () => {
     const stored = { value: 4 }
     const migrate = vi.fn(async () => undefined)
-    const view = renderGate(stored, migrate)
+    const view = await renderGate(stored, migrate)
 
     expect(view.querySelector('[data-testid="application-child"]')).toBeNull()
     expect(view.querySelector('h1')?.textContent).toBe('Update World Countries to continue')
@@ -126,7 +142,7 @@ describe('DataMigrationGate', () => {
       if (failWrite) throw new Error('marker quota failure')
       stored.value = version
     })
-    const view = renderGate(stored, migrate, writeVersion)
+    const view = await renderGate(stored, migrate, writeVersion)
 
     await flushUpdate([...view.querySelectorAll('button')][0]!)
     expect(migrate).toHaveBeenCalledTimes(1)
@@ -141,9 +157,9 @@ describe('DataMigrationGate', () => {
     expect(view.querySelector('[data-testid="application-child"]')).not.toBeNull()
   })
 
-  it('cannot be dismissed and keeps focus trapping and overlay registration', () => {
+  it('cannot be dismissed and keeps focus trapping and overlay registration', async () => {
     const stored = { value: 0 }
-    const view = renderGate(stored, vi.fn(async () => undefined))
+    const view = await renderGate(stored, vi.fn(async () => undefined))
     const dialog = view.querySelector<HTMLElement>('[role="dialog"]')!
     const update = view.querySelector<HTMLButtonElement>('button')!
 
@@ -161,3 +177,233 @@ describe('DataMigrationGate', () => {
     expect(document.activeElement).toBe(update)
   })
 })
+
+describe('full-data restore recovery', () => {
+  beforeEach(async () => {
+    vi.stubGlobal('Blob', NodeBlob)
+    localStorage.setItem(DATA_MODEL_VERSION_STORAGE_KEY, '1')
+    const db = await getDb()
+    const tx = db.transaction(['attempts', 'mnemonics', 'restoreJournal'], 'readwrite')
+    for (const store of tx.objectStoreNames) tx.objectStore(store).clear()
+    await txDone(tx)
+  })
+
+  it('round-trips canonical application settings and transferred state on a current origin', async () => {
+    // Match browser FileReader behavior for the Node Blobs used by fake IndexedDB.
+    vi.stubGlobal('FileReader', class {
+      result = ''
+      onload?: () => void
+
+      async readAsDataURL(blob: NodeBlob) {
+        this.result = 'data:' + blob.type + ';base64,' + Buffer.from(await blob.arrayBuffer()).toString('base64')
+        this.onload?.()
+      }
+    })
+    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({
+      masteryLatencyFactor: 2.2,
+      sessionUnmasteredShare: 0.7,
+      worldCountriesFuzzyAnswerMatching: true,
+      ignored: 'not a settings field',
+    }))
+    localStorage.setItem(ANSWER_MODE_STORAGE_KEY, 'multiple-choice')
+    localStorage.setItem('world-countries-world-metadata', 'destination order')
+    localStorage.setItem('world-countries-typing-speed', 'destination calibration')
+    localStorage.setItem('world-countries-hide-options', 'destination preference')
+    localStorage.setItem('unrelated-key', 'keep')
+
+    const backup = {
+      ...memoTransfer,
+      settings: { ...memoTransfer.settings, worldCountriesIncludedEntityGroups: ['territories', 'unknown'] },
+    }
+    await restoreFullData(parseWorldCountriesData(JSON.stringify(backup)))
+
+    expect(readFeatureStorage()).toEqual(memoTransfer.featureStorage)
+    const { answerMode, ...appSettings } = backup.settings
+    const settings = localStorage.getItem(SETTINGS_STORAGE_KEY)
+    expect(JSON.parse(settings!)).toEqual({
+      ...appSettings, masteryLatencyFactor: 2.2, sessionUnmasteredShare: 0.7,
+    })
+    expect(localStorage.getItem(ANSWER_MODE_STORAGE_KEY)).toBe(answerMode)
+    expect(localStorage.getItem('world-countries-typing-speed')).toBe('destination calibration')
+    expect(localStorage.getItem('world-countries-hide-options')).toBe('destination preference')
+    expect(localStorage.getItem('unrelated-key')).toBe('keep')
+    expect(localStorage.getItem(DATA_MODEL_VERSION_STORAGE_KEY)).toBe('1')
+    expect(await readPendingRestoreJournal()).toBeNull()
+
+    const storedMode = localStorage.getItem(ANSWER_MODE_STORAGE_KEY)
+    if (!isAnswerMode(storedMode)) throw new Error('Expected a stored answer mode')
+    const exported = await exportWorldCountriesData(1, { ...loadSettings(), answerMode: storedMode })
+    const { exportedAt: _newDate, ...actual } = JSON.parse(await exported.text())
+    const { exportedAt: _oldDate, ...expected } = backup
+    expect(actual).toEqual(expected)
+  })
+
+  it('requires the destination to complete its logical migration before replacement', async () => {
+    localStorage.removeItem(DATA_MODEL_VERSION_STORAGE_KEY)
+    await expect(restoreFullData(parseWorldCountriesData(JSON.stringify(memoTransfer))))
+      .rejects.toThrow('Complete the World Countries data update')
+    expect(await getAllAttemptsOrThrow()).toEqual([])
+    expect(await readPendingRestoreJournal()).toBeNull()
+  })
+
+  it('removes absent keys before writing larger replacement values', async () => {
+    const removeKey = 'world-countries-world-metadata'
+    localStorage.setItem(removeKey, 'old world order')
+    const setItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (this.getItem(removeKey) !== null) throw new Error('storage quota exceeded')
+      setItem.call(this, key, value)
+    })
+    const { [removeKey]: missingValue, ...otherKeys } = memoTransfer.featureStorage
+    const backup = { ...memoTransfer, featureStorage: { ...otherKeys, [removeKey]: missingValue } }
+
+    await restoreFullData(parseWorldCountriesData(JSON.stringify(backup)))
+
+    expect(readFeatureStorage()).toEqual(memoTransfer.featureStorage)
+    expect(await readPendingRestoreJournal()).toBeNull()
+  })
+
+  it('applies shrinking replacements before writes that need the freed space', async () => {
+    const shrinkingKey = 'world-countries-journey-preference'
+    localStorage.setItem(shrinkingKey, 'europe')
+    const setItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key !== shrinkingKey && this.getItem(shrinkingKey) === 'europe') throw new Error('storage quota exceeded')
+      setItem.call(this, key, value)
+    })
+
+    await restoreFullData(parseWorldCountriesData(JSON.stringify(memoTransfer)))
+
+    expect(readFeatureStorage()).toEqual(memoTransfer.featureStorage)
+    expect(await readPendingRestoreJournal()).toBeNull()
+  })
+
+  it('recovers partial localStorage writes without replaying evidence', async () => {
+    localStorage.setItem('world-countries-world-metadata', 'old world order')
+    localStorage.setItem('world-countries-continent-metadata', 'old continent order')
+    const setItem = Storage.prototype.setItem
+    const failWrite = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === 'world-countries-continent-metadata') throw new Error('storage quota exceeded')
+      setItem.call(this, key, value)
+    })
+    const data = parseWorldCountriesData(JSON.stringify(memoTransfer))
+
+    await expect(restoreFullData(data)).rejects.toBeInstanceOf(IncompleteFullDataRestoreError)
+    expect(localStorage.getItem('world-countries-world-metadata')).toBeNull()
+    expect(localStorage.getItem('world-countries-continent-metadata')).toBe('old continent order')
+    expect(await getAllAttemptsOrThrow()).toEqual(data.attempts)
+    expect(await getMnemonicsOrThrow()).toEqual(data.mnemonics)
+    expect(await readPendingRestoreJournal()).not.toBeNull()
+
+    failWrite.mockRestore()
+    const db = await getDb()
+    const transaction = vi.spyOn(db, 'transaction')
+    await resumeFullDataRestore()
+    await resumeFullDataRestore()
+
+    expect(transaction.mock.calls.filter(([, mode]) => mode === 'readwrite')).toEqual([['restoreJournal', 'readwrite']])
+    expect(await getAllAttemptsOrThrow()).toEqual(data.attempts)
+    expect(readFeatureStorage()).toEqual(memoTransfer.featureStorage)
+    expect(deserializeSettings(localStorage.getItem(SETTINGS_STORAGE_KEY))).toMatchObject({
+      masteryLatencyFactor: 1.4, sessionUnmasteredShare: 0.5,
+    })
+    expect(await readPendingRestoreJournal()).toBeNull()
+  })
+
+  it('reports an incomplete restore if the final journal deletion fails', async () => {
+    const deleteRecord = IDBObjectStore.prototype.delete
+    const failDelete = vi.spyOn(IDBObjectStore.prototype, 'delete')
+      .mockImplementation(function (this: IDBObjectStore, key) {
+        if (this.name === 'restoreJournal') throw new Error('journal deletion failed')
+        return deleteRecord.call(this, key)
+      })
+
+    await expect(restoreFullData(parseWorldCountriesData(JSON.stringify(memoTransfer))))
+      .rejects.toThrow('journal deletion failed')
+    expect(readFeatureStorage()).toEqual(memoTransfer.featureStorage)
+    expect(await readPendingRestoreJournal()).not.toBeNull()
+
+    failDelete.mockRestore()
+    await resumeFullDataRestore()
+    expect(await readPendingRestoreJournal()).toBeNull()
+  })
+
+  it('runs startup recovery before mounting the application and retries a failed write', async () => {
+    const removeItem = Storage.prototype.removeItem
+    const failRemove = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, key) {
+      if (key === 'world-countries-world-metadata') throw new Error('storage unavailable')
+      removeItem.call(this, key)
+    })
+    const data = parseWorldCountriesData(JSON.stringify(memoTransfer))
+    await expect(restoreFullData(data)).rejects.toThrow('storage unavailable')
+
+    const mountProvider = vi.fn(() => createElement('div', null, 'Providers mounted'))
+    const readVersion = vi.fn(() => Number(localStorage.getItem(DATA_MODEL_VERSION_STORAGE_KEY)))
+    const migrate = vi.fn(async () => undefined)
+    mount = document.createElement('div')
+    document.body.append(mount)
+    act(() => {
+      root = createRoot(mount)
+      root.render(createElement(StrictMode, null,
+        createElement(DataMigrationGate, {
+          readVersion,
+          migrations: [{ fromVersion: 0, toVersion: 1, title: 'Update learning data', migrate }],
+          children: createElement(mountProvider),
+        }),
+      ))
+    })
+
+    expect(mount.querySelector('[role="status"]')?.textContent).toContain('unfinished restore')
+    expect(mountProvider).not.toHaveBeenCalled()
+    await waitForGate(() => mount.querySelector('[role="alert"]') !== null)
+    expect(mount.querySelector('[role="alert"]')?.textContent).toContain('storage unavailable')
+    expect(mount.querySelector('[aria-label="Close"]')).toBeNull()
+    expect(readVersion).not.toHaveBeenCalled()
+    expect(mountProvider).not.toHaveBeenCalled()
+
+    failRemove.mockRestore()
+    act(() => mount.querySelector<HTMLButtonElement>('button')!.click())
+    expect(mountProvider).not.toHaveBeenCalled()
+    await waitForGate(() => mount.textContent === 'Providers mounted')
+
+    expect(migrate).not.toHaveBeenCalled()
+    expect(await getAllAttemptsOrThrow()).toEqual(data.attempts)
+    expect(readFeatureStorage()).toEqual(memoTransfer.featureStorage)
+    expect(await readPendingRestoreJournal()).toBeNull()
+  })
+
+  it('rejects an unexpected journal key before applying any of its writes', async () => {
+    const db = await getDb()
+    const tx = db.transaction('restoreJournal', 'readwrite')
+    const done = txDone(tx)
+    tx.objectStore('restoreJournal').add({
+      id: 'pending',
+      writes: {
+        ...memoTransfer.featureStorage,
+        [SETTINGS_STORAGE_KEY]: serializeSettings(DEFAULT_SETTINGS),
+        [ANSWER_MODE_STORAGE_KEY]: 'typing',
+        [DATA_MODEL_VERSION_STORAGE_KEY]: '0',
+      },
+    })
+    await done
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem')
+
+    await expect(resumeFullDataRestore()).rejects.toThrow('exactly the World Countries storage keys')
+    expect(setItem).not.toHaveBeenCalled()
+    expect(removeItem).not.toHaveBeenCalled()
+    expect(await readPendingRestoreJournal()).not.toBeNull()
+  })
+})
+
+function readFeatureStorage(): Record<string, string | null> {
+  return Object.fromEntries(Object.keys(memoTransfer.featureStorage).map(key => [key, localStorage.getItem(key)]))
+}
+
+async function waitForGate(isReady: () => boolean): Promise<void> {
+  const deadline = performance.now() + 2_000
+  while (!isReady()) {
+    if (performance.now() >= deadline) throw new Error('Timed out waiting for startup recovery. ' + mount.textContent)
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+  }
+}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 
 export interface PwaUpdate {
@@ -26,19 +26,21 @@ export interface PwaUpdate {
  * Auto-apply only follows checks we initiate, so a background-discovered update
  * waits for the next launch instead of reloading the user mid-drill.
  */
-export function usePwaUpdate(offlineMode: boolean): PwaUpdate {
+export function usePwaUpdate(offlineMode: boolean, suspendAutoApply = false): PwaUpdate {
   const [checking, setChecking] = useState(false)
   const [lastChecked, setLastChecked] = useState<number | null>(null)
   const [updateError, setUpdateError] = useState<string | null>(null)
 
   const registrationRef = useRef<ServiceWorkerRegistration | undefined>(undefined)
   const offlineModeRef = useRef(offlineMode)
+  const suspendAutoApplyRef = useRef(suspendAutoApply)
   const autoApplyRef = useRef(false)
 
-  // Keep the ref live so the once-created SW callbacks read the current value.
-  useEffect(() => {
+  // Service worker callbacks must see suspension as soon as the workflow unmounts.
+  useLayoutEffect(() => {
     offlineModeRef.current = offlineMode
-  }, [offlineMode])
+    suspendAutoApplyRef.current = suspendAutoApply
+  }, [offlineMode, suspendAutoApply])
 
   const {
     needRefresh: [needRefresh],
@@ -64,7 +66,7 @@ export function usePwaUpdate(offlineMode: boolean): PwaUpdate {
       // discoveries stay waiting and apply on the next launch.
       if (autoApplyRef.current) {
         autoApplyRef.current = false
-        void updateServiceWorker(true)
+        if (!suspendAutoApplyRef.current) void updateServiceWorker(true)
       }
     },
     onRegisterError(err) {

@@ -1,3 +1,22 @@
+# Restore startup and settings boundaries
+
+- Adding a feature runtime import to the low-level settings module pulled the
+  World Countries runtime tree into settings persistence. Keep that dependency
+  type-only and validate versioned transfer choices in the transfer parser.
+- Reusing a modal instance from startup checking through migration left focus
+  on the dialog after the action appeared. Remount the startup modal when
+  moving between recovery and compatibility screens so focus enters the new UI.
+- A restore test used an ID outside the canonical catalogue in a retained
+  membership fingerprint. Use a canonical optional entity when testing how the
+  membership reader interprets restored history.
+
+- Applying replacement strings in file order could exhaust quota before a
+  smaller replacement freed space. Apply removals and shrinking replacements
+  first so retry can finish when the final state fits.
+- A service worker refresh initiated before restore could reload the app while
+  recovery was active. Suppress automatic reload callbacks during restore
+  suspension and require the explicit restart after completion.
+
 # Async UI test synchronization
 
 - A single event-loop tick is not evidence that an asynchronous `FileReader` operation and its React state update have rendered. Synchronize test helpers with the expected observable DOM state, keep the asynchronous yielding inside `act(...)`, and use a timeout only as a failure guard.

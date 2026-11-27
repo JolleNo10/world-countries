@@ -1,4 +1,5 @@
 import { useState, useCallback, type CSSProperties } from 'react'
+import { flushSync } from 'react-dom'
 import { useAnswerMode } from '@/core/ui/useAnswerMode'
 import { useSettings } from '@/app/settings/SettingsContext'
 import { usePwaUpdate } from '@/app/settings/usePwaUpdate'
@@ -9,11 +10,17 @@ import { WorldCountries } from '@/features/world-countries'
 
 export default function App() {
   const [showSettings, setShowSettings] = useState(false)
+  const [restoreSuspended, setRestoreSuspended] = useState(false)
   const { mode: answerMode, toggle: toggleAnswerMode } = useAnswerMode()
   const { settings } = useSettings()
-  const pwa = usePwaUpdate(settings.offlineMode)
+  const pwa = usePwaUpdate(settings.offlineMode, restoreSuspended)
 
   const closeSettings = useCallback(() => setShowSettings(false), [])
+  const suspendForRestore = useCallback((suspended: boolean) => {
+    // Finish unmounting the workflow and its rails before starting replacement.
+    if (suspended) flushSync(() => setRestoreSuspended(true))
+    else setRestoreSuspended(false)
+  }, [])
 
   return (
     <div
@@ -29,29 +36,41 @@ export default function App() {
           <span className="text-xl shrink-0" aria-hidden="true">🌍</span>
           <span className="font-bold text-zinc-100 flex-1 truncate">World Countries</span>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <AnswerModeToggle mode={answerMode} onToggle={toggleAnswerMode} />
-            <button
-              onClick={() => setShowSettings(true)}
-              title="Settings"
-              aria-label="Settings"
-              className="flex items-center justify-center min-h-[40px] min-w-[40px] rounded-lg bg-zinc-800 border border-zinc-700 hover:border-violet-500 transition-colors text-zinc-300 hover:text-zinc-100"
-            >
-              <span aria-hidden="true">⚙️</span>
-            </button>
-          </div>
+          {!restoreSuspended && (
+            <div className="flex items-center gap-2 shrink-0">
+              <AnswerModeToggle mode={answerMode} onToggle={toggleAnswerMode} />
+              <button
+                onClick={() => setShowSettings(true)}
+                title="Settings"
+                aria-label="Settings"
+                className="flex items-center justify-center min-h-[40px] min-w-[40px] rounded-lg bg-zinc-800 border border-zinc-700 hover:border-violet-500 transition-colors text-zinc-300 hover:text-zinc-100"
+              >
+                <span aria-hidden="true">⚙️</span>
+              </button>
+            </div>
+          )}
         </div>
       </header>
 
       {/* Main content — PageLayout owns the center column + optional rails (ADR 0001). */}
       <main className="flex-1 w-full px-4 py-6">
-        <PageLayout>
-          <WorldCountries answerMode={answerMode} />
-        </PageLayout>
+        {!restoreSuspended && (
+          <PageLayout>
+            <WorldCountries answerMode={answerMode} />
+          </PageLayout>
+        )}
       </main>
 
       {/* Settings overlay */}
-      {showSettings && <SettingsOverlay onClose={closeSettings} pwa={pwa} answerMode={answerMode} />}
+      {showSettings && (
+        <SettingsOverlay
+          onClose={closeSettings}
+          pwa={pwa}
+          answerMode={answerMode}
+          onRestoreSuspensionChange={suspendForRestore}
+          onRestart={() => window.location.reload()}
+        />
+      )}
     </div>
   )
 }

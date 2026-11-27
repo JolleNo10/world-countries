@@ -1116,9 +1116,15 @@ flowchart TD
 
 - World Countries uses the independent `world-countries` IndexedDB database
   on a dedicated browser origin. `core/scoring/attemptStore.ts` owns the
-  connection and schema version 1, with `attempts` and `mnemonics` as
-  its two stores. Data moves from Memo through the explicit portable
-  transfer contract. The existing full-data export uses envelope version 1.
+  connection and schema version 2, with `attempts`, `mnemonics`, and
+  `restoreJournal`. The version 1 full-data envelope supports export and
+  replacement from either Memo or the standalone app.
+- `dataTransfer.ts` validates the envelope and supplies the recall and
+  Geography mnemonic ownership predicates to core bulk restore. It retains
+  stable recall and mnemonic identities for inactive entities alongside
+  active ones, with original evidence order, images, timestamps, and authored
+  metadata. Raw feature storage retains hidden order and membership snapshots.
+  App composition owns its settings writes, journal recovery, and restart.
 - Feature-owned persistence keys, stable IDs, and the shapes of geography
   metadata, learning milestones, membership snapshots, and activity
   preferences and progress keep their existing contracts.

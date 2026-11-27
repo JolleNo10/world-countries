@@ -1,10 +1,13 @@
-import { useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Overlay } from '@/app/layout/Overlay'
 import { readDataModelVersion, writeDataModelVersion } from './dataModelVersion'
+import { resumeFullDataRestore } from './fullDataRestore'
 import { APP_DATA_MIGRATIONS } from './migrationRegistry'
 import { getCurrentDataModelVersion, runDataMigrations, type AppDataMigration } from './migrationRunner'
 
 type GateState =
+  | { status: 'checking-restore' }
+  | { status: 'restore-error'; message: string }
   | { status: 'current' }
   | { status: 'pending' | 'running' | 'newer'; version: number }
   | { status: 'error'; version: number | null; message: string }
@@ -12,6 +15,7 @@ type GateState =
 export interface DataMigrationGateProps {
   children: ReactNode
   /** Injectable seams keep the app-owned migration lifecycle directly testable. */
+  resumeRestore?: () => Promise<void>
   migrations?: readonly AppDataMigration[]
   readVersion?: () => number
   writeVersion?: (version: number) => void | Promise<void>
@@ -32,24 +36,47 @@ function describeError(error: unknown): string {
 
 export function DataMigrationGate({
   children,
+  resumeRestore = resumeFullDataRestore,
   migrations = APP_DATA_MIGRATIONS,
   readVersion = readDataModelVersion,
   writeVersion = writeDataModelVersion,
 }: DataMigrationGateProps) {
   const currentVersion = getCurrentDataModelVersion(migrations)
-  const [state, setState] = useState<GateState>(() => {
-    try {
-      return stateForVersion(readVersion(), currentVersion)
-    } catch (error) {
-      return { status: 'error', version: null, message: describeError(error) }
-    }
-  })
+  const [state, setState] = useState<GateState>({ status: 'checking-restore' })
+  const [recoveryAttempt, setRecoveryAttempt] = useState(0)
+  const recovery = useRef<{ attempt: number; promise: Promise<void> } | null>(null)
   const running = useRef(false)
 
+  useEffect(() => {
+    if (recovery.current?.attempt !== recoveryAttempt) {
+      recovery.current = {
+        attempt: recoveryAttempt,
+        promise: Promise.resolve().then(resumeRestore),
+      }
+    }
+    let active = true
+    void recovery.current.promise.then(() => {
+      if (!active) return
+      try {
+        setState(stateForVersion(readVersion(), currentVersion))
+      } catch (error) {
+        setState({ status: 'error', version: null, message: describeError(error) })
+      }
+    }, error => {
+      if (active) setState({ status: 'restore-error', message: describeError(error) })
+    })
+    return () => { active = false }
+  }, [currentVersion, readVersion, recoveryAttempt, resumeRestore])
+
+  const retryRestore = () => {
+    setState({ status: 'checking-restore' })
+    setRecoveryAttempt(attempt => attempt + 1)
+  }
+
   const startUpdate = async () => {
-    if (running.current || state.status === 'running' || state.status === 'newer') return
+    if (running.current || (state.status !== 'pending' && state.status !== 'error')) return
     running.current = true
-    setState({ status: 'running', version: state.status === 'current' ? currentVersion : state.version ?? 0 })
+    setState({ status: 'running', version: state.version ?? 0 })
     try {
       const storedVersion = readVersion()
       const currentState = stateForVersion(storedVersion, currentVersion)
@@ -67,6 +94,34 @@ export function DataMigrationGate({
   }
 
   if (state.status === 'current') return <>{children}</>
+
+  if (state.status === 'checking-restore' || state.status === 'restore-error') {
+    return (
+      <Overlay
+        key={state.status}
+        onClose={ignoreClose}
+        dismissible={false}
+        ariaLabel="Data recovery"
+        header={<h1 className="text-lg font-semibold text-zinc-100">Data recovery</h1>}
+        maxWidth="max-w-xl"
+      >
+        {state.status === 'restore-error' ? (
+          <div className="space-y-5">
+            <p role="alert" className="text-sm leading-6 text-red-300">
+              Data recovery could not be completed. {state.message}
+            </p>
+            <button type="button" onClick={retryRestore} className="rounded-lg bg-cyan-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-cyan-500">
+              Retry recovery
+            </button>
+          </div>
+        ) : (
+          <p role="status" className="text-sm leading-6 text-zinc-300">
+            Checking for an unfinished restore. Close other World Countries tabs if this takes longer than expected.
+          </p>
+        )}
+      </Overlay>
+    )
+  }
 
   const newerData = state.status === 'newer'
   const isRunning = state.status === 'running'

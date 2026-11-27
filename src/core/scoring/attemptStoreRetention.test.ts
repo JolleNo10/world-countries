@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import 'fake-indexeddb/auto'
+import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getAllAttemptsOrThrow, recordAttemptOrThrow, type Attempt } from '@/core/learning'
 import { getMnemonic, putMnemonic } from '@/core/mnemonics'
@@ -21,6 +22,44 @@ async function addAttempts(key: string, count: number, at: number): Promise<void
 }
 
 describe('standalone attempt and mnemonic storage', () => {
+  it('upgrades a populated version 1 database in place', async () => {
+    vi.stubGlobal('indexedDB', new IDBFactory())
+    vi.resetModules()
+    try {
+      const attempt = { key: 'world-countries:shape-to-country:FO', at: 42, ok: true, ms: 101 }
+      const mnemonic = { targetId: 'geo:country-capital:FO', text: 'Written in v1', image: null, updatedAt: 41 }
+      const request = indexedDB.open('world-countries', 1)
+      request.onupgradeneeded = () => {
+        const store = request.result.createObjectStore('attempts', { keyPath: 'id', autoIncrement: true })
+        store.createIndex('by_key', 'key')
+        store.createIndex('by_at', 'at')
+        store.createIndex('by_key_at', ['key', 'at'])
+        store.add(attempt)
+        request.result.createObjectStore('mnemonics', { keyPath: 'targetId' }).add(mnemonic)
+      }
+      const original = await reqToPromise(request)
+      original.close()
+
+      const upgraded = await import('./attemptStore')
+      const database = await upgraded.getDb()
+      try {
+        expect(database.version).toBe(2)
+        const tx = database.transaction(['attempts', 'mnemonics', 'restoreJournal'])
+        expect(tx.objectStore('restoreJournal').keyPath).toBe('id')
+        expect(Array.from(tx.objectStore('attempts').indexNames)).toEqual(['by_at', 'by_key', 'by_key_at'])
+        await expect(Promise.all([
+          reqToPromise(tx.objectStore('attempts').get(1)),
+          reqToPromise(tx.objectStore('mnemonics').get(mnemonic.targetId)),
+          reqToPromise(tx.objectStore('restoreJournal').count()),
+        ])).resolves.toEqual([{ ...attempt, id: 1 }, mnemonic, 0])
+      } finally {
+        database.close()
+      }
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   afterEach(() => {
     vi.restoreAllMocks()
     localStorage.clear()
@@ -59,10 +98,10 @@ describe('standalone attempt and mnemonic storage', () => {
       const connection = getDb()
       expect(getDb()).toBe(connection)
       const db = await connection
-      expect(open.mock.calls).toEqual([['world-countries', 1]])
+      expect(open.mock.calls).toEqual([['world-countries', 2]])
       expect(db.name).toBe('world-countries')
-      expect(db.version).toBe(1)
-      expect(Array.from(db.objectStoreNames)).toEqual(['attempts', 'mnemonics'])
+      expect(db.version).toBe(2)
+      expect(Array.from(db.objectStoreNames)).toEqual(['attempts', 'mnemonics', 'restoreJournal'])
       const schema = db.transaction(['attempts', 'mnemonics'])
       const attempts = schema.objectStore('attempts')
       expect(attempts.keyPath).toBe('id')
@@ -97,7 +136,7 @@ describe('standalone attempt and mnemonic storage', () => {
       await putMnemonic(mnemonic)
       await expect(getMnemonic(mnemonic.targetId)).resolves.toEqual(mnemonic)
 
-      expect(open.mock.calls).toEqual([['world-countries', 1]])
+      expect(open.mock.calls).toEqual([['world-countries', 2]])
       expect(deleteDatabase).not.toHaveBeenCalled()
       expect(getItem).not.toHaveBeenCalled()
       expect(setItem).not.toHaveBeenCalled()

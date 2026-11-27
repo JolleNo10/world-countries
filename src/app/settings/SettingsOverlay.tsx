@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { CURRENT_DATA_MODEL_VERSION } from '@/app/dataMigrations/migrationRegistry'
+import { IncompleteFullDataRestoreError, restoreFullData, resumeFullDataRestore } from '@/app/dataMigrations/fullDataRestore'
 import type { AnswerMode } from '@/core/types'
 import { useSettings } from '@/app/settings/SettingsContext'
 import { WORLD_COUNTRIES_NEW_ITEMS_PER_SET_OPTIONS } from '@/app/settings/settings'
@@ -8,25 +9,31 @@ import { Switch } from '@/core/ui/Switch'
 import {
   exportWorldCountriesData,
   exportWorldCountriesOrder,
+  parseWorldCountriesData,
   parseWorldCountriesOrder,
   resetWorldCountriesOrder,
   restoreWorldCountriesOrder,
   WORLD_COUNTRIES_ENTITY_GROUP_DEFINITIONS,
   UN_MEMBER_COUNTRY_IDS,
 } from '@/features/world-countries'
-import type { WorldCountriesOrderBackup } from '@/features/world-countries'
+import type { ParsedWorldCountriesData, WorldCountriesOrderBackup } from '@/features/world-countries'
 import type { PwaUpdate } from '@/app/settings/usePwaUpdate'
 
 interface Props {
   onClose: () => void
   pwa: PwaUpdate
   answerMode: AnswerMode
+  onRestoreSuspensionChange: (suspended: boolean) => void
+  onRestart: () => void
 }
 
-export function SettingsOverlay({ onClose, pwa, answerMode }: Props) {
+export function SettingsOverlay({ onClose, pwa, answerMode, onRestoreSuspensionChange, onRestart }: Props) {
   const { settings, update } = useSettings()
   const [orderState, setOrderState] = useState<GeographyOrderState>({ kind: 'idle' })
   const [transferState, setTransferState] = useState<'idle' | 'exporting' | 'error'>('idle')
+  const [restoreState, setRestoreState] = useState<FullRestoreState>({ kind: 'idle' })
+  const restoreInFlight = useRef(false)
+  const completeFileInputRef = useRef<HTMLInputElement>(null)
   const orderFileInputRef = useRef<HTMLInputElement>(null)
 
   const buildLabel = (() => {
@@ -59,6 +66,50 @@ export function SettingsOverlay({ onClose, pwa, answerMode }: Props) {
     }
   }
 
+
+  const selectCompleteFile = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = selectedFile(event)
+    if (!file) return
+    setRestoreState({ kind: 'reading' })
+    let text: string
+    try {
+      text = await readFileAsText(file)
+    } catch {
+      setRestoreState({ kind: 'error', message: 'The selected file could not be read.' })
+      return
+    }
+    try {
+      setRestoreState({ kind: 'confirm', data: parseWorldCountriesData(text) })
+    } catch (error) {
+      setRestoreState({ kind: 'error', message: restoreErrorMessage(error) })
+    }
+  }
+
+  const performRestore = async (data?: ParsedWorldCountriesData) => {
+    if (restoreInFlight.current || (data && (transferState === 'exporting' || pwa.checking))) return
+    restoreInFlight.current = true
+    setRestoreState({ kind: 'restoring' })
+    try {
+      if (data) {
+        onRestoreSuspensionChange(true)
+        await restoreFullData(data)
+      } else {
+        await resumeFullDataRestore()
+      }
+      setRestoreState({ kind: 'complete' })
+    } catch (error) {
+      const message = restoreErrorMessage(error)
+      if (!data || error instanceof IncompleteFullDataRestoreError) {
+        setRestoreState({ kind: 'incomplete', message })
+      } else {
+        onRestoreSuspensionChange(false)
+        setRestoreState({ kind: 'failed', message: 'The replacement could not be saved. ' + message })
+      }
+    } finally {
+      restoreInFlight.current = false
+    }
+  }
+
   const exportOrder = () => {
     try {
       downloadBlob(exportWorldCountriesOrder(), `world-countries-order-${formatLocalDate(new Date())}.json`)
@@ -69,8 +120,7 @@ export function SettingsOverlay({ onClose, pwa, answerMode }: Props) {
   }
 
   const selectOrderFile = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.currentTarget.files?.[0]
-    event.currentTarget.value = ''
+    const file = selectedFile(event)
     if (!file) return
     setOrderState({ kind: 'reading' })
     void readFileAsText(file).then(text => {
@@ -111,6 +161,46 @@ export function SettingsOverlay({ onClose, pwa, answerMode }: Props) {
     || orderState.kind === 'importing'
     || orderState.kind === 'reset-confirm'
 
+
+  if (restoreState.kind === 'restoring' || restoreState.kind === 'incomplete' || restoreState.kind === 'complete') {
+    return (
+      <Overlay
+        key={restoreState.kind}
+        onClose={onClose}
+        dismissible={false}
+        ariaLabel="Restore World Countries data"
+        header={<h2 className="text-lg font-semibold text-zinc-100">Restore World Countries data</h2>}
+        maxWidth="max-w-xl"
+      >
+        <div className="space-y-4">
+          {restoreState.kind === 'restoring' && (
+            <p role="status" className="text-sm text-zinc-300">Restoring your data. Keep this tab open.</p>
+          )}
+          {restoreState.kind === 'complete' && (
+            <p role="status" className="text-sm text-green-300">Restore complete. Restart World Countries to open Home with your restored data.</p>
+          )}
+          {restoreState.kind === 'incomplete' && (
+            <p role="alert" className="text-sm text-red-300">
+              Your learning history and mnemonics were replaced. The remaining storage writes could not be completed. {restoreState.message}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {restoreState.kind === 'incomplete' && (
+              <button type="button" onClick={() => void performRestore()} className="rounded-lg bg-cyan-600 px-3 py-2 text-sm font-semibold text-white hover:bg-cyan-500">
+                Retry recovery
+              </button>
+            )}
+            {restoreState.kind !== 'restoring' && (
+              <button type="button" onClick={onRestart} className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm font-semibold text-zinc-100 hover:border-cyan-600">
+                Restart application
+              </button>
+            )}
+          </div>
+        </div>
+      </Overlay>
+    )
+  }
+
   return (
     <Overlay
       onClose={onClose}
@@ -119,6 +209,11 @@ export function SettingsOverlay({ onClose, pwa, answerMode }: Props) {
       maxWidth="max-w-xl"
       bodyClassName="space-y-10"
     >
+      {restoreState.kind === 'failed' && (
+        <p role="alert" className="rounded-lg border border-red-400/40 bg-red-500/10 p-4 text-sm text-red-300">
+          {restoreState.message}
+        </p>
+      )}
           <SettingsGroup label="World Countries">
           <section>
             <h3 className="font-semibold text-zinc-100">Primary Country set</h3>
@@ -211,16 +306,64 @@ export function SettingsOverlay({ onClose, pwa, answerMode }: Props) {
           <section>
             <h3 className="font-semibold text-zinc-100">Transfer World Countries data</h3>
             <p className="mt-1 text-sm text-zinc-500">
-              Export your learning history, mnemonics, custom ordering and preferences.
+              Restore or back up your learning history, mnemonics, custom ordering and preferences.
             </p>
-            <button
-              type="button"
-              onClick={exportCompleteData}
-              disabled={transferState === 'exporting'}
-              className="mt-4 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2.5 text-sm font-semibold text-zinc-300 transition-colors hover:border-cyan-600 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {transferState === 'exporting' ? 'Exporting complete data...' : 'Export complete data'}
-            </button>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={exportCompleteData}
+                disabled={transferState === 'exporting'}
+                className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2.5 text-sm font-semibold text-zinc-300 transition-colors hover:border-cyan-600 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {transferState === 'exporting' ? 'Exporting complete data...' : 'Export complete data'}
+              </button>
+              <button
+                type="button"
+                onClick={() => completeFileInputRef.current?.click()}
+                disabled={transferState === 'exporting' || restoreState.kind === 'reading' || restoreState.kind === 'confirm'}
+                className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2.5 text-sm font-semibold text-zinc-300 transition-colors hover:border-cyan-600 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                Import complete data
+              </button>
+              <input
+                ref={completeFileInputRef}
+                type="file"
+                accept=".json,application/json"
+                onChange={event => void selectCompleteFile(event)}
+                disabled={transferState === 'exporting' || restoreState.kind === 'reading' || restoreState.kind === 'confirm'}
+                className="sr-only"
+                aria-label="Import World Countries complete backup"
+              />
+            </div>
+            {restoreState.kind === 'reading' && <p role="status" className="mt-3 text-sm text-zinc-400">Reading complete backup...</p>}
+            {restoreState.kind === 'error' && <p role="alert" className="mt-3 text-sm text-red-300">{restoreState.message}</p>}
+            {restoreState.kind === 'confirm' && (
+              <div className="mt-4 space-y-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-100" role="group" aria-labelledby="full-restore-heading">
+                <h4 id="full-restore-heading" className="font-semibold">Restore complete data?</h4>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+                  <dt>Export date</dt>
+                  <dd><time dateTime={restoreState.data.exportedAt}>{new Date(restoreState.data.exportedAt).toLocaleString()}</time></dd>
+                  <dt>Attempt records</dt><dd>{restoreState.data.attempts.length}</dd>
+                  <dt>Mnemonics</dt><dd>{restoreState.data.mnemonics.length}</dd>
+                  <dt>Source data-model version</dt><dd>{restoreState.data.sourceDataModelVersion}</dd>
+                </dl>
+                <p>Your current learning history, mnemonics, order, and transferred preferences will be replaced. Export your current data first if you want to keep a backup.</p>
+                <p>Close all other World Countries tabs before restoring. Any learning session in progress will be abandoned.</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => setRestoreState({ kind: 'idle' })} className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 font-semibold text-zinc-300 hover:border-zinc-500">
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void performRestore(restoreState.data)}
+                    disabled={transferState === 'exporting' || pwa.checking}
+                    className="rounded-lg bg-amber-600 px-3 py-2 font-semibold text-white hover:bg-amber-500 disabled:opacity-50"
+                  >
+                    Restore complete data
+                  </button>
+                </div>
+              </div>
+            )}
             {transferState === 'error' && (
               <p role="alert" className="mt-2 text-sm text-red-300">
                 World Countries data could not be exported. Please try again.
@@ -377,6 +520,21 @@ export function SettingsOverlay({ onClose, pwa, answerMode }: Props) {
           </SettingsGroup>
     </Overlay>
   )
+}
+
+type FullRestoreState =
+  | { kind: 'idle' | 'reading' | 'restoring' | 'complete' }
+  | { kind: 'confirm'; data: ParsedWorldCountriesData }
+  | { kind: 'error' | 'failed' | 'incomplete'; message: string }
+
+function selectedFile(event: ChangeEvent<HTMLInputElement>): File | undefined {
+  const file = event.currentTarget.files?.[0]
+  event.currentTarget.value = ''
+  return file
+}
+
+function restoreErrorMessage(error: unknown): string {
+  return error instanceof Error && error.message ? error.message : 'An unexpected restore error occurred.'
 }
 
 type GeographyOrderState =

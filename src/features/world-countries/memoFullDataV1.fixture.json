@@ -1,0 +1,103 @@
+{
+  "feature": "world-countries",
+  "format": "full-data-transfer",
+  "version": 1,
+  "sourceDataModelVersion": 1,
+  "exportedAt": "2026-11-27T12:00:00.000Z",
+  "attempts": [
+    {
+      "itemId": "world-countries:location-to-country:XK",
+      "at": 1795694400000,
+      "ok": true,
+      "ms": "Infinity",
+      "evidenceKind": "recall",
+      "attemptType": "learning",
+      "localDate": "2026-11-26",
+      "evidence": {
+        "origin": "Memo",
+        "weights": [
+          1,
+          null,
+          true
+        ]
+      }
+    },
+    {
+      "itemId": "world-countries:shape-to-country:XK",
+      "at": 10,
+      "ok": false,
+      "ms": "-Infinity",
+      "evidenceKind": "recognition",
+      "attemptType": "drill"
+    },
+    {
+      "itemId": "world-countries:location-to-country:XK",
+      "at": 1795694400000,
+      "ok": true,
+      "ms": "Infinity",
+      "evidenceKind": "recall",
+      "attemptType": "learning",
+      "localDate": "2026-11-26",
+      "evidence": {
+        "origin": "Memo",
+        "weights": [
+          1,
+          null,
+          true
+        ]
+      }
+    },
+    {
+      "itemId": "world-countries:country-to-capital:NO",
+      "at": 20,
+      "ok": false,
+      "ms": "NaN"
+    },
+    {
+      "itemId": "world-countries:capital-to-country:NO",
+      "at": 15,
+      "ok": true,
+      "ms": 124
+    }
+  ],
+  "mnemonics": [
+    {
+      "targetId": "geo:country-capital:XK",
+      "text": "Pristina",
+      "imageDataUrl": null,
+      "imageMimeType": null,
+      "updatedAt": 42
+    },
+    {
+      "targetId": "geo:subregion:europe:balkans",
+      "text": "Subregion image",
+      "imageDataUrl": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGPYAgAAtgC1GKYl5AAAAABJRU5ErkJggg==",
+      "imageMimeType": "image/png",
+      "updatedAt": 0,
+      "countryIds": [
+        "XK",
+        "AL"
+      ],
+      "featureNote": {
+        "label": "retained"
+      }
+    }
+  ],
+  "featureStorage": {
+    "world-countries-world-metadata": null,
+    "world-countries-continent-metadata": "[{\"continentId\":\"europe\",\"subregionOrder\":[\"balkans\"],\"updatedAt\":2}]",
+    "world-countries-subregion-metadata": " [{\"subregionId\":\"balkans\",\"countryOrder\":[\"XK\",\"AL\"],\"updatedAt\":1}] ",
+    "world-countries-subregion-learning": "[{\"subregionId\":\"balkans\",\"countriesLearnedAt\":23}]",
+    "world-countries-subregion-learning-membership": "{\"balkans\":{\"current\":\"AL|BA|BG|HR|ME|MK|RS\",\"history\":{\"AL|BA|BG|HR|ME|MK|RS|XK\":{\"capitalsLearnedAt\":10}}}}",
+    "world-countries-recite-progress": "{\"version\":1,\"outcomes\":{\"countries\":{\"NO\":{\"outcome\":\"recalled\",\"completedAt\":1795694400000}}}}",
+    "world-countries-drill-preferences": "{\"subregionIds\":[\"balkans\"],\"mode\":\"countries\",\"order\":\"ordered\"}",
+    "world-countries-journey-preference": ""
+  },
+  "settings": {
+    "worldCountriesIncludedEntityGroups": [],
+    "worldCountriesFuzzyAnswerMatching": false,
+    "worldCountriesNewItemsPerSet": "all",
+    "offlineMode": true,
+    "answerMode": "typing"
+  }
+}

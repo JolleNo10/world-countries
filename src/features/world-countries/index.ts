@@ -2,7 +2,13 @@
 // docs/architecture/features/WORLD_COUNTRIES.md
 
 export { WorldCountries } from './WorldCountries'
-export { exportWorldCountriesData } from './dataTransfer'
+export {
+  commitWorldCountriesRestore,
+  exportWorldCountriesData,
+  parseWorldCountriesData,
+  parseWorldCountriesFeatureStorage,
+  type ParsedWorldCountriesData,
+} from './dataTransfer'
 export { migrateWorldCountriesAttemptProvenance } from './learning/attemptTypeMigration'
 export {
   WORLD_COUNTRIES_ENTITY_GROUP_DEFINITIONS,

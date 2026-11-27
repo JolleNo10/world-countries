@@ -21,22 +21,25 @@ feature keys or record schemas. The module that defines a key owns that state.
 ## IndexedDB: one connection and version owner
 
 `src/core/scoring/attemptStore.ts` owns the independent `world-countries`
-database and its initial IndexedDB schema version, `1`. Capabilities use its
+database and IndexedDB schema version `2`. Capabilities use its
 cached connection through `getDb()` and reuse its transaction helpers.
 
 ```mermaid
 flowchart TD
-    Owner["core/scoring/attemptStore.ts\nDB world-countries v1"] --> Attempts["attempts"]
+    Owner["core/scoring/attemptStore.ts\nDB world-countries v2"] --> Attempts["attempts"]
     Owner --> Mnemonics["mnemonics"]
+    Owner --> RestoreJournal["restoreJournal"]
     Learning["core/learning/attempts.ts"] --> Owner
     SharedMnemonic["core/mnemonics/mnemonicStore.ts"] --> Owner
 ```
 
-Schema version 1 creates exactly two object stores.
+Schema version 2 adds `restoreJournal` and retains both version 1 data stores
+and their indexes.
 
 | Store | Schema and records |
 | --- | --- |
 | `attempts` | Auto-incrementing `id` key path with `by_key` (`key`), `by_at` (`at`), and `by_key_at` (`[key, at]`) indexes. Answer evidence keeps its timestamps, latency, outcome, and optional `evidenceKind`, learner-local `localDate`, and opaque `attemptType` provenance. World Countries uses `world-countries:<skill>:<CountryId>` through `core/learning`. |
+| `restoreJournal` | `id` key path for a single pending restore containing the validated localStorage writes. Clear it after every write succeeds. |
 | `mnemonics` | `targetId` key path for records with text, image, `updatedAt`, and optional feature metadata. World Countries uses opaque `geo:*` target IDs. |
 
 Schema upgrades belong in the single `onupgradeneeded` handler. Increment
@@ -86,9 +89,11 @@ version evolves independently of the IndexedDB schema version owned by
 `src/core/scoring/attemptStore.ts` and the settings in
 `world-countries-settings`.
 
-The app gate runs registered conversions in order before normal providers
-mount. It advances the marker only after each corresponding logical migration
-succeeds, including a strict successful marker write. A failure leaves the
+The app gate completes any pending full-data restore before it reads the logical
+version or offers a registered conversion. Normal providers mount after
+recovery and logical compatibility checks succeed. The gate advances the marker
+only after the corresponding logical migration succeeds and the strict marker
+write completes. A failure leaves the
 last successfully persisted version in place, so retry resumes at that step;
 converters must be idempotent/resumable within an individual step. A stored
 version newer than the running application's current version is never
@@ -220,14 +225,17 @@ compatibility boundary before normal application composition.
   JSON family; order restore/reset replaces or clears the complete saved
   World/Continent/Subregion metadata collections and never writes mnemonics,
   progress, attempts, or app settings.
-- World Countries owns a read-only portable transfer envelope identified by
+- World Countries owns a portable transfer envelope identified by
   `feature: "world-countries"`, `format: "full-data-transfer"`, and `version: 1`.
   The format version evolves independently of the app logical data-model version
   (recorded as `sourceDataModelVersion`) and the IndexedDB schema version.
   `exportedAt` is an ISO timestamp. The export uses strict reads and fails
   if required storage or mnemonic image encoding fails.
-  Startup initializes the standalone database before this Settings action
-  uses it. Full-data import is planned for Phase 6.
+  Settings imports version 1 backups exported by Memo or the standalone
+  application with source logical data-model version 1. The feature validates
+  the entire envelope and decodes mnemonic images before confirmation and
+  persistence. The destination completes its own logical migration before
+  importing a backup and retains its current data-model marker.
 - The transfer includes retained evidence for all four World Countries recall
   skills in stored order, with repeats, optional evidence metadata, and
   non-finite latency encoded as `"Infinity"`, `"-Infinity"`, or `"NaN"`.
@@ -238,12 +246,30 @@ compatibility boundary before normal application composition.
 - Transfer storage is limited to the World, Continent, and Subregion metadata,
   both Subregion learning records, Recite progress, Drill preferences, and
   Journey preference. Each key maps to its raw stored string or `null` when
-  absent. Raw reads preserve hidden authored order and all retained membership
-  snapshots without reconciling them against the active population. The app
-  supplies only included entity groups, fuzzy matching, new items per set,
-  offline mode, answer mode, and the source logical data-model version.
+  absent. Raw reads and restores preserve empty strings, hidden authored order,
+  and all retained membership snapshots. Owning stores interpret those values.
+  The app supplies only included entity groups, fuzzy matching, new items per set,
+  offline mode, answer mode, and the source logical data-model version. The
+  feature continues to resolve active Country membership from the stored group
+  IDs at its normal runtime boundary.
   Geography order and mnemonic backups remain separate for narrower restoration
   workflows.
+- Full-data import replaces feature-owned attempts, mnemonics, raw keys, and
+  the transferred preferences. The IndexedDB replacement transaction verifies
+  that the journal is empty, removes only records in the feature namespaces,
+  and inserts all supplied attempts in source order with fresh IDs. It commits
+  the attempts, mnemonics, and pending journal together. Appends and merges
+  were rejected because source attempts lack globally unique event IDs.
+- IndexedDB and localStorage offer separate transaction boundaries. Unprotected
+  sequential writes were rejected because interruption could leave evidence,
+  milestones, and settings from different backups. After the IndexedDB commit,
+  the app validates the journal and uses strict localStorage writes. Removals
+  and shrinking replacements run before growing replacements to free space. A
+  failed write leaves the journal available for idempotent retry. Completion requires
+  committing the journal deletion. Startup recovers remaining writes before
+  normal application use. Live restore suspends current learning workflows and
+  requires a restart after completion. Close other World Countries tabs before
+  starting a restore.
 - Geography order backup/import/export/reset does not include or modify
   `world-countries-journey-preference`; the authored Continent order and the
   temporary learning-path preference remain separate persisted responsibilities.
@@ -251,6 +277,8 @@ compatibility boundary before normal application composition.
 ## Source anchors
 
 - `src/core/scoring/attemptStore.ts`
+- `src/app/dataMigrations/fullDataRestore.ts`
+- `src/features/world-countries/dataTransfer.ts`
 - `src/core/storage.ts`
 - `src/core/mnemonics/mnemonicStore.ts`
 - `src/core/mnemonics/backup.ts`

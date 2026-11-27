@@ -189,7 +189,7 @@ export async function exportGeographyMnemonics(): Promise<Blob> {
   return new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
 }
 
-function validateSubregionMnemonicEntry(row: Record<string, unknown>, targetId: string): void {
+export function validateSubregionMnemonicEntry(row: Record<string, unknown>, targetId: string): void {
   if (!isSubregionMnemonicTargetId(targetId)) return
   if (!Array.isArray(row.countryIds) || !row.countryIds.every(id => typeof id === 'string' && id.trim())) {
     throw new Error('Subregion mnemonic is missing country IDs')

@@ -68,7 +68,11 @@ export function parseMnemonicExport(json: string): MnemonicExportEntry[] {
   if (!parsed || typeof parsed !== 'object' || (parsed as { version?: unknown }).version !== 1) {
     throw new Error('Expected a version 1 mnemonic export')
   }
-  const rows = (parsed as { mnemonics?: unknown }).mnemonics
+  return parseMnemonicEntries((parsed as { mnemonics?: unknown }).mnemonics)
+}
+
+/** Validate shared transport fields inside a feature-owned envelope. */
+export function parseMnemonicEntries(rows: unknown): MnemonicExportEntry[] {
   if (!Array.isArray(rows)) throw new Error('Expected mnemonic entries')
 
   return rows.map(row => {

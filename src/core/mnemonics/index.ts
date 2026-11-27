@@ -16,6 +16,7 @@ export {
   exportMnemonicTargets,
   exportMnemonics,
   importMnemonics,
+  parseMnemonicEntries,
   parseMnemonicExport,
   type MnemonicExport,
   type MnemonicExportEntry,

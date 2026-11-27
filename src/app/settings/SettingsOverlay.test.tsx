@@ -1,17 +1,33 @@
 // @vitest-environment jsdom
 
-import { act, createElement } from 'react'
+import { act, createElement, useEffect, type ComponentProps } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import App from '@/app/App'
+import { PageLayoutProvider } from '@/app/layout/PageLayoutContext'
+import { IncompleteFullDataRestoreError, restoreFullData, resumeFullDataRestore } from '@/app/dataMigrations/fullDataRestore'
+import memoTransfer from '@/features/world-countries/memoFullDataV1.fixture.json'
 import { SettingsProvider } from './SettingsContext'
 import { SettingsOverlay } from './SettingsOverlay'
 import { exportWorldCountriesData, exportWorldCountriesOrder } from '@/features/world-countries'
 import { CURRENT_DATA_MODEL_VERSION } from '@/app/dataMigrations/migrationRegistry'
-import type { PwaUpdate } from './usePwaUpdate'
+import { usePwaUpdate, type PwaUpdate } from './usePwaUpdate'
 
+const workflowUnmounted = vi.hoisted(() => vi.fn())
+
+vi.mock('@/app/settings/usePwaUpdate', () => ({ usePwaUpdate: vi.fn(() => pwa) }))
+vi.mock('@/app/dataMigrations/fullDataRestore', async importOriginal => ({
+  ...await importOriginal<typeof import('@/app/dataMigrations/fullDataRestore')>(),
+  restoreFullData: vi.fn(),
+  resumeFullDataRestore: vi.fn(),
+}))
 vi.mock('@/features/world-countries', async importOriginal => ({
   ...await importOriginal<typeof import('@/features/world-countries')>(),
   exportWorldCountriesData: vi.fn(),
+  WorldCountries: function ActiveWorkflow() {
+    useEffect(() => workflowUnmounted, [])
+    return createElement('div', { 'data-active-workflow': true }, 'Active workflow')
+  },
 }))
 
 let root: Root | null = null
@@ -46,6 +62,10 @@ afterEach(() => {
   localStorage.clear()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+  vi.mocked(restoreFullData).mockReset()
+  vi.mocked(resumeFullDataRestore).mockReset()
+  vi.mocked(usePwaUpdate).mockClear()
+  workflowUnmounted.mockClear()
 })
 
 describe('Settings World Countries full-data transfer', () => {
@@ -98,6 +118,108 @@ describe('Settings World Countries full-data transfer', () => {
     expect(mount.querySelector('[role="alert"]')?.textContent).toContain('World Countries data could not be exported')
     expect(createObjectURL).not.toHaveBeenCalled()
     expect(getButton('Export complete data').disabled).toBe(false)
+  })
+
+  it('previews dates, counts, and replacement without writing and lets the user cancel', async () => {
+    renderSettings()
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+    const removeItem = vi.spyOn(Storage.prototype, 'removeItem')
+    await chooseCompleteFile(JSON.stringify(memoTransfer), () => mount.querySelector('#full-restore-heading') !== null)
+
+    const summary = mount.querySelector('[aria-labelledby="full-restore-heading"]')!
+    expect(summary.querySelector('time')?.dateTime).toBe(memoTransfer.exportedAt)
+    expect([...summary.querySelectorAll('dd')].slice(1).map(item => item.textContent)).toEqual(['5', '2', '1'])
+    expect(summary.textContent).toContain('will be replaced')
+    expect(summary.textContent).toContain('Export your current data first')
+    expect(summary.textContent).toContain('Close all other World Countries tabs')
+    expect(summary.textContent).toContain('Any learning session in progress will be abandoned')
+
+    act(() => getConfirmationButton('full-restore-heading', 'Cancel').click())
+    expect(mount.querySelector('#full-restore-heading')).toBeNull()
+    expect(restoreFullData).not.toHaveBeenCalled()
+    expect(setItem).not.toHaveBeenCalled()
+    expect(removeItem).not.toHaveBeenCalled()
+  })
+
+  it('shows an unsupported backup error without offering restore', async () => {
+    renderSettings()
+    await chooseCompleteFile(JSON.stringify({ ...memoTransfer, sourceDataModelVersion: 2 }),
+      () => mount.querySelector('[role="alert"]') !== null)
+
+    expect(mount.querySelector('[role="alert"]')?.textContent).toContain('Unsupported source data-model version')
+    expect(getButtons('Restore complete data')).toHaveLength(0)
+    expect(restoreFullData).not.toHaveBeenCalled()
+  })
+
+  it('unmounts the active workflow before replacement and keeps it suspended after commit and retry', async () => {
+    let failRestore!: (reason: Error) => void
+    vi.mocked(restoreFullData).mockImplementationOnce(() => {
+      expect(mount.querySelector('[data-active-workflow]')).toBeNull()
+      expect(workflowUnmounted).toHaveBeenCalledOnce()
+      expect(usePwaUpdate).toHaveBeenLastCalledWith(false, true)
+      return new Promise((_, reject) => { failRestore = reject })
+    })
+    renderAppSettings()
+    await chooseCompleteFile(JSON.stringify(memoTransfer), () => mount.querySelector('#full-restore-heading') !== null)
+    expect(mount.querySelector('[data-active-workflow]')).not.toBeNull()
+
+    const confirm = getButton('Restore complete data')
+    act(() => {
+      confirm.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      confirm.click()
+    })
+    expect(restoreFullData).toHaveBeenCalledOnce()
+    expect(mount.querySelector('[role="status"]')?.textContent).toContain('Restoring your data')
+    expect(mount.querySelector('[aria-label="Close"]')).toBeNull()
+    expect(getButtons('Export order')).toHaveLength(0)
+    expect(getButtons('Check for updates')).toHaveLength(0)
+    expect(getButtons('Export complete data')).toHaveLength(0)
+
+    await act(async () => failRestore(new IncompleteFullDataRestoreError('Storage quota exceeded')))
+    expect(mount.querySelector('[role="alert"]')?.textContent).toContain('Your learning history and mnemonics were replaced')
+    expect(mount.querySelector('[role="alert"]')?.textContent).toContain('Storage quota exceeded')
+    expect(getButton('Restart application')).toBeDefined()
+    act(() => mount.querySelector('[role="dialog"]')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    ))
+    expect(mount.querySelector('[data-active-workflow]')).toBeNull()
+    expect(mount.querySelector('[role="dialog"]')).not.toBeNull()
+
+    vi.mocked(resumeFullDataRestore).mockResolvedValueOnce(undefined)
+    await act(async () => getButton('Retry recovery').click())
+    expect(resumeFullDataRestore).toHaveBeenCalledOnce()
+    expect(restoreFullData).toHaveBeenCalledOnce()
+    expect(mount.querySelector('[data-active-workflow]')).toBeNull()
+    expect(mount.querySelector('[aria-label="Close"]')).toBeNull()
+    expect(mount.querySelector('[role="status"]')?.textContent).toContain('Restore complete')
+  })
+
+  it('allows the application to be reopened after a failure before commit', async () => {
+    vi.mocked(restoreFullData).mockRejectedValueOnce(new Error('IndexedDB write failed'))
+    renderAppSettings()
+    await chooseCompleteFile(JSON.stringify(memoTransfer), () => mount.querySelector('#full-restore-heading') !== null)
+
+    await act(async () => getButton('Restore complete data').click())
+
+    expect(mount.querySelector('[role="alert"]')?.textContent).toContain('IndexedDB write failed')
+    expect(mount.querySelector('[data-active-workflow]')).not.toBeNull()
+    expect(getButtons('Retry recovery')).toHaveLength(0)
+    act(() => mount.querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click())
+    expect(mount.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it('offers a non-dismissible restart after successful replacement', async () => {
+    const onRestart = vi.fn()
+    vi.mocked(restoreFullData).mockResolvedValueOnce(undefined)
+    renderSettings({}, { onRestart })
+    await chooseCompleteFile(JSON.stringify(memoTransfer), () => mount.querySelector('#full-restore-heading') !== null)
+
+    await act(async () => getButton('Restore complete data').click())
+
+    expect(mount.querySelector('[aria-label="Close"]')).toBeNull()
+    expect(mount.querySelector('[role="status"]')?.textContent).toContain('open Home')
+    act(() => getButton('Restart application').click())
+    expect(onRestart).toHaveBeenCalledOnce()
   })
 })
 
@@ -202,36 +324,63 @@ describe('Settings World Countries geography order', () => {
   })
 })
 
-function renderSettings(pwaOverrides: Partial<PwaUpdate> = {}): void {
+function renderSettings(
+  pwaOverrides: Partial<PwaUpdate> = {},
+  restoreProps: Partial<Pick<ComponentProps<typeof SettingsOverlay>, 'onRestart' | 'onRestoreSuspensionChange'>> = {},
+): void {
   mount = document.createElement('div')
   document.body.append(mount)
   act(() => {
     root = createRoot(mount)
     root.render(createElement(SettingsProvider, null,
-      createElement(SettingsOverlay, { onClose: vi.fn(), pwa: { ...pwa, ...pwaOverrides }, answerMode: 'typing' }),
+      createElement(SettingsOverlay, {
+        onClose: vi.fn(), pwa: { ...pwa, ...pwaOverrides }, answerMode: 'typing',
+        onRestart: vi.fn(), onRestoreSuspensionChange: vi.fn(), ...restoreProps,
+      }),
     ))
   })
 }
 
 async function chooseFile(contents: string, expectedState: 'confirmation' | 'error'): Promise<void> {
   if (!root) renderSettings()
-  const input = mount.querySelector('input[type="file"]') as HTMLInputElement
-  Object.defineProperty(input, 'files', {
-    configurable: true,
-    value: [new File([contents], 'order.json', { type: 'application/json' })],
-  })
-  act(() => {
-    input.dispatchEvent(new Event('change', { bubbles: true }))
-  })
-  await waitForGeographyOrderState(expectedState)
+  const input = mount.querySelector<HTMLInputElement>('input[aria-label="Import World Countries order backup"]')!
+  selectFile(input, contents)
+  await waitForUi(expectedState === 'confirmation' ? 'order import confirmation' : 'order import error', () =>
+    expectedState === 'confirmation'
+      ? mount.querySelector('[role="group"][aria-labelledby="geography-order-confirm-heading"]') !== null
+      : mount.querySelector('[role="alert"]') !== null)
   expect(input.value).toBe('')
 }
 
-async function waitForGeographyOrderState(expectedState: 'confirmation' | 'error'): Promise<void> {
-  const description = expectedState === 'confirmation' ? 'import confirmation' : 'import error'
-  const isReady = () => expectedState === 'confirmation'
-    ? mount.querySelector('[role="group"][aria-labelledby="geography-order-confirm-heading"]') !== null
-    : mount.querySelector('[role="alert"]') !== null
+
+function renderAppSettings(): void {
+  mount = document.createElement('div')
+  document.body.append(mount)
+  act(() => {
+    root = createRoot(mount)
+    root.render(createElement(SettingsProvider, null,
+      createElement(PageLayoutProvider, null, createElement(App)),
+    ))
+  })
+  act(() => mount.querySelector<HTMLButtonElement>('header button[aria-label="Settings"]')!.click())
+}
+
+async function chooseCompleteFile(contents: string, isReady: () => boolean): Promise<void> {
+  const input = mount.querySelector<HTMLInputElement>('input[aria-label="Import World Countries complete backup"]')!
+  selectFile(input, contents)
+  await waitForUi('complete data import preview', isReady)
+  expect(input.value).toBe('')
+}
+
+function selectFile(input: HTMLInputElement, contents: string): void {
+  Object.defineProperty(input, 'files', {
+    configurable: true,
+    value: [new File([contents], 'backup.json', { type: 'application/json' })],
+  })
+  act(() => input.dispatchEvent(new Event('change', { bubbles: true })))
+}
+
+async function waitForUi(description: string, isReady: () => boolean): Promise<void> {
   const deadline = performance.now() + 2_000
 
   while (!isReady()) {
