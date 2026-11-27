@@ -31,8 +31,9 @@ prevention.
 - External consumers use feature root barrels where defined. Keep public
   surfaces small.
 - Feature persistence must not modify unrelated feature state. The
-  `major-system` IndexedDB connection and version have one owner:
-  `src/core/scoring/attemptStore.ts`.
+  `world-countries` IndexedDB connection and schema version have one owner,
+  `src/core/scoring/attemptStore.ts`. Deploy on a dedicated browser origin and
+  transfer data from Memo explicitly.
 - Stable domain IDs are feature-owned; never infer them from labels, array
   positions, or asset IDs.
 - Shared mnemonic infrastructure treats feature-defined target IDs as opaque.

@@ -51,7 +51,7 @@ afterEach(() => {
 describe('Settings World Countries full-data transfer', () => {
   it('shows progress and downloads a dated file with the applicable app settings', async () => {
     vi.setSystemTime(new Date(2026, 7, 16, 12))
-    localStorage.setItem('major-settings', JSON.stringify({
+    localStorage.setItem('world-countries-settings', JSON.stringify({
       worldCountriesIncludedEntityGroups: ['territories'],
       worldCountriesFuzzyAnswerMatching: false,
       worldCountriesNewItemsPerSet: 'all',

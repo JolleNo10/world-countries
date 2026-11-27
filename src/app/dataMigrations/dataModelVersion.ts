@@ -1,4 +1,4 @@
-export const DATA_MODEL_VERSION_STORAGE_KEY = 'major-data-model-version'
+export const DATA_MODEL_VERSION_STORAGE_KEY = 'world-countries-data-model-version'
 
 export type DataModelVersionStorage = Pick<Storage, 'getItem' | 'setItem'>
 

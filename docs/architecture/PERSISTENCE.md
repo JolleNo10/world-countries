@@ -20,48 +20,44 @@ feature keys or record schemas. The module that defines a key owns that state.
 
 ## IndexedDB: one connection and version owner
 
-`src/core/scoring/attemptStore.ts` is the single owner of the `major-system`
-database, currently version 4. All capabilities using this database call its
-`getDb()` and transaction helpers. Never call `indexedDB.open('major-system',
-...)` elsewhere: competing connections or versions can block upgrades and hang
-runtime work even when typechecks and ordinary tests pass.
-
-The arrows from the database owner point to the object stores it manages.
-The arrows into the owner show which adapters reuse its connection.
+`src/core/scoring/attemptStore.ts` owns the independent `world-countries`
+database and its initial IndexedDB schema version, `1`. Capabilities use its
+cached connection through `getDb()` and reuse its transaction helpers.
 
 ```mermaid
 flowchart TD
-    Owner["core/scoring/attemptStore.ts\nDB major-system · v4"] --> Attempts["attempts"]
+    Owner["core/scoring/attemptStore.ts\nDB world-countries v1"] --> Attempts["attempts"]
     Owner --> Mnemonics["mnemonics"]
-    Owner --> LegacyPi["pi_stories · legacy"]
     Learning["core/learning/attempts.ts"] --> Owner
     SharedMnemonic["core/mnemonics/mnemonicStore.ts"] --> Owner
 ```
 
-Significant object stores:
+Schema version 1 creates exactly two object stores.
 
-| Store | Purpose and identity |
+| Store | Schema and records |
 | --- | --- |
-| `attempts` | Append-heavy answer evidence keyed by an auto ID and indexed by opaque string `key` and time. Records may include `evidenceKind` (`recall` or `recognition`), a recorded learner-local `localDate`, and opaque `attemptType` provenance; older records omit these fields and are legacy/unknown. World Countries uses `world-countries:<skill>:<CountryId>` via `core/learning`. Existing records can also carry legacy keys such as `enc:NN`, `dec:NN`, `pi:<position>`, `piseg:<segment>`, and `pi:pair:<position>`. |
-| `mnemonics` | Shared user-authored `{targetId, text, image, updatedAt, ...featureMetadata}` records keyed by feature-owned `targetId`. World Countries uses `geo:*`. Existing records may also include legacy `pi:segment:<index>` targets. |
-| `pi_stories` | Legacy Pi records keyed by zero-based `seg`. The schema and stored records are preserved for compatibility. |
+| `attempts` | Auto-incrementing `id` key path with `by_key` (`key`), `by_at` (`at`), and `by_key_at` (`[key, at]`) indexes. Answer evidence keeps its timestamps, latency, outcome, and optional `evidenceKind`, learner-local `localDate`, and opaque `attemptType` provenance. World Countries uses `world-countries:<skill>:<CountryId>` through `core/learning`. |
+| `mnemonics` | `targetId` key path for records with text, image, `updatedAt`, and optional feature metadata. World Countries uses opaque `geo:*` target IDs. |
 
-To add an object store, change `attemptStore.ts`, increment `DB_VERSION`, create
-the store in the single `onupgradeneeded` handler behind an
-`objectStoreNames.contains()` guard, and test upgrade/idempotence-relevant
-behavior. Reuse `getDb()` from the consuming adapter. Do not make a
-feature-owned version constant or connection.
+Schema upgrades belong in the single `onupgradeneeded` handler. Increment
+`DB_VERSION` for schema changes, guard store creation, and verify upgrades.
+Reuse `getDb()` from consuming adapters.
 
-### Legacy attempt bootstrap
+### Browser origin and data ownership
 
-On first open, the attempt store checks `major-attempts-migrated`. If the
-marker is absent, the bootstrap copies any embedded attempts from
-`major-item-data` into `attempts` under their existing keys. After the
-IndexedDB transaction completes, it strips the migrated attempt arrays from
-the localStorage blob while keeping the remaining item metadata. It then
-sets the marker. The bootstrap is best-effort and uses `itemStore.ts` for the
-legacy storage key. The attempt store also uses that module's item-key
-helper and retention constants.
+Deploy the standalone app on a dedicated browser origin separate from Memo.
+Transition from the temporary development app on a fresh origin, because
+its localStorage can contain World Countries milestones whose attempts are
+in the old database. The standalone app opens only `world-countries` and does
+not read, write, copy, or delete data in Memo's `major-system` database or
+run the inherited localStorage attempt bootstrap. Transfer is explicit
+through the portable data contract. Reusing or automatically migrating the
+Memo database was rejected because the applications have independent
+lifecycles, browser origins, and data ownership.
+
+`itemStore.ts` still supplies the generic retention constants and legacy
+item-key helpers. Its per-item localStorage APIs and other dormant core
+utilities remain pending a separate cleanup.
 
 ## localStorage ownership
 
@@ -69,27 +65,26 @@ Architecturally significant groups are:
 
 | Owner | Keys/state |
 | --- | --- |
-| `core/scoring` | `major-item-data`, `major-attempts-migrated`, and typing-speed state. The item record and bootstrap marker are retained for compatibility. |
-| `core/ui` and `app/settings` | global answer/UI preferences and `major-settings`, including the World Countries `worldCountriesIncludedEntityGroups` group-ID selection and `worldCountriesNewItemsPerSet` (`3`, `4`, `5`, or `all`). Settings are app-owned even when features consume them. |
-| `app/dataMigrations` | `major-data-model-version`, the application-wide logical user-data version. |
+| `core/scoring` | `world-countries-typing-speed` and `world-countries-typing-speed-digit` hold the independent word and digit tracks. |
+| `core/ui` | `world-countries-answer-mode` and `world-countries-hide-options` hold answer preferences. |
+| `app/settings` | `world-countries-settings` holds offline mode, fuzzy matching, included entity-group IDs, the maximum new items per Set (`3`, `4`, `5`, or `all`), and the internal scheduler defaults and values. |
+| `app/dataMigrations` | `world-countries-data-model-version` holds the application-wide logical user-data version. |
 | World Countries | `world-countries-world-metadata`, `world-countries-continent-metadata`, `world-countries-subregion-metadata`, `world-countries-subregion-learning`, `world-countries-subregion-learning-membership`, `world-countries-recite-progress`, `world-countries-drill-preferences`, and `world-countries-journey-preference`. |
 
-Small view preferences need not be catalogued here. Their ownership still
-follows the defining module and feature namespace. The existing
-`major-settings` schema retains legacy fields. Source removal preserves
-unrelated stored keys and records.
+Other view preferences follow their defining module and feature namespace.
+Feature-owned keys and stored shapes keep their existing contracts. The app
+loads and saves only the canonical settings fields under its standalone key.
 
 ## App logical data-model version
 
 `src/app/dataMigrations/` owns the single monotonically increasing logical
-data-model marker in localStorage, `major-data-model-version`. Missing or
-invalid legacy state
-is version `0`; the current model after the World Countries provenance
-conversion is version `1`. This marker is separate from user preferences in
-`major-settings` and from the IndexedDB schema version
-(`DB_VERSION = 4`) owned by `src/core/scoring/attemptStore.ts`. Low-level
-IndexedDB schema upgrades and storage bootstrap remain persistence concerns,
-not logical user-data migrations.
+data-model marker in localStorage, `world-countries-data-model-version`. A
+missing or malformed marker is version `0`. The registered idempotent World
+Countries provenance migration advances the model to the current version,
+`1`, and also succeeds on a fresh origin with no data. The logical model
+version evolves independently of the IndexedDB schema version owned by
+`src/core/scoring/attemptStore.ts` and the settings in
+`world-countries-settings`.
 
 The app gate runs registered conversions in order before normal providers
 mount. It advances the marker only after each corresponding logical migration
@@ -104,10 +99,8 @@ compatibility boundary before normal application composition.
 
 ## Stable identities
 
-- Legacy identifiers retain their original formats. Number keys are
-  fixed-width `00`–`99`. Pi segment indices are zero-based and pair positions
-  are one-based. The legacy attempt and mnemonic namespaces represent
-  distinct identities.
+- Retained per-item scoring helpers use fixed-width `00` through `99`
+  number keys. World Countries uses separately owned recall and mnemonic IDs.
 - World Countries persists `CountryId`, `SubregionId`, and `ContinentId`. SVG IDs
   and display labels are not persistence identity.
 - Shared mnemonic target IDs are opaque to core. Feature adapters own namespace
@@ -233,8 +226,8 @@ compatibility boundary before normal application composition.
   (recorded as `sourceDataModelVersion`) and the IndexedDB schema version.
   `exportedAt` is an ISO timestamp. The export uses strict reads and fails
   if required storage or mnemonic image encoding fails.
-  World Countries initializes the shared database during startup before this
-  Settings action uses it.
+  Startup initializes the standalone database before this Settings action
+  uses it. Full-data import is planned for Phase 6.
 - The transfer includes retained evidence for all four World Countries recall
   skills in stored order, with repeats, optional evidence metadata, and
   non-finite latency encoded as `"Infinity"`, `"-Infinity"`, or `"NaN"`.

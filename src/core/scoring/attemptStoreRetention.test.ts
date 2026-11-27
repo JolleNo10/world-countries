@@ -1,7 +1,11 @@
+// @vitest-environment jsdom
+
 import 'fake-indexeddb/auto'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { getAllAttemptsOrThrow, recordAttemptOrThrow, type Attempt } from '@/core/learning'
+import { getMnemonic, putMnemonic } from '@/core/mnemonics'
 import { DAY_MS, HISTORY_MAX, HISTORY_RETENTION_DAYS } from './itemStore'
-import { addAttemptRaw, addAttemptRawOrThrow, getAttemptsForKey, getDb, reqToPromise, rewriteAttemptsForKey, shouldPruneAttemptHistory } from './attemptStore'
+import { addAttemptRaw, addAttemptRawOrThrow, getAttemptsForKey, getDb, initAttempts, reqToPromise, rewriteAttemptsForKey, shouldPruneAttemptHistory, txDone } from './attemptStore'
 
 let testKey = 0
 
@@ -15,6 +19,105 @@ async function addAttempts(key: string, count: number, at: number): Promise<void
     await addAttemptRaw(key, { at: at + index, ok: true, ms: 100 })
   }
 }
+
+describe('standalone attempt and mnemonic storage', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    localStorage.clear()
+  })
+
+  it('initializes only the standalone database and round-trips evidence and mnemonics', async () => {
+    const itemId = 'world-countries:location-to-country:NO'
+    const memoAttempt = { id: 1, key: itemId, at: 1, ok: true, ms: 20 }
+    const memoMnemonic = {
+      targetId: 'geo:country-capital:NO', text: 'Memo mnemonic', image: null, updatedAt: 1,
+    }
+    const memoRequest = indexedDB.open('major-system', 4)
+    memoRequest.onupgradeneeded = () => {
+      const db = memoRequest.result
+      const attempts = db.createObjectStore('attempts', { keyPath: 'id', autoIncrement: true })
+      attempts.createIndex('by_key', 'key')
+      attempts.createIndex('by_at', 'at')
+      attempts.createIndex('by_key_at', ['key', 'at'])
+      attempts.put(memoAttempt)
+      db.createObjectStore('mnemonics', { keyPath: 'targetId' }).put(memoMnemonic)
+      db.createObjectStore('pi_stories', { keyPath: 'seg' }).put({ seg: 0, text: 'Memo story' })
+    }
+    const memo = await reqToPromise(memoRequest)
+
+    try {
+      const legacyItems = '{"enc:42":{"attempts":[{"at":1,"ok":true,"ms":20}]}}'
+      localStorage.setItem('major-item-data', legacyItems)
+      const open = vi.spyOn(indexedDB, 'open')
+      const deleteDatabase = vi.spyOn(indexedDB, 'deleteDatabase')
+      const getItem = vi.spyOn(Storage.prototype, 'getItem')
+      const setItem = vi.spyOn(Storage.prototype, 'setItem')
+      const removeItem = vi.spyOn(Storage.prototype, 'removeItem')
+      const clear = vi.spyOn(Storage.prototype, 'clear')
+
+      initAttempts()
+      const connection = getDb()
+      expect(getDb()).toBe(connection)
+      const db = await connection
+      expect(open.mock.calls).toEqual([['world-countries', 1]])
+      expect(db.name).toBe('world-countries')
+      expect(db.version).toBe(1)
+      expect(Array.from(db.objectStoreNames)).toEqual(['attempts', 'mnemonics'])
+      const schema = db.transaction(['attempts', 'mnemonics'])
+      const attempts = schema.objectStore('attempts')
+      expect(attempts.keyPath).toBe('id')
+      expect(attempts.autoIncrement).toBe(true)
+      expect(Array.from(attempts.indexNames, name => [name, attempts.index(name).keyPath])).toEqual([
+        ['by_at', 'at'],
+        ['by_key', 'key'],
+        ['by_key_at', ['key', 'at']],
+      ])
+      const mnemonics = schema.objectStore('mnemonics')
+      expect(mnemonics.keyPath).toBe('targetId')
+      expect(mnemonics.autoIncrement).toBe(false)
+      expect(Array.from(mnemonics.indexNames)).toEqual([])
+      await txDone(schema)
+
+      await expect(getAllAttemptsOrThrow()).resolves.toEqual([])
+      await expect(getMnemonic(memoMnemonic.targetId)).resolves.toBeNull()
+
+      const first: Attempt = {
+        at: 42, ok: true, ms: Infinity, evidenceKind: 'recall',
+        localDate: '2026-11-28', attemptType: 'learning',
+      }
+      const second: Attempt = { at: 12, ok: false, ms: NaN, evidenceKind: 'recognition' }
+      for (const attempt of [first, second, first]) {
+        await recordAttemptOrThrow(itemId, attempt, { pruneHistory: false })
+      }
+      await expect(getAllAttemptsOrThrow()).resolves.toEqual(
+        [first, second, first].map(attempt => ({ itemId, ...attempt })),
+      )
+
+      const mnemonic = { ...memoMnemonic, text: 'World Countries mnemonic', updatedAt: 41, countryIds: ['NO'] }
+      await putMnemonic(mnemonic)
+      await expect(getMnemonic(mnemonic.targetId)).resolves.toEqual(mnemonic)
+
+      expect(open.mock.calls).toEqual([['world-countries', 1]])
+      expect(deleteDatabase).not.toHaveBeenCalled()
+      expect(getItem).not.toHaveBeenCalled()
+      expect(setItem).not.toHaveBeenCalled()
+      expect(removeItem).not.toHaveBeenCalled()
+      expect(clear).not.toHaveBeenCalled()
+      expect(localStorage.getItem('major-item-data')).toBe(legacyItems)
+      expect(localStorage.getItem('major-attempts-migrated')).toBeNull()
+
+      expect(memo.version).toBe(4)
+      expect(Array.from(memo.objectStoreNames)).toEqual(['attempts', 'mnemonics', 'pi_stories'])
+      const original = memo.transaction(['attempts', 'mnemonics', 'pi_stories'])
+      const rows = await Promise.all(['attempts', 'mnemonics', 'pi_stories'].map(
+        store => reqToPromise(original.objectStore(store).getAll()),
+      ))
+      expect(rows).toEqual([[memoAttempt], [memoMnemonic], [{ seg: 0, text: 'Memo story' }]])
+    } finally {
+      memo.close()
+    }
+  })
+})
 
 describe('attempt history retention policy', () => {
   it('keeps generic history pruning enabled by default', () => {

@@ -217,3 +217,10 @@ needs conversion.
   with ungrouped string concatenation.
 - **Prevention** — Use structured exact-replacement pairs for multiline edits,
   then inspect the diff before running tests.
+
+# Windows documentation edits
+
+- PowerShell replaced non-ASCII characters when it piped a documentation
+  editing script to Node. Use ASCII source with escapes where needed for
+  scripts sent through the Windows PowerShell pipeline, and inspect the
+  saved diff for encoding damage.

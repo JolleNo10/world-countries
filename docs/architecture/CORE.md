@@ -37,8 +37,10 @@ World Countries.
   persistence access, and generic JSON encoding. Feature adapters own target
   namespaces, validation, feature metadata, and backup envelopes.
 - `scoring/` supplies attempt logging, timing adjustment, round scheduling,
-  and statistics helpers. `scoring/attemptStore` owns the IndexedDB connection,
-  attempt-history retention, and the `AttemptWriteOptions` contract. Learning
+  and statistics helpers. `scoring/attemptStore` owns the standalone
+  `world-countries` IndexedDB connection and its schema version. Version 1
+  creates `attempts` and `mnemonics`. The attempt store also owns
+  attempt-history retention and the `AttemptWriteOptions` contract. Learning
   callers may forward those options. Scoring owns their persistence policy.
 - `storage.ts` provides guarded localStorage reads/writes; it does not assign
   ownership of keys or schemas.
@@ -48,11 +50,11 @@ World Countries.
 
 ## Retained legacy infrastructure
 
-The existing core modules and tests are retained pending persistence cleanup.
-They include the card primitives, CSV helpers, layered word store, and legacy
-per-item scoring. The attempt store still uses `itemStore.ts` for legacy
-bootstrap, retention constants, and item keys. Shared contracts in `types.ts`
-remain available to the current application and core.
+Dormant core modules and tests remain pending a separate cleanup. They
+include the card primitives, CSV helpers, layered word store, and legacy
+per-item scoring. The attempt store uses `itemStore.ts` for retention
+constants and item-key convenience APIs. Shared contracts in `types.ts` remain
+available to the application and core.
 
 ## Decision rules
 

@@ -11,7 +11,7 @@ import {
   planWorldCountriesCapitalBackfill,
 } from '@/features/world-countries'
 
-// Open IndexedDB and run the one-time attempts migration at startup.
+// Open the standalone IndexedDB database at startup.
 initAttempts()
 
 // Recovery utilities are exposed for explicit console use in development only;

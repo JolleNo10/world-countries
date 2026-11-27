@@ -1,6 +1,6 @@
 import type { Direction } from '@/core/types'
 import {
-  type Attempt, itemKey, STORAGE_KEY,
+  type Attempt, itemKey,
   HISTORY_RETENTION_DAYS, HISTORY_MAX, DAY_MS,
 } from '@/core/scoring/itemStore'
 
@@ -10,14 +10,9 @@ import {
 //
 // Record: { id (auto), key: "enc:42", at, ok, ms, ...opaque metadata }
 
-const DB_NAME = 'major-system'
-// v3: same schema as v2 (attempts + pi_stories). Bumped to backfill pi_stories
-// for databases that reached v2 before that store's creation landed.
-// v4: adds the domain-neutral mnemonics store. Every upgrade is guarded with
-// objectStoreNames.contains() so upgrades remain idempotent.
-const DB_VERSION = 4
+const DB_NAME = 'world-countries'
+const DB_VERSION = 1
 const STORE = 'attempts'
-const MIGRATED_KEY = 'major-attempts-migrated'
 
 interface AttemptRecord extends Attempt {
   id?: number
@@ -53,9 +48,7 @@ export function txDone(tx: IDBTransaction): Promise<void> {
 
 let dbPromise: Promise<IDBDatabase> | null = null
 
-// Single owner of the `major-system` IndexedDB connection. `piStories.ts` reuses
-// this connection rather than opening its own — a second open at a different
-// version would block the upgrade (`onblocked` hang).
+// Sole owner of the world-countries IndexedDB connection and schema version.
 export function getDb(): Promise<IDBDatabase> {
   if (!dbPromise) {
     dbPromise = new Promise<IDBDatabase>((resolve, reject) => {
@@ -68,51 +61,15 @@ export function getDb(): Promise<IDBDatabase> {
           os.createIndex('by_at', 'at')
           os.createIndex('by_key_at', ['key', 'at'])
         }
-        // Per-segment Pi stories (freeform text + one image), added in v2 and
-        // backfilled in v3 for DBs that reached v2 without it. Keyed by
-        // 0-indexed segment; access is always by primary key, so no index.
-        if (!db.objectStoreNames.contains('pi_stories')) {
-          db.createObjectStore('pi_stories', { keyPath: 'seg' })
-        }
         if (!db.objectStoreNames.contains('mnemonics')) {
           db.createObjectStore('mnemonics', { keyPath: 'targetId' })
         }
       }
       req.onsuccess = () => resolve(req.result)
       req.onerror = () => reject(req.error)
-    }).then(async db => {
-      await migrateOnce(db)
-      return db
     })
   }
   return dbPromise
-}
-
-// Move any attempts nested in the old localStorage blob into IndexedDB (once),
-// then strip them from the blob so it only carries metadata going forward.
-async function migrateOnce(db: IDBDatabase): Promise<void> {
-  try {
-    if (localStorage.getItem(MIGRATED_KEY)) return
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) {
-      const store = JSON.parse(raw) as Record<string, { attempts?: Attempt[] }>
-      const tx = db.transaction(STORE, 'readwrite')
-      const os = tx.objectStore(STORE)
-      let changed = false
-      for (const [key, rec] of Object.entries(store)) {
-        if (rec.attempts?.length) {
-          for (const a of rec.attempts) os.add({ key, ...a } as AttemptRecord)
-          delete rec.attempts
-          changed = true
-        }
-      }
-      await txDone(tx)
-      if (changed) localStorage.setItem(STORAGE_KEY, JSON.stringify(store))
-    }
-    localStorage.setItem(MIGRATED_KEY, '1')
-  } catch {
-    /* migration is best-effort; never block the app */
-  }
 }
 
 // Append one attempt under a raw key and prune that key's history
@@ -254,7 +211,7 @@ export async function getAllAttempts(): Promise<Array<{ key: string } & Attempt>
   }
 }
 
-// Eagerly open + migrate at startup (fire-and-forget).
+// Eagerly open the standalone database at startup.
 export function initAttempts(): void {
   if (hasIdb) void getDb()
 }

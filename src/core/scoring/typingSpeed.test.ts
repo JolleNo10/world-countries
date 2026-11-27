@@ -1,9 +1,11 @@
-import { describe, it, expect } from 'vitest'
-import { adjustLatency, recordTypingSpeed } from '@/core/scoring/typingSpeed'
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import { adjustLatency, getMsPerChar, recordTypingSpeed } from '@/core/scoring/typingSpeed'
 
 // getMsPerChar falls back to the 160ms default when localStorage is unavailable
 // (Node), so these assertions use that default.
-describe('adjustLatency', () => {
+describe('typing speed compensation', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
   it('leaves multiple-choice latency unchanged (no typing)', () => {
     expect(adjustLatency(1500, 'multiple-choice', 0)).toBe(1500)
   })
@@ -21,19 +23,28 @@ describe('adjustLatency', () => {
     expect(adjustLatency(900, 'typing', 0)).toBe(900)
   })
 
-  it('trains word and digit tracks independently', () => {
-    const store = new Map<string, string>()
-    ;(globalThis as unknown as { localStorage: Storage }).localStorage = {
-      getItem: (k: string) => store.get(k) ?? null,
-      setItem: (k: string, v: string) => void store.set(k, v),
-      removeItem: (k: string) => void store.delete(k),
-      clear: () => store.clear(), key: () => null, length: 0,
-    } as Storage
+  it('trains the standalone word and digit tracks independently of Memo', () => {
+    const store = new Map([['major-typing-speed', '340'], ['major-typing-speed-digit', '250']])
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => { store.set(key, value) },
+    })
 
-    // Train only the digit track (chars=2). perChar 500 vs default 160, drift up
-    // 5% → 177. Word track (chars>=3) stays at the 160 default.
+    expect(getMsPerChar(2)).toBe(160)
+    expect(getMsPerChar(5)).toBe(160)
+
     recordTypingSpeed(1000, 2)
-    expect(adjustLatency(1000, 'typing', 2)).toBe(1000 - 177 * 2) // digit track
-    expect(adjustLatency(2000, 'typing', 5)).toBe(2000 - 160 * 5) // word track untouched
+    expect(adjustLatency(1000, 'typing', 2)).toBe(646)
+    expect(adjustLatency(2000, 'typing', 5)).toBe(1200)
+
+    recordTypingSpeed(400, 5)
+    expect(getMsPerChar(5)).toBe(140)
+    expect(getMsPerChar(2)).toBe(177)
+    expect(Object.fromEntries(store)).toEqual({
+      'major-typing-speed': '340',
+      'major-typing-speed-digit': '250',
+      'world-countries-typing-speed': '140',
+      'world-countries-typing-speed-digit': '177',
+    })
   })
 })

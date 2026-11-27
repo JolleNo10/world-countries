@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { AnswerMode } from '@/core/types'
 import { readString, safeSet } from '@/core/storage'
 
-const STORAGE_KEY = 'major-answer-mode'
+const STORAGE_KEY = 'world-countries-answer-mode'
 
 export function useAnswerMode() {
   const [mode, setMode] = useState<AnswerMode>(() =>

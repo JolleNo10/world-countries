@@ -23,6 +23,19 @@ records are stored in your browser using localStorage and IndexedDB. Settings
 offers a complete World Countries data export and separate geography order
 backup controls.
 
+## Deployment and data transfer
+
+Deploy World Countries on a dedicated browser origin separate from Memo. When
+moving from the temporary development app, use a fresh origin. A different URL
+path on the same origin shares browser storage. The temporary origin can hold
+World Countries milestones in localStorage alongside recall evidence in Memo's
+IndexedDB database. Reusing that origin can pair those milestones with an
+empty standalone attempt store.
+
+The app opens its own `world-countries` database. Transfer between apps uses
+the portable full-data export and import. Keep your existing export for
+restoration when the standalone full-data import is available in Phase 6.
+
 ## Development and verification
 
 Use Node.js 24 and npm, as in CI.

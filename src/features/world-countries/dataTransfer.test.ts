@@ -19,7 +19,6 @@ const date = new Date('2026-11-27T12:00:00.000Z')
 
 beforeEach(async () => {
   // Initialize the DB through its normal owner, as app startup does.
-  localStorage.setItem('major-attempts-migrated', '1')
   const db = await getDb()
   const tx = db.transaction(['attempts', 'mnemonics'], 'readwrite')
   tx.objectStore('attempts').clear()
@@ -95,14 +94,16 @@ describe('World Countries complete data transfer', () => {
       'world-countries-journey-preference': 'europe',
     }
     for (const [key, value] of Object.entries(featureStorage)) localStorage.setItem(key, value)
+    localStorage.setItem('world-countries-settings', JSON.stringify({ masteryLatencyFactor: 2, sessionUnmasteredShare: 0.7 }))
     localStorage.setItem('major-settings', '{"masteryLatencyFactor":2}')
     localStorage.setItem('major-pi-session', 'pi data')
     localStorage.setItem('world-countries-other-key', 'outside the allowlist')
+    const getItem = vi.spyOn(Storage.prototype, 'getItem')
     const setItem = vi.spyOn(Storage.prototype, 'setItem')
     const removeItem = vi.spyOn(Storage.prototype, 'removeItem')
     const transaction = vi.spyOn(db, 'transaction')
 
-    const settingsWithExtra = { ...applicableSettings, unrelated: true }
+    const settingsWithExtra = { ...applicableSettings, masteryLatencyFactor: 2, sessionUnmasteredShare: 0.7, unrelated: true }
     const blob = await exportWorldCountriesData(7, settingsWithExtra, date)
     const portableAttempts = [
       [location, 'Infinity'],
@@ -133,6 +134,7 @@ describe('World Countries complete data transfer', () => {
       featureStorage,
       settings: applicableSettings,
     })
+    expect(getItem.mock.calls.map(([key]) => key).sort()).toEqual(Object.keys(featureStorage).sort())
     expect(setItem).not.toHaveBeenCalled()
     expect(removeItem).not.toHaveBeenCalled()
     expect(transaction.mock.calls).toEqual([['attempts', 'readonly'], ['mnemonics', 'readonly']])

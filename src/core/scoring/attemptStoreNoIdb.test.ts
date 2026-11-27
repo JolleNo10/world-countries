@@ -6,9 +6,16 @@ import {
   addAttemptRawOrThrow,
   getAllAttempts,
   getAllAttemptsOrThrow,
+  hasIdb,
+  initAttempts,
 } from './attemptStore'
 
 describe('attempt store without IndexedDB', () => {
+  it('skips eager initialization when IndexedDB is unavailable', () => {
+    expect(hasIdb).toBe(false)
+    expect(() => initAttempts()).not.toThrow()
+  })
+
   it('rejects strict APIs while best-effort APIs fall back', async () => {
     const attempt = { at: 1, ok: true, ms: 100 }
 

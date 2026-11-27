@@ -55,9 +55,8 @@ conversions extend the same application registry.
 Per-feature startup gates and version flags were rejected because they duplicate
 orchestration, allow mixed logical models in one running app, and repeat costly
 compatibility work during ordinary feature entry. This logical version is
-separate from low-level persistence bootstrap and IndexedDB schema upgrades,
-which remain owned by their persistence implementations, including
-`core/scoring/attemptStore.ts`.
+separate from IndexedDB schema initialization and upgrades, which remain owned
+by `core/scoring/attemptStore.ts`.
 
 `PageLayout` provides a standard fixed-center layout with optional side rails
 and one transient expanded-center presentation. In standard presentation the

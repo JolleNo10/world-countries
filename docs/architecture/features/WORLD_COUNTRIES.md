@@ -1114,8 +1114,14 @@ flowchart TD
 
 ## Persistence
 
-- Existing World, Continent, and Subregion metadata keys and schemas remain
-  unchanged.
+- World Countries uses the independent `world-countries` IndexedDB database
+  on a dedicated browser origin. `core/scoring/attemptStore.ts` owns the
+  connection and schema version 1, with `attempts` and `mnemonics` as
+  its two stores. Data moves from Memo through the explicit portable
+  transfer contract. The existing full-data export uses envelope version 1.
+- Feature-owned persistence keys, stable IDs, and the shapes of geography
+  metadata, learning milestones, membership snapshots, and activity
+  preferences and progress keep their existing contracts.
 - The feature exposes order-only Settings export/import/reset through the
   existing version-3 Geography JSON family. Export returns raw saved World,
   Continent, and Subregion metadata without materializing canonical rows;
@@ -1132,9 +1138,13 @@ flowchart TD
 - Proficiency filter selection and any resolved Country membership remain
   transient Drill setup/session state; no resolved Country list or new
   persistence key is stored.
-- `major-settings` owns the persisted World Countries `New items per set`
-  preference (`3`, `4`, `5`, or `all`), defaulting to `3`. No intermediate
-  Learning plan, scheduler, or resume record is persisted.
+- `world-countries-settings` owns the persisted `New items per set`
+  preference (`3`, `4`, `5`, or `all`), defaulting to `3`, and the
+  internal scheduler settings `masteryLatencyFactor` (default `1.4`) and
+  `sessionUnmasteredShare` (default `0.5`). The app-owned logical
+  marker `world-countries-data-model-version` remains at version `1`
+  after the provenance migration. Intermediate Learning plans, scheduler
+  progress, and resume records remain transient.
 - `world-countries-recite-progress` owns versioned latest-completed Recite
   outcomes keyed by `(ReciteMode, CountryId)`, including completion timestamps.
   It stores no flattened session sequence, setup preference, incomplete run, or
@@ -1153,8 +1163,9 @@ flowchart TD
   would permanently rewrite navigation/order merely to express a learning-path
   preference.
 - Atomic Drill, Today review, Strengthen, and guided Final recall evidence
-  continue to use the existing attempts store and
-  `world-countries:<skill>:<CountryId>` IDs. Durable World Countries attempts
+  use the standalone `attempts` store and existing
+  `world-countries:<skill>:<CountryId>` IDs. World Countries explicitly
+  retains its complete durable evidence history. Its attempts
   carry `attemptType: 'drill'`, `'review'`, `'strengthen'`, or `'learning'`;
   the feature-local migration uses `'legacy'` for uncertain historical
   provenance. Practice never writes it.

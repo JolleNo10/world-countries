@@ -12,8 +12,8 @@ import { safeSet } from '@/core/storage'
 // Separate estimates for word typing (letters) vs number typing (digits): a
 // user's per-char speed differs between the two, and decode answers are always
 // 2 digits, so they must not be judged by the word-typing estimate.
-const WORD_KEY = 'major-typing-speed'
-const DIGIT_KEY = 'major-typing-speed-digit'
+const WORD_KEY = 'world-countries-typing-speed'
+const DIGIT_KEY = 'world-countries-typing-speed-digit'
 const keyFor = (chars: number) => (chars >= 3 ? WORD_KEY : DIGIT_KEY)
 const DEFAULT_MS_PER_CHAR = 160
 const MIN_MS_PER_CHAR = 50

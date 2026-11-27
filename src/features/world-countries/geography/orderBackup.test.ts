@@ -144,6 +144,7 @@ describe('World Countries order backup', () => {
   it('preserves unrelated persistence while exporting, restoring, and resetting order', async () => {
     const sentinels = {
       'unrelated-feature': '{"keep":true}',
+      'world-countries-settings': '{"offlineMode":true}',
       'major-settings': '{"offlineMode":false}',
       'world-countries-subregion-learning': '[{"subregionId":"northern-europe","countriesLearnedAt":1}]',
       'world-countries-subregion-learning-membership': '{"northern-europe":"IS|NO"}',

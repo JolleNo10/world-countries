@@ -22,8 +22,10 @@ architecture document.
 ## Identity and persistence
 
 - `src/core/scoring/attemptStore.ts` is the single owner of the
-  `major-system` IndexedDB connection and version. Capabilities using that
-  database reuse `getDb()`; they never open or version it independently.
+  `world-countries` IndexedDB connection and schema version. Capabilities
+  using that database reuse `getDb()`.
+- The standalone app requires a dedicated browser origin. Memo owns its own
+  browser data. Transfer to World Countries uses the portable data contract.
 - A feature may read, write, migrate, reset, import, or export only persistence
   it owns unless a shared persistence contract explicitly delegates otherwise.
   Production code must not broadly clear browser storage.

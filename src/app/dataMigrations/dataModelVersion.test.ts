@@ -29,6 +29,21 @@ describe('app data-model version storage', () => {
     expect(readDataModelVersion(memoryStorage('24'))).toBe(24)
   })
 
+  it('reads and writes only the standalone model marker', () => {
+    const values = new Map([['major-data-model-version', '24']])
+    const storage = {
+      getItem: vi.fn((key: string) => values.get(key) ?? null),
+      setItem: vi.fn((key: string, value: string) => { values.set(key, value) }),
+    }
+
+    expect(readDataModelVersion(storage)).toBe(0)
+    writeDataModelVersion(1, storage)
+    expect(storage.getItem.mock.calls).toEqual([['world-countries-data-model-version']])
+    expect(storage.setItem.mock.calls).toEqual([['world-countries-data-model-version', '1']])
+    expect(readDataModelVersion(storage)).toBe(1)
+    expect(values.get('major-data-model-version')).toBe('24')
+  })
+
   it('writes the dedicated marker strictly and propagates storage failures', () => {
     const storage = memoryStorage()
     writeDataModelVersion(1, storage)

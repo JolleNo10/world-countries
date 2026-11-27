@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { safeSet } from '@/core/storage'
 import { isOverlayOpen } from '@/core/ui/overlayGuard'
 
-const HIDE_KEY = 'major-hide-options'
+const HIDE_KEY = 'world-countries-hide-options'
 
 function useHideOptions() {
   const [hide, setHide] = useState(() => {

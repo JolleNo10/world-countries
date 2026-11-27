@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { findRuntimeWorldCountriesImports } from '@/architecture/dependencyRules'
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './settings'
 
 describe('default settings', () => {
-  afterEach(() => localStorage.clear())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    localStorage.clear()
+  })
 
   it('enables fuzzy World Countries answer matching by default', () => {
     expect(DEFAULT_SETTINGS.worldCountriesFuzzyAnswerMatching).toBe(true)
@@ -18,29 +21,75 @@ describe('default settings', () => {
   })
 
   it('normalizes malformed or legacy World Countries Set-size values', () => {
-    localStorage.setItem('major-settings', JSON.stringify({ worldCountriesNewItemsPerSet: 7 }))
+    localStorage.setItem('world-countries-settings', JSON.stringify({ worldCountriesNewItemsPerSet: 7 }))
     expect(loadSettings().worldCountriesNewItemsPerSet).toBe(3)
-    localStorage.setItem('major-settings', JSON.stringify({ worldCountriesNewItemsPerSet: 'all' }))
+    localStorage.setItem('world-countries-settings', JSON.stringify({ worldCountriesNewItemsPerSet: 'all' }))
     expect(loadSettings().worldCountriesNewItemsPerSet).toBe('all')
   })
 
-  it('omits the removed location-target field when saving the canonical shape', () => {
-    localStorage.setItem('major-settings', JSON.stringify({ worldCountriesLocationCleanTargetMinimum: 10 }))
+  it('uses canonical defaults and ignores the Memo settings and Pi bootstrap keys', () => {
+    const memo = '{"offlineMode":true,"masteryLatencyFactor":2}'
+    localStorage.setItem('major-settings', memo)
+    localStorage.setItem('major-pi-answer-size', '10')
+    const getItem = vi.spyOn(Storage.prototype, 'getItem')
+    const defaults = {
+      masteryLatencyFactor: 1.4,
+      offlineMode: false,
+      sessionUnmasteredShare: 0.5,
+      worldCountriesFuzzyAnswerMatching: true,
+      worldCountriesNewItemsPerSet: 3,
+      worldCountriesIncludedEntityGroups: [],
+    }
+
+    expect(loadSettings()).toEqual(defaults)
+    expect(getItem.mock.calls).toEqual([['world-countries-settings']])
     saveSettings(loadSettings())
-    expect(JSON.parse(localStorage.getItem('major-settings') ?? '{}')).not.toHaveProperty('worldCountriesLocationCleanTargetMinimum')
+    expect(JSON.parse(localStorage.getItem('world-countries-settings')!)).toEqual(defaults)
+    expect(localStorage.getItem('major-settings')).toBe(memo)
+    expect(localStorage.getItem('major-pi-answer-size')).toBe('10')
   })
+
+  it('round-trips active scheduler settings and drops obsolete and unknown fields', () => {
+    const settings = {
+      ...DEFAULT_SETTINGS,
+      masteryLatencyFactor: 2,
+      sessionUnmasteredShare: 0,
+      offlineMode: true,
+      worldCountriesFuzzyAnswerMatching: false,
+    }
+    localStorage.setItem('world-countries-settings', JSON.stringify({
+      ...settings,
+      maxPiDigits: 200,
+      piPairsPerAnswer: 10,
+      piMaintainBatchSegs: 5,
+      worldCountriesLocationCleanTargetMinimum: 10,
+      unknown: true,
+    }))
+
+    expect(loadSettings()).toEqual(settings)
+    saveSettings(loadSettings())
+    expect(JSON.parse(localStorage.getItem('world-countries-settings')!)).toEqual(settings)
+  })
+
+  it.each(['null', '{', '{"offlineMode":"false","worldCountriesFuzzyAnswerMatching":0,"masteryLatencyFactor":1e999,"sessionUnmasteredShare":null}'])(
+    'uses defaults for malformed saved settings (%s)',
+    raw => {
+      localStorage.setItem('world-countries-settings', raw)
+      expect(loadSettings()).toEqual(DEFAULT_SETTINGS)
+    },
+  )
 
   it('defaults World Countries to the UN Member State set', () => {
     expect(DEFAULT_SETTINGS.worldCountriesIncludedEntityGroups).toEqual([])
   })
 
   it('normalizes persisted country-set structure without validating feature-owned IDs', () => {
-    localStorage.setItem('major-settings', JSON.stringify({
+    localStorage.setItem('world-countries-settings', JSON.stringify({
       worldCountriesIncludedEntityGroups: ['territories', 'territories', 'unknown'],
     }))
     expect(loadSettings().worldCountriesIncludedEntityGroups).toEqual(['territories', 'unknown'])
 
-    localStorage.setItem('major-settings', JSON.stringify({
+    localStorage.setItem('world-countries-settings', JSON.stringify({
       worldCountriesIncludedEntityGroups: 'territories',
     }))
     expect(loadSettings().worldCountriesIncludedEntityGroups).toEqual([])
