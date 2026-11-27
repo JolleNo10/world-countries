@@ -5,19 +5,9 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ModeSelector, type HomeSection } from './ModeSelector'
 import type { Mode } from '@/core/types'
-import App from './App'
 import { SettingsProvider } from './settings/SettingsContext'
 import { PageLayoutProvider } from './layout/PageLayoutContext'
-import { CardWordsProvider } from '@/features/cards'
-
-vi.mock('@/app/settings/usePwaUpdate', () => ({
-  usePwaUpdate: () => ({
-    needUpdate: false,
-    checking: false,
-    update: vi.fn(),
-    dismiss: vi.fn(),
-  }),
-}))
+import { CardWordsProvider, ThemedCardsDrill } from '@/features/cards'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -55,11 +45,11 @@ function SelectorHarness({ onSelectMode }: { onSelectMode: (mode: Mode) => void 
   })
 }
 
-function AppHarness() {
+function ThemedDeckHarness() {
   return createElement(SettingsProvider, null,
     createElement(CardWordsProvider, null,
       createElement(PageLayoutProvider, null,
-        createElement(App),
+        createElement(ThemedCardsDrill, { answerMode: 'multiple-choice' }),
       ),
     ),
   )
@@ -91,25 +81,15 @@ describe('ModeSelector card application grouping', () => {
     expect(document.body.textContent).not.toContain('PAO Deck')
   })
 
-  it('keeps the active drill mounted when Escape is pressed', async () => {
-    mount(createElement(AppHarness))
+  it('keeps the Themed Deck drill mounted when Escape is pressed', async () => {
+    mount(createElement(ThemedDeckHarness))
+    const editWords = findButton('Edit words')
 
-    act(() => findButton('Deck of Cards').click())
-    act(() => findButton('Themed Deck').click())
-    expect(document.querySelector('[aria-label="Back"]')).not.toBeNull()
-
-    act(() => document.querySelector<HTMLButtonElement>('[aria-label="Back"]')?.click())
-    expect(document.body.textContent).toContain('← Applications')
-    expect(document.body.textContent).toContain('PAO Deck')
-
-    act(() => findButton('Themed Deck').click())
-    const backButton = document.querySelector<HTMLButtonElement>('[aria-label="Back"]')
-    expect(backButton?.title).toBe('Back')
     await act(async () => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
-      await Promise.resolve()
     })
-    expect(document.querySelector('[aria-label="Back"]')).toBe(backButton)
+
+    expect(findButton('Edit words')).toBe(editWords)
   })
 
   it('selects the existing Themed and PAO mode IDs from the submenu', () => {

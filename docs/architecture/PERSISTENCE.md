@@ -229,8 +229,8 @@ compatibility boundary before normal application composition.
   (recorded as `sourceDataModelVersion`) and the IndexedDB schema version.
   `exportedAt` is an ISO timestamp. The export uses strict reads and fails
   if required storage or mnemonic image encoding fails.
-  Memo initializes the shared database during startup before this Settings action
-  uses it.
+  World Countries initializes the shared database during startup before this
+  Settings action uses it.
 - The transfer includes retained evidence for all four World Countries recall
   skills in stored order, with repeats, optional evidence metadata, and
   non-finite latency encoded as `"Infinity"`, `"-Infinity"`, or `"NaN"`.

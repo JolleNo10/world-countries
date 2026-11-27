@@ -77,18 +77,18 @@ export function DataMigrationGate({
       onClose={ignoreClose}
       dismissible={false}
       ariaLabel="Data compatibility"
-      header={<h1 className="text-lg font-semibold text-zinc-100">{newerData ? 'Update Memo to continue' : 'Data update required'}</h1>}
+      header={<h1 className="text-lg font-semibold text-zinc-100">{newerData ? 'Update World Countries to continue' : 'Data update required'}</h1>}
       maxWidth="max-w-xl"
     >
       <div className="space-y-5">
         {newerData ? (
           <p role="alert" className="text-sm leading-6 text-zinc-300">
-            Your saved learning data belongs to a newer version of Memo. Update Memo to a newer version before continuing. Your saved data has not been changed.
+            Your saved learning data belongs to a newer version of World Countries. Update World Countries to a newer version before continuing. Your saved data has not been changed.
           </p>
         ) : (
           <>
             <p className="text-sm leading-6 text-zinc-300">
-              This version of Memo needs to update your saved learning data before you continue. Your existing learning history will be kept.
+              This version of World Countries needs to update your saved learning data before you continue. Your existing learning history will be kept.
             </p>
             {hasError && (
               <p role="alert" className="text-sm leading-6 text-red-300">

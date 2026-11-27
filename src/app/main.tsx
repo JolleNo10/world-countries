@@ -3,8 +3,6 @@ import { createRoot } from 'react-dom/client'
 import '@/app/index.css'
 import App from '@/app/App'
 import { DataMigrationGate } from '@/app/dataMigrations/DataMigrationGate'
-import { SoundKeyProvider, WordsProvider } from '@/features/major-system'
-import { CardWordsProvider, PaoCardsProvider } from '@/features/cards'
 import { SettingsProvider } from '@/app/settings/SettingsContext'
 import { PageLayoutProvider } from '@/app/layout/PageLayoutContext'
 import { initAttempts } from '@/core/scoring/attemptStore'
@@ -29,17 +27,9 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <DataMigrationGate>
       <SettingsProvider>
-        <WordsProvider>
-          <CardWordsProvider>
-            <PaoCardsProvider>
-              <SoundKeyProvider>
-                <PageLayoutProvider>
-                  <App />
-                </PageLayoutProvider>
-              </SoundKeyProvider>
-            </PaoCardsProvider>
-          </CardWordsProvider>
-        </WordsProvider>
+        <PageLayoutProvider>
+          <App />
+        </PageLayoutProvider>
       </SettingsProvider>
     </DataMigrationGate>
   </StrictMode>,

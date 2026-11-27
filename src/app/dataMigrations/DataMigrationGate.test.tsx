@@ -67,6 +67,7 @@ describe('DataMigrationGate', () => {
 
     expect(view.querySelector('[data-testid="application-child"]')).toBeNull()
     expect(view.querySelector('[role="dialog"]')?.textContent).toContain('Data update required')
+    expect(view.textContent).toContain('This version of World Countries needs to update your saved learning data')
     expect(migrate).not.toHaveBeenCalled()
 
     const update = [...view.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Update data')!
@@ -110,7 +111,8 @@ describe('DataMigrationGate', () => {
     const view = renderGate(stored, migrate)
 
     expect(view.querySelector('[data-testid="application-child"]')).toBeNull()
-    expect(view.querySelector('[role="alert"]')?.textContent).toContain('newer version')
+    expect(view.querySelector('h1')?.textContent).toBe('Update World Countries to continue')
+    expect(view.querySelector('[role="alert"]')?.textContent).toContain('newer version of World Countries')
     expect(view.querySelector('button')).toBeNull()
     expect(migrate).not.toHaveBeenCalled()
     expect(stored.value).toBe(4)

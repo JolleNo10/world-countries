@@ -25,16 +25,25 @@ the working agreement and `INVARIANTS.md` for the global rules.
 
 ## Runtime model
 
-Mnemonics is a client-only React 19 and TypeScript single-page application
+World Countries is a client-only React 19 and TypeScript single-page application
 built by Vite. There is no backend or router. Browser localStorage and
 IndexedDB hold user state; bundled TypeScript, CSV, and SVG files supply
-reference content. `src/app/main.tsx` mounts providers and `src/app/App.tsx`
-selects a mode from `src/app/modes.tsx`.
+reference content. `src/app/main.tsx` mounts the startup gate and providers.
+`src/app/App.tsx` owns application chrome, settings, and composition. It
+mounts World Countries directly inside `PageLayout` as the application root.
+`WorldCountries.tsx` owns navigation between Home, Continent hubs, Playground,
+and the geography workflows.
+
+Direct composition fits an application with one product domain and
+feature-owned navigation. A single-entry generic mode registry would add a
+second navigation layer. The inherited Memo mode registry, Major System, Pi,
+and Cards are unmounted and remain in the source tree pending extraction
+cleanup.
 
 ## Top-level ownership
 
-- `src/app/` owns composition, global settings, page layout, overlays, and the
-  mode registry.
+- `src/app/` owns composition, application chrome, global settings, page layout,
+  and overlays.
 - `src/core/` owns domain-neutral learning, mnemonics, scoring, storage helpers,
   card primitives, CSV support, and reusable UI.
 - `src/features/` owns product-domain data, rules, workflows, and feature-local
@@ -78,7 +87,7 @@ not browser fullscreen and is not persisted.
 
 Expansion is one semantic mode switch, not a set of independent flags such as
 `wide`, `hideLeftRail`, and `fullscreen`. The 42rem standard center is retained
-deliberately: it keeps cross-mode alignment and ordinary reading density, so
+deliberately: it keeps content aligned and preserves ordinary reading density, so
 expansion stays explicit and transient rather than becoming the default width.
 The browser Fullscreen API was rejected for this — the requirement is an
 expanded application layout inside the existing window, and fullscreen
@@ -151,7 +160,7 @@ boundary should load only the documents for the affected features.
 
 - `src/app/main.tsx`
 - `src/app/App.tsx`
-- `src/app/modes.tsx`
+- `src/features/world-countries/WorldCountries.tsx`
 - `src/core/learning/index.ts`
 - `src/core/mnemonics/index.ts`
 - `src/core/scoring/attemptStore.ts`
