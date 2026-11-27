@@ -19,7 +19,6 @@ architecture document above.
 ## Scope and starting points
 
 Normally remain inside `src/features/world-countries/` plus direct dependencies.
-Do not scan sibling features for examples.
 
 Start with `index.ts`, `WorldCountries.tsx`, and the owner directory named in
 the feature architecture (`today/` for Today orchestration). Persistence tasks start from the defining store;
@@ -62,4 +61,4 @@ repository only when the broader integration scope justifies it.
 - User-authored Country order cannot change canonical membership.
 - Asset tests exercise both synthetic markup and bundled SVG contents.
 - Temporary workflow state stays local unless durable domain state is required.
-- World Countries resets must never clear Pi or unrelated feature persistence.
+- World Countries resets must preserve all unrelated stored data, including legacy records.

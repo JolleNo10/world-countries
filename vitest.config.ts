@@ -15,6 +15,7 @@ export default defineConfig({
       ['src/features/world-countries/**/*.test.ts', 'jsdom'],
       ['src/features/world-countries/**/*.test.tsx', 'jsdom'],
     ],
-    setupFiles: ['./src/testSetup.ts'],
+    // Resolve inside this checkout even when it is nested under another project.
+    setupFiles: [path.resolve(__dirname, 'src/testSetup.ts')],
   },
 })

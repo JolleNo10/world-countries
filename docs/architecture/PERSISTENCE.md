@@ -12,8 +12,7 @@ shared persistence API changes.
 
 The application is client-only and uses two browser storage systems:
 
-- localStorage for small synchronous settings, progress, schedules, histories,
-  and layered editable dictionaries;
+- localStorage for small synchronous settings, authored order, and progress;
 - IndexedDB for append-heavy attempts and user-authored mnemonic images/text.
 
 `src/core/storage.ts` supplies guarded localStorage helpers but does not own
@@ -27,7 +26,8 @@ database, currently version 4. All capabilities using this database call its
 ...)` elsewhere: competing connections or versions can block upgrades and hang
 runtime work even when typechecks and ordinary tests pass.
 
-The diagram shows ownership; arrows mean "owns":
+The arrows from the database owner point to the object stores it manages.
+The arrows into the owner show which adapters reuse its connection.
 
 ```mermaid
 flowchart TD
@@ -36,16 +36,15 @@ flowchart TD
     Owner --> LegacyPi["pi_stories · legacy"]
     Learning["core/learning/attempts.ts"] --> Owner
     SharedMnemonic["core/mnemonics/mnemonicStore.ts"] --> Owner
-    PiLegacyAdapter["pi/shared/story/piStories.ts"] --> Owner
 ```
 
 Significant object stores:
 
 | Store | Purpose and identity |
 | --- | --- |
-| `attempts` | Append-heavy answer evidence keyed by an auto ID and indexed by opaque string `key` and time. Records may include `evidenceKind` (`recall` or `recognition`), a recorded learner-local `localDate`, and opaque `attemptType` provenance; older records omit these fields and are legacy/unknown. Existing namespaces include `enc:NN`, `dec:NN`, `pi:<position>`, `piseg:<segment>`, and `pi:pair:<position>`; `core/learning` exposes the same store as opaque recall-item evidence. |
-| `mnemonics` | Shared user-authored `{targetId, text, image, updatedAt, ...featureMetadata}` records keyed by feature-owned `targetId`. Current namespaces include `pi:segment:<index>` and `geo:*`. |
-| `pi_stories` | Legacy Pi records keyed by zero-based `seg`. Retained for lazy read migration; new writes go to `mnemonics`. |
+| `attempts` | Append-heavy answer evidence keyed by an auto ID and indexed by opaque string `key` and time. Records may include `evidenceKind` (`recall` or `recognition`), a recorded learner-local `localDate`, and opaque `attemptType` provenance; older records omit these fields and are legacy/unknown. World Countries uses `world-countries:<skill>:<CountryId>` via `core/learning`. Existing records can also carry legacy keys such as `enc:NN`, `dec:NN`, `pi:<position>`, `piseg:<segment>`, and `pi:pair:<position>`. |
+| `mnemonics` | Shared user-authored `{targetId, text, image, updatedAt, ...featureMetadata}` records keyed by feature-owned `targetId`. World Countries uses `geo:*`. Existing records may also include legacy `pi:segment:<index>` targets. |
+| `pi_stories` | Legacy Pi records keyed by zero-based `seg`. The schema and stored records are preserved for compatibility. |
 
 To add an object store, change `attemptStore.ts`, increment `DB_VERSION`, create
 the store in the single `onupgradeneeded` handler behind an
@@ -53,22 +52,32 @@ the store in the single `onupgradeneeded` handler behind an
 behavior. Reuse `getDb()` from the consuming adapter. Do not make a
 feature-owned version constant or connection.
 
+### Legacy attempt bootstrap
+
+On first open, the attempt store checks `major-attempts-migrated`. If the
+marker is absent, the bootstrap copies any embedded attempts from
+`major-item-data` into `attempts` under their existing keys. After the
+IndexedDB transaction completes, it strips the migrated attempt arrays from
+the localStorage blob while keeping the remaining item metadata. It then
+sets the marker. The bootstrap is best-effort and uses `itemStore.ts` for the
+legacy storage key. The attempt store also uses that module's item-key
+helper and retention constants.
+
 ## localStorage ownership
 
 Architecturally significant groups are:
 
 | Owner | Keys/state |
 | --- | --- |
-| `core/scoring` | `major-item-data`, `major-attempts-migrated`, typing-speed state; schemas support Major/Pi scoring consumers. |
+| `core/scoring` | `major-item-data`, `major-attempts-migrated`, and typing-speed state. The item record and bootstrap marker are retained for compatibility. |
 | `core/ui` and `app/settings` | global answer/UI preferences and `major-settings`, including the World Countries `worldCountriesIncludedEntityGroups` group-ID selection and `worldCountriesNewItemsPerSet` (`3`, `4`, `5`, or `all`). Settings are app-owned even when features consume them. |
 | `app/dataMigrations` | `major-data-model-version`, the application-wide logical user-data version. |
-| Major System | `major-word-*`, `major-soundkey-*`, sequence/speed preferences. Layered word and sound-key records use `createWordStore`. |
-| Cards | `major-cardword-*`, `major-pao-*`, deck-memo histories, drill/suit/range preferences. Themed and PAO stores are independent even when PAO seeds Person values from Themed. |
-| Pi | `major-pi-*` session, selection, memoed/flawless, anchor, story-era, and maintenance state. Exact keys are defined beside their owners. |
-| World Countries | `world-countries-world-metadata`, `world-countries-continent-metadata`, `world-countries-subregion-metadata`, `world-countries-subregion-learning`, `world-countries-subregion-learning-membership`, `world-countries-recite-progress`, and `world-countries-journey-preference`. |
+| World Countries | `world-countries-world-metadata`, `world-countries-continent-metadata`, `world-countries-subregion-metadata`, `world-countries-subregion-learning`, `world-countries-subregion-learning-membership`, `world-countries-recite-progress`, `world-countries-drill-preferences`, and `world-countries-journey-preference`. |
 
 Small view preferences need not be catalogued here. Their ownership still
-follows the defining module and feature namespace.
+follows the defining module and feature namespace. The existing
+`major-settings` schema retains legacy fields. Source removal preserves
+unrelated stored keys and records.
 
 ## App logical data-model version
 
@@ -90,17 +99,15 @@ converters must be idempotent/resumable within an individual step. A stored
 version newer than the running application's current version is never
 downgraded, and normal application code remains gated until a compatible app is
 used. Independent feature migration-version keys were rejected because
-application data can span multiple features and storage systems, requiring one
+the World Countries model spans both storage systems and needs a single
 compatibility boundary before normal application composition.
 
 ## Stable identities
 
-- Major System number keys are fixed-width `00`–`99`; attempt item keys use
-  explicit namespaces.
-- Pi segment indices are zero-based while pair positions are one-based. Do not
-  exchange `pi:<position>`, `piseg:<segment>`, `pi:pair:<position>`, and
-  `pi:segment:<segment>` merely because they contain similar numbers; they
-  represent different contracts.
+- Legacy identifiers retain their original formats. Number keys are
+  fixed-width `00`–`99`. Pi segment indices are zero-based and pair positions
+  are one-based. The legacy attempt and mnemonic namespaces represent
+  distinct identities.
 - World Countries persists `CountryId`, `SubregionId`, and `ContinentId`. SVG IDs
   and display labels are not persistence identity.
 - Shared mnemonic target IDs are opaque to core. Feature adapters own namespace
@@ -156,11 +163,12 @@ compatibility boundary before normal application composition.
 - A feature migration may touch only its owned keys/records plus explicitly
   delegated shared records. Never call `localStorage.clear()` in production.
 - World Countries structural work may reset World Countries state when its
-  feature architecture allows it, but must not alter Pi or other feature state.
+  feature architecture allows it. Resets must preserve unrelated stored data,
+  including legacy records.
 - World Countries country-set policy changes are routine scope changes: the
   existing settings record stores optional group IDs only, never resolved
   Country IDs. Attempts and atomic target identities remain untouched.
-  Subregion Memo completion rows preserve `countriesLearnedAt` and
+  Subregion Learning completion rows preserve `countriesLearnedAt` and
   `capitalsLearnedAt` independently. The learning store records a canonical
   Country-membership fingerprint separately. Mismatched completion rows are
   hidden for the current population but retained by fingerprint so switching
@@ -177,10 +185,8 @@ compatibility boundary before normal application composition.
 - IndexedDB upgrade work must preserve all existing stores. Store creation is
   idempotent because users can arrive from different historical versions.
 - `world-countries:<skill>:<CountryId>` attempts are currently exempt from both
-  age-based and per-target count pruning. Generic retention remains unchanged
-  for Major System, Pi, and every other namespace.
-- Pi story reads lazily copy legacy `pi_stories` records to `mnemonics`; explicit
-  deletion removes both so deleted content cannot reappear.
+  age-based and per-target count pruning. The generic retention policy still
+  applies to other namespaces.
 - Best-effort telemetry/attempt writes may swallow storage failures. Authored
   mnemonic writes propagate failures so editors can report quota problems.
 - The attempt store also exposes a strict throwing append seam through
@@ -213,8 +219,6 @@ compatibility boundary before normal application composition.
 
 - `core/mnemonics/backup.ts` owns generic version-1 mnemonic encoding, including
   Blob/data-URL conversion, but feature adapters validate target namespaces.
-- Pi exports shared mnemonic format and accepts both it and the legacy Pi story
-  array format.
 - World Countries owns a version-3 feature envelope containing Geography
   mnemonics plus World, Continent, and Subregion ordering metadata, and accepts
   the earlier version-2 (mnemonics plus Subregion metadata) and mnemonic-only
@@ -250,8 +254,6 @@ compatibility boundary before normal application composition.
 - Geography order backup/import/export/reset does not include or modify
   `world-countries-journey-preference`; the authored Continent order and the
   temporary learning-path preference remain separate persisted responsibilities.
-- Dictionary CSV import/export remains owned by each layered store/parser;
-  browser exports never rewrite bundled repository CSV files.
 
 ## Source anchors
 
@@ -259,7 +261,7 @@ compatibility boundary before normal application composition.
 - `src/core/storage.ts`
 - `src/core/mnemonics/mnemonicStore.ts`
 - `src/core/mnemonics/backup.ts`
-- `src/features/pi/shared/story/piStories.ts`
+- `src/core/scoring/itemStore.ts`
 - `src/features/world-countries/geography/subregionMetadataStore.ts`
 - `src/features/world-countries/geography/continentMetadataStore.ts`
 - `src/features/world-countries/geography/countrySet.ts`

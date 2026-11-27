@@ -66,7 +66,7 @@ export function findDependencyViolations(files: readonly DependencySourceFile[])
         violations.push({ source: sourcePath, target: targetPath, kind: 'core-to-feature', specifier })
       } else if (sourceFeature && targetLayer === 'feature') {
         const targetFeature = featureFromPath(targetPath)
-        if (targetFeature && targetFeature !== sourceFeature && !isDocumentedFeatureAllowance(sourceFeature, targetFeature, specifier)) {
+        if (targetFeature && targetFeature !== sourceFeature) {
           violations.push({ source: sourcePath, target: targetPath, kind: 'feature-to-sibling', specifier })
         }
       }
@@ -147,8 +147,4 @@ function layerFromPath(value: string): 'app' | 'feature' | 'other' {
 
 function featureFromPath(value: string): string | null {
   return value.match(/^src\/features\/([^/]+)(?:\/|$)/)?.[1] ?? null
-}
-
-function isDocumentedFeatureAllowance(sourceFeature: string, targetFeature: string, specifier: string): boolean {
-  return sourceFeature === 'pi' && targetFeature === 'major-system' && specifier === '@/features/major-system'
 }

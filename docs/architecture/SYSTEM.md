@@ -9,10 +9,7 @@ next document required by the task:
 | --- | --- |
 | Shared behavior or `src/core/` placement | [CORE.md](CORE.md) |
 | Persisted state, schemas, migrations, backup/import/export | [PERSISTENCE.md](PERSISTENCE.md) |
-| Pi | [features/PI.md](features/PI.md) |
 | World Countries | [features/WORLD_COUNTRIES.md](features/WORLD_COUNTRIES.md) |
-| Major System | [features/MAJOR_SYSTEM.md](features/MAJOR_SYSTEM.md) |
-| Cards, Themed Cards, or PAO | [features/CARDS.md](features/CARDS.md) |
 | A global rule itself | [INVARIANTS.md](INVARIANTS.md) |
 
 Do not load every linked document. A feature-local change normally needs only
@@ -34,18 +31,17 @@ mounts World Countries directly inside `PageLayout` as the application root.
 `WorldCountries.tsx` owns navigation between Home, Continent hubs, Playground,
 and the geography workflows.
 
-Direct composition fits an application with one product domain and
+World Countries is the sole product feature. Direct composition supports its
 feature-owned navigation. A single-entry generic mode registry would add a
-second navigation layer. The inherited Memo mode registry, Major System, Pi,
-and Cards are unmounted and remain in the source tree pending extraction
-cleanup.
+second navigation layer. Keeping unrelated product modules was rejected
+because they add maintenance and dependency surface to the standalone app.
 
 ## Top-level ownership
 
 - `src/app/` owns composition, application chrome, global settings, page layout,
   and overlays.
 - `src/core/` owns domain-neutral learning, mnemonics, scoring, storage helpers,
-  card primitives, CSV support, and reusable UI.
+  and reusable UI. It also houses retained legacy infrastructure.
 - `src/features/` owns product-domain data, rules, workflows, and feature-local
   persistence adapters.
 
@@ -54,9 +50,8 @@ its ordered migration registry, sequencing, and the required gate mounted before
 normal providers and feature composition. Normal application code mounts only
 after the persisted logical model reaches `CURRENT_DATA_MODEL_VERSION`.
 Registry entries may call feature-owned converters through feature root
-barrels; conversion semantics remain in their owning features. Future Pi,
-Major System, Cards/PAO, World Countries, or cross-feature conversions extend
-this same registry rather than introducing parallel migration lifecycles.
+barrels. World Countries owns the semantics of its conversions. Future
+conversions extend the same application registry.
 Per-feature startup gates and version flags were rejected because they duplicate
 orchestration, allow mixed logical models in one running app, and repeat costly
 compatibility work during ordinary feature entry. This logical version is
@@ -113,8 +108,8 @@ flowchart LR
     Features --> Core
 ```
 
-`core/` must not import `app/` or feature modules. Several features currently
-consume narrow app-owned integration contracts: `SettingsContext`,
+`core/` must not import `app/` or feature modules. World Countries
+uses three narrow app-owned integration contracts, `SettingsContext`,
 `PageLayoutContext`, and `Overlay`. Treat these as explicit exceptions to the
 primary direction. Do not add another feature-to-app edge without reviewing
 the ownership boundary here and in the affected feature document.
@@ -123,23 +118,12 @@ the ownership boundary here and in the affected feature document.
 
 | Feature | Responsibility | Public boundary |
 | --- | --- | --- |
-| `major-system/` | Sound-key and 00–99 word training | `@/features/major-system` |
-| `pi/` | Memo, Recite, Anchors, and Maintain workflows for Pi | `@/features/pi` |
-| `cards/` | Themed and PAO card systems | `@/features/cards` |
 | `world-countries/` | Geography data, maps, mnemonics, learning, and workflows | `@/features/world-countries` |
 
 External consumers import a feature through its barrel. Internal code imports
 directly from the owning module. Keep barrels small and add exports only for a
-demonstrated cross-feature or app consumer.
-
-## Intentional cross-feature dependencies
-
-- `pi/` uses `useWords()` from the Major System public boundary.
-- `cards/pao/` can seed PAO Person values from `cards/themed/`; this is an
-  internal edge inside the Cards feature.
-
-No other cross-feature dependency is implied. A task crossing a feature
-boundary should load only the documents for the affected features.
+demonstrated external consumer. Architecture checks prohibit sibling-feature
+imports.
 
 ## Decision and escalation rules
 

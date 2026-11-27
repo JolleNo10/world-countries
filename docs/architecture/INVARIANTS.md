@@ -8,13 +8,13 @@ architecture document.
 
 - `src/core/` contains feature-independent abstractions. It must not import
   `src/app/` or `src/features/`.
-- `src/app/` owns application composition: provider assembly, mode
-  registration, global overlays, settings, and page layout.
-- Feature-domain semantics stay with their feature. Concepts such as Country,
-  Subregion, Pi pair/segment, and PAO role do not belong in generic core code.
-- A feature may depend on `core/`. Existing app-owned settings/layout contracts
-  used by features are explicit integration seams, not permission to move
-  feature rules into `app/` or add arbitrary feature-to-app dependencies.
+- `src/app/` owns provider assembly, application composition, global overlays,
+  settings, and page layout.
+- Feature-domain semantics such as Country and Subregion stay in the owning
+  feature.
+- A feature may depend on `core/`. Sibling-feature imports are prohibited.
+  The documented settings and layout contracts are explicit app integration
+  seams. Feature rules stay in the feature.
 - External consumers use a feature's root `index.ts` public boundary where one
   exists. Feature internals do not become public without a concrete external
   consumer.
@@ -48,11 +48,6 @@ architecture document.
   only in an issue, chat, or historical record will be lost to future agents.
 
 ## Clarifications
-
-The repository currently has intentional feature-to-feature dependencies:
-Pi consumes the Major System word provider through its public barrel. Cards
-also has an internal PAO-to-Themed seeding edge. These are listed in
-[SYSTEM.md](SYSTEM.md) and the affected feature documents.
 
 The current feature-to-app integration seams are settings, page-layout rail or
 header publication, and shared overlay presentation. Changes to those seams

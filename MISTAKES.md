@@ -208,3 +208,12 @@ needs conversion.
   declares an ES2020 library baseline.
 - **Prevention:** Use the existing Promise constructor pattern for deferred
   test results and verify new tests with the project typecheck.
+
+# A malformed test edit from PowerShell array parsing
+
+- **What happened** — An edit to the dependency fixture malformed an assertion
+  and dropped the layout seam case. Diff inspection caught both before testing.
+- **Root cause** — Nested PowerShell argument arrays combined regex substitutions
+  with ungrouped string concatenation.
+- **Prevention** — Use structured exact-replacement pairs for multiline edits,
+  then inspect the diff before running tests.

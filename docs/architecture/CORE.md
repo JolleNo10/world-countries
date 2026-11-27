@@ -21,10 +21,10 @@ A module belongs in `core/` only when all of these are true:
 4. it does not depend on `app/` or `features/`.
 
 Code that merely looks reusable stays with its owning feature until a real
-shared contract exists. Country, Capital, Subregion, Pi pair/segment, and
-PAO-specific concepts must not leak into `core/`.
+shared contract exists. Country, Capital, and Subregion semantics stay in
+World Countries.
 
-## Ownership
+## Infrastructure used by World Countries
 
 - `learning/` models domain-neutral recall IDs/scopes, atomic attempts,
   derived item/scope progress, mastery policy, and next-item selection.
@@ -36,20 +36,23 @@ PAO-specific concepts must not leak into `core/`.
 - `mnemonics/` owns generic text-plus-image records, image processing, hooks,
   persistence access, and generic JSON encoding. Feature adapters own target
   namespaces, validation, feature metadata, and backup envelopes.
-- `scoring/` owns the established Major/Pi scoring and scheduling machinery:
-  per-item SM-2 state, attempt logging, timing adjustment, round scheduling,
-  statistics, related hooks, and attempt-history retention policy. The
-  `AttemptWriteOptions` contract is owned by `scoring/attemptStore`; learning
-  callers may forward it but must not define scoring persistence policy.
+- `scoring/` supplies attempt logging, timing adjustment, round scheduling,
+  and statistics helpers. `scoring/attemptStore` owns the IndexedDB connection,
+  attempt-history retention, and the `AttemptWriteOptions` contract. Learning
+  callers may forward those options. Scoring owns their persistence policy.
 - `storage.ts` provides guarded localStorage reads/writes; it does not assign
   ownership of keys or schemas.
 - `ui/` owns reusable answer controls and primitives. It must remain free of
   feature concepts. `overlayGuard.ts` is domain-neutral coordination used to
   suppress global answer shortcuts while an app overlay is open.
-- `cards.ts`, `wordsCsv.ts`, `answerMatch.ts`, and `types.ts` contain small
-  domain-neutral contracts used by multiple features or by core itself.
-- `createWordStore.tsx` owns the generic shipped/saved/trial layered-record
-  mechanism; each feature instance owns its content and storage keys.
+
+## Retained legacy infrastructure
+
+The existing core modules and tests are retained pending persistence cleanup.
+They include the card primitives, CSV helpers, layered word store, and legacy
+per-item scoring. The attempt store still uses `itemStore.ts` for legacy
+bootstrap, retention constants, and item keys. Shared contracts in `types.ts`
+remain available to the current application and core.
 
 ## Decision rules
 
@@ -67,10 +70,10 @@ PAO-specific concepts must not leak into `core/`.
 - Feature-specific mastery may derive directly from retained raw attempts when
   aggregate `ItemProgress` cannot express the feature policy. The generic
   mastery policy remains available and unchanged for existing consumers.
-- Do not merge `core/learning` and `core/scoring` casually. `learning/` is the
-  newer domain-neutral evidence/progress API; `scoring/` still owns the active
-  Major/Pi SM-2 and round mechanisms plus the IndexedDB connection. A change
-  spanning both needs affected consumer tests and [PERSISTENCE.md](PERSISTENCE.md).
+- `learning/` owns the domain-neutral evidence and progress API.
+  `scoring/` owns the IndexedDB connection, attempt retention, and generic
+  scoring and scheduling mechanisms. A change spanning both needs affected
+  consumer tests and [PERSISTENCE.md](PERSISTENCE.md).
 - Scheduling constants and algorithms used by existing drills stay in
   `scoring/`; feature-specific eligibility, batching, and completion rules stay
   in the feature caller.
@@ -124,6 +127,7 @@ owner.
 - `src/core/mnemonics/types.ts`
 - `src/core/scoring/roundScheduler.ts`
 - `src/core/scoring/attemptStore.ts`
+- `src/core/scoring/itemStore.ts`
 - `src/core/createWordStore.tsx`
 - `src/core/storage.ts`
 - `src/core/ui/`
