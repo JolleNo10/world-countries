@@ -305,3 +305,14 @@ to unlearned Countries. Capture the full active population at launch and use it
 for both milestone writers. Keep the committed sequence in the flow itself.
 Clearing an authoring draft previously exposed the old launch order to display
 and restart.
+
+# Shared typed Learning extraction
+
+The initial extraction passed measured latency to the existing map Final
+recall transition, which takes only correctness. Its callback contract test
+caught the extra argument. Adapt the shared typed result at the map boundary
+and keep latency on the evidence callback.
+
+A scripted edit also wrote shell-escaped template delimiters into the staged
+plan source. Use literal delimiters in direct file edits and inspect the actual
+generated lines before running verification.

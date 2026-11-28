@@ -23,7 +23,7 @@ import { StagedFinalRecallStep } from './StagedFinalRecallStep'
 import { FinalRecallGate, StagedLearningReadyStep } from './StagedLearningReadyStep'
 import { FinalRecallSkipDialog } from './FinalRecallSkipDialog'
 import { LearningHeader } from './MemoryPreviewStep'
-import type { SchedulerAnswerEvaluation } from './SchedulerPracticeStep'
+import type { SchedulerAnswerEvaluation } from './StagedLearningTypedQuestion'
 import type { WorldCountriesActivityTask } from '@/features/world-countries/ui/WorldCountriesActivity'
 import { useStagedLearningFlow } from './useStagedLearningFlow'
 import { deriveLearningMapPresentation } from './learningMapPresentation'
@@ -112,7 +112,7 @@ export function CountryLearningFlow({
     [allPresentationEntries, capitalsEstablished, countriesEstablished, flow.phase, recallProgress, recordCompletion],
   )
 
-  const backLabel = flow.phase === 'location-practice' ? 'Back to Meet countries'
+  const backLabel = flow.phase === 'recognition-practice' ? 'Back to Meet countries'
     : flow.finalRecallOrigin === 'initial-walkthrough' && (flow.phase === 'final-gate' || flow.phase === 'final-recall') ? 'Back to learning'
       : flow.phase === 'final-recall' ? 'Back to Final recall'
         : 'Back'
@@ -136,8 +136,8 @@ export function CountryLearningFlow({
   const context = (() => {
     switch (flow.phase) {
       case 'walkthrough': return <LearningHeader label="Meet the countries" title={walkthroughCountry?.country ?? 'Country'} meta={`${flow.walkthroughIndex + 1} / ${stageEntries.length}`} onExit={onExit} />
-      case 'location-practice': return <LearningHeader label="Find the countries" title={`Find ${flow.location ? stageEntries.find(entry => entry.id === flow.location?.currentKey)?.country ?? 'the Country' : 'the Country'}`} meta={setContextLabel} onExit={onExit} />
-      case 'location-ready': return <LearningHeader label="Learning context" title={learningScopeLabel} meta={setContextLabel} onExit={onExit} />
+      case 'recognition-practice': return <LearningHeader label="Find the countries" title={`Find ${flow.recognition ? stageEntries.find(entry => entry.id === flow.recognition?.currentKey)?.country ?? 'the Country' : 'the Country'}`} meta={setContextLabel} onExit={onExit} />
+      case 'recognition-ready': return <LearningHeader label="Learning context" title={learningScopeLabel} meta={setContextLabel} onExit={onExit} />
       case 'practice': return <LearningHeader label="Recall the countries" title="Name the country" meta={setContextLabel} onExit={onExit} />
       case 'set-ready': return <LearningHeader label="Learning context" title={learningScopeLabel} meta={setContextLabel} onExit={onExit} />
       case 'combined-practice': return <LearningHeader label="Mix what you've learned" title="Name the country" meta={`${stageEntries.length} ${stageEntries.length === 1 ? 'country' : 'countries'}`} onExit={onExit} />
@@ -152,8 +152,8 @@ export function CountryLearningFlow({
     switch (flow.phase) {
       case 'walkthrough':
         return { direction: 'Meet the countries', cue: walkthroughCountry?.country ?? 'Country', sessionContext: `Meet the countries · ${setContextLabel}`, progress: { label: 'Country', current: flow.walkthroughIndex + 1, total: stageEntries.length } }
-      case 'location-practice': {
-        const current = flow.location ? stageEntries.find(entry => entry.id === flow.location?.currentKey) : undefined
+      case 'recognition-practice': {
+        const current = flow.recognition ? stageEntries.find(entry => entry.id === flow.recognition?.currentKey) : undefined
         return { direction: 'Find the countries', cue: current ? `Find ${current.country}` : 'Find the Country', sessionContext: setContextLabel, answerKind: 'country', progress: practiceProgress ? { label: 'Find', current: practiceProgress.atTarget, total: practiceProgress.total, percent: practiceProgress.pct * 100 } : undefined }
       }
       case 'practice':
@@ -180,7 +180,7 @@ export function CountryLearningFlow({
     onExit={onExit}
     onJumpToFinalRecall={canJumpToFinalRecall ? actions.jumpToFinalRecall : undefined}
     onSkip={canSkip ? actions.skip : undefined}
-    skipLabel={flow.phase === 'final-gate' ? 'Skip final recall' : flow.phase === 'walkthrough' ? 'Skip to Find' : flow.phase === 'location-practice' || flow.phase === 'location-ready' ? 'Next: Recall' : flow.phase === 'practice' || flow.phase === 'combined-practice' ? 'Skip practice' : 'Next'}
+    skipLabel={flow.phase === 'final-gate' ? 'Skip final recall' : flow.phase === 'walkthrough' ? 'Skip to Find' : flow.phase === 'recognition-practice' || flow.phase === 'recognition-ready' ? 'Next: Recall' : flow.phase === 'practice' || flow.phase === 'combined-practice' ? 'Skip practice' : 'Next'}
     practiceProgress={practiceProgress}
   />
 
@@ -189,11 +189,11 @@ export function CountryLearningFlow({
     case 'walkthrough':
       content = <StagedWalkthroughStep entries={stageEntries} index={flow.walkthroughIndex} onMove={actions.moveWalkthrough} onContinue={actions.continueWalkthrough} continueLabel="Continue to Find" />
       break
-    case 'location-practice':
-       content = flow.location ? <SchedulerLocationPracticeStep continent={continent} entries={stageEntries} session={flow.location} label={setContextLabel} onSelect={actions.submitLocation} onBack={actions.back} onExit={onExit} surface /> : null
+    case 'recognition-practice':
+       content = flow.recognition ? <SchedulerLocationPracticeStep continent={continent} entries={stageEntries} session={flow.recognition} label={setContextLabel} onSelect={actions.submitRecognition} onBack={actions.back} onExit={onExit} surface /> : null
       break
-    case 'location-ready':
-       content = <StagedLearningReadyStep title="Find complete" summary={stagePresentation?.setCount === 1 ? `You found all ${stageEntries.length} ${stageEntries.length === 1 ? 'country' : 'countries'}.` : 'You can now find the countries in this Set.'} nextDescription="Next: recall their names." nextLabel="Continue to Recall" onNext={actions.startPractice} onKeepPractising={actions.startLocation} onBack={actions.back} onExit={onExit} surface />
+    case 'recognition-ready':
+       content = <StagedLearningReadyStep title="Find complete" summary={stagePresentation?.setCount === 1 ? `You found all ${stageEntries.length} ${stageEntries.length === 1 ? 'country' : 'countries'}.` : 'You can now find the countries in this Set.'} nextDescription="Next: recall their names." nextLabel="Continue to Recall" onNext={actions.startPractice} onKeepPractising={actions.startRecognition} onBack={actions.back} onExit={onExit} surface />
       break
     case 'practice':
     case 'combined-practice':

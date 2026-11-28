@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { countries } from '@/features/world-countries/data/countries'
 import { getSubregionsForContinentInEffectiveOrder } from '@/features/world-countries/geography/queries'
 import { getContinentMetadata } from '@/features/world-countries/geography/continentMetadataStore'
-import { markSubregionCapitalsLearned, markSubregionCountriesLearned } from '@/features/world-countries/learning/subregionLearningStore'
+import { getSubregionLearningState, markSubregionCapitalsLearned, markSubregionCountriesLearned } from '@/features/world-countries/learning/subregionLearningStore'
 import { WORLD_COUNTRIES_RECALL_HEALTH_STATES, WORLD_COUNTRIES_PROGRESS_LABELS, getCountryProgressColor } from '@/features/world-countries/learning/progressPresentation'
 import type { WorldCountriesTodayPlanInput } from './todayPlan'
 import { JOURNEY_PREFERENCE_STORAGE_KEY } from './journeyPreferenceStore'
@@ -443,7 +443,7 @@ describe('World Countries Today', () => {
 
     await act(async () => finishStaleLoad())
     expect(loadHistoryMock).toHaveBeenCalledTimes(2)
-    expect(buildPlanMock.mock.lastCall?.[0]?.recallSnapshot.progress.size).toBe(2)
+    expect(buildPlanMock.mock.lastCall?.[0]?.recallSnapshot.progress.size).toBe(3)
     expect(renderLatestRails().querySelector<HTMLButtonElement>('[data-progress-action]')?.disabled).toBe(false)
   })
 
@@ -543,6 +543,53 @@ describe('World Countries Today', () => {
     expect(hub?.querySelector('[data-today-action="review"]')?.getAttribute('data-recommended')).toBe('true')
     expect(hub?.querySelector('[data-today-action="journey"]')?.textContent).toContain('Learn 5 countries · Northern Europe')
     expect(hub?.querySelector('[data-today-action="playground"]')).not.toBeNull()
+  })
+
+  it('launches Flags for the focused Subregion in effective order and returns to Learn or Relearn independently of Journey', async () => {
+    const norway = countries.find(country => country.id === 'NO')!
+    const iceland = countries.find(country => country.id === 'IS')!
+    const italy = countries.find(country => country.id === 'IT')!
+    activeCountries = [iceland, norway, italy]
+    buildPlanMock.mockReturnValue(plan({
+      curriculumRecommendation: recommendation('learn-countries', [iceland.id, norway.id], iceland),
+    }))
+    const mount = await renderToday({ continent: 'Europe' })
+    const flagsAction = () => mount.querySelector<HTMLButtonElement>('[data-today-action="flags"]')!
+    const clickLabel = async (area: HTMLElement, label: string) => {
+      const button = [...area.querySelectorAll('button')].find(candidate => candidate.textContent?.trim().startsWith(label))
+      expect(button, label).toBeDefined()
+      await act(async () => button!.click())
+    }
+
+    expect(flagsAction().textContent).toContain('Learn flags')
+    expect(flagsAction().textContent).toContain('Northern Europe')
+    expect(flagsAction().hasAttribute('data-recommended')).toBe(false)
+    await act(async () => flagsAction().click())
+    expect(mount.querySelector('h1')?.textContent).toBe('Iceland')
+    await clickLabel(mount, 'Next')
+    expect(mount.querySelector('h1')?.textContent).toBe('Norway')
+    await clickLabel(mount, '← Previous')
+    await clickLabel(renderLatestRails(), 'Jump to final recall')
+    await clickLabel(renderLatestRails(), 'Skip final recall')
+    await clickLabel(mount, 'Skip as completed')
+    expect(mount.textContent).toContain('Flag Learning complete')
+    const milestone = getSubregionLearningState(norway.subregionId, activeCountries)
+    expect(milestone).toEqual({ subregionId: norway.subregionId, flagsLearnedAt: expect.any(Number) })
+    expect(getSubregionLearningState(italy.subregionId, activeCountries)).toBeNull()
+    await clickLabel(mount, 'Back to Europe')
+
+    expect(flagsAction().textContent).toContain('Relearn flags')
+    expect(mount.querySelector('[data-today-action="journey"]')?.getAttribute('data-recommended')).toBe('true')
+    expect(loadHistoryMock).toHaveBeenCalledTimes(2)
+    await act(async () => flagsAction().click())
+    await clickLabel(renderLatestRails(), 'Jump to final recall')
+    await clickLabel(renderLatestRails(), 'Skip final recall')
+    await clickLabel(mount, 'Skip as completed')
+    await clickLabel(mount, 'Back to Europe')
+    expect(flagsAction().textContent).toContain('Relearn flags')
+    expect(getSubregionLearningState(norway.subregionId, activeCountries)).toEqual(milestone)
+    expect(countryLearningFlowMock).not.toHaveBeenCalled()
+    expect(capitalLearningFlowMock).not.toHaveBeenCalled()
   })
 
   it('keeps equal total and bounded Review counts from duplicating the item count across Home surfaces', async () => {

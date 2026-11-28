@@ -1,5 +1,6 @@
 import { useId, useRef } from 'react'
 import { useOverlay } from '@/app/layout/useOverlay'
+import { LEARNING_TRACK_LABELS, type LearningPresentationTrack } from '../stagedLearningPlan'
 
 export function FinalRecallSkipDialog({
   learningScopeLabel,
@@ -9,7 +10,7 @@ export function FinalRecallSkipDialog({
   onConfirm,
 }: {
   learningScopeLabel: string
-  track: 'countries' | 'capitals'
+  track: LearningPresentationTrack
   willPersistCompletion: boolean
   onDismiss: () => void
   onConfirm: () => void
@@ -17,9 +18,9 @@ export function FinalRecallSkipDialog({
   const dialogRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const descriptionId = useId()
-  const trackLabel = track === 'countries' ? 'Countries' : 'Capitals'
+  const trackLabel = LEARNING_TRACK_LABELS[track]
   const description = willPersistCompletion
-    ? `This will mark ${learningScopeLabel} · ${trackLabel} as completed without doing the final recall. Your Learning journey can continue from this point, and the skip counts as one successful recall for each Country, exactly as completing the final recall would.`
+    ? `This will mark ${learningScopeLabel} · ${trackLabel} as completed without doing the final recall. ${track === 'flags' ? 'The skip counts as one successful Flag acquisition recall for each Country.' : 'Your Learning journey can continue from this point, and the skip counts as one successful recall for each Country, exactly as completing the final recall would.'}`
     : `This will finish this temporary ${trackLabel} run without doing the final recall. The skip does not change your Learning journey or create recall or mastery evidence.`
 
   useOverlay(dialogRef, onDismiss)

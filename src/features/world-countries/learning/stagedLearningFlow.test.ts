@@ -12,10 +12,10 @@ import {
   skipStagedLearning,
   skipStagedLearningFinalRecall,
   startStagedLearningFinalRecall,
-  startStagedLearningLocation,
+  startStagedLearningRecognition,
   startStagedLearningPractice,
   submitStagedLearningFinalAnswer,
-  submitStagedLearningLocation,
+  submitStagedLearningRecognition,
   submitStagedLearningPractice,
   type StagedLearningFlowState,
 } from './stagedLearningFlow'
@@ -29,8 +29,8 @@ function create(track: LearningPresentationTrack, countryIds = ['A', 'B', 'C', '
 
 function startSetPractice(state: StagedLearningFlowState) {
   const next = continueStagedLearningWalkthrough(state, random)
-  expect(next.phase).toBe(state.track === 'countries' ? 'location-practice' : 'practice')
-  return next.phase === 'location-practice' ? skipStagedLearning(next, random) : next
+  expect(next.phase).toBe(state.track === 'countries' ? 'recognition-practice' : 'practice')
+  return next.phase === 'recognition-practice' ? skipStagedLearning(next, random) : next
 }
 
 function completePractice(state: StagedLearningFlowState) {
@@ -52,7 +52,7 @@ function beginCombined(flow: StagedLearningFlowState) {
   expect(secondSet.stageIndex).toBe(1)
   const combined = skipStagedLearning(startSetPractice(secondSet), random)
   expect(combined.phase).toBe('combined-practice')
-  expect(combined.location).toBeNull()
+  expect(combined.recognition).toBeNull()
   return combined
 }
 
@@ -61,7 +61,7 @@ describe.each(['countries', 'capitals'] as const)('staged Learning for %s', trac
     const initial = create(track, ['B', 'A', 'B', 'D', 'C'])
     expect(initial).toMatchObject({
       track, countryIds: ['B', 'A', 'D', 'C'], maximum: 3, schedulerSettings: settings,
-      phase: 'walkthrough', stageIndex: 0, walkthroughIndex: 0, location: null, practice: null, ordered: null,
+      phase: 'walkthrough', stageIndex: 0, walkthroughIndex: 0, recognition: null, practice: null, ordered: null,
       finalScopeReady: false, finalRecallOrigin: null, rewindOnError: 2,
     })
     expect(initial.plan.map(stage => stage.kind)).toEqual(['set', 'set', 'combined', 'final'])
@@ -94,7 +94,7 @@ describe.each(['countries', 'capitals'] as const)('staged Learning for %s', trac
     expect(gate).toMatchObject({ phase: 'final-gate', finalScopeReady: false, ordered: null })
     expect(gate.practice).toBe(practice.practice)
     const resumed = keepStagedLearningPractising(gate, random)
-    expect(resumed).toMatchObject({ phase: 'practice', stageIndex: 0, location: null })
+    expect(resumed).toMatchObject({ phase: 'practice', stageIndex: 0, recognition: null })
     expect(resumed.practice?.round).toBe(practice.practice?.round)
     expect(backStagedLearning(gate, random)).toMatchObject({ phase: 'walkthrough', stageIndex: 0, practice: null })
     const final = startStagedLearningFinalRecall(gate)
@@ -129,7 +129,7 @@ describe.each(['countries', 'capitals'] as const)('staged Learning for %s', trac
     expect(gate).toMatchObject({ phase: 'final-gate', finalScopeReady: false })
     expect(gate.practice).toBe(combined.practice)
     const resumed = keepStagedLearningPractising(gate, random)
-    expect(resumed).toMatchObject({ phase: 'combined-practice', stageIndex: 2, location: null })
+    expect(resumed).toMatchObject({ phase: 'combined-practice', stageIndex: 2, recognition: null })
     expect(resumed.practice?.round).toBe(combined.practice?.round)
     let final = startStagedLearningFinalRecall(gate)
     expect(final.phase).toBe('final-recall')
@@ -153,7 +153,7 @@ describe.each(['countries', 'capitals'] as const)('staged Learning for %s', trac
     expect(gate.plan[gate.stageIndex]?.kind).toBe('final')
     expect(gate).toMatchObject({
       phase: 'final-gate', ordered: null, finalScopeReady: false, finalRecallOrigin: 'initial-walkthrough',
-      location: null, practice: null,
+      recognition: null, practice: null,
     })
     expect(currentStagedLearningIds(gate)).toEqual(initial.countryIds)
     expect(backStagedLearning(gate, random)).toEqual(initial)
@@ -209,7 +209,7 @@ describe.each(['countries', 'capitals'] as const)('staged Learning for %s', trac
     const ready = completePractice(startSetPractice(initial))
     expect(ready.practice).not.toBeNull()
     expect(() => submitStagedLearningPractice(ready, true, 100, random)).toThrow('practice is not active')
-    expect(() => submitStagedLearningLocation(initial, true, 100, random)).toThrow('Location practice is not active')
+    expect(() => submitStagedLearningRecognition(initial, true, 100, random)).toThrow('Recognition practice is not active')
     expect(() => submitStagedLearningFinalAnswer(initial, true)).toThrow(/final recall is not active/i)
   })
 })
@@ -218,45 +218,87 @@ describe('track-specific staged Learning', () => {
   it('keeps Country Find before typed recall, with independent sessions and retained Find progress', () => {
     const initial = create('countries', ['A'])
     const find = skipStagedLearning(initial, random)
-    expect(find).toMatchObject({ phase: 'location-practice', practice: null, finalScopeReady: false })
+    expect(find).toMatchObject({ phase: 'recognition-practice', practice: null, finalScopeReady: false })
     const backed = backStagedLearning(find, random)
-    expect(backed).toMatchObject({ phase: 'walkthrough', walkthroughIndex: 0, location: null })
+    expect(backed).toMatchObject({ phase: 'walkthrough', walkthroughIndex: 0, recognition: null })
     const typedBeforeFindReady = skipStagedLearning(find, random)
     expect(typedBeforeFindReady.phase).toBe('practice')
-    expect(backStagedLearning(typedBeforeFindReady, random)).toMatchObject({ phase: 'location-practice', location: find.location, practice: null })
+    expect(backStagedLearning(typedBeforeFindReady, random)).toMatchObject({ phase: 'recognition-practice', recognition: find.recognition, practice: null })
     let found = find
-    for (let answer = 0; answer < 32 && found.phase === 'location-practice'; answer += 1) {
-      found = submitStagedLearningLocation(found, true, 100, random).state
+    for (let answer = 0; answer < 32 && found.phase === 'recognition-practice'; answer += 1) {
+      found = submitStagedLearningRecognition(found, true, 100, random).state
     }
-    expect(found).toMatchObject({ phase: 'location-ready', practice: null, finalScopeReady: false })
-    expect(backStagedLearning(found, random)).toMatchObject({ phase: 'walkthrough', location: found.location })
-    const resumedFind = startStagedLearningLocation(found, random)
-    expect(resumedFind.phase).toBe('location-practice')
-    expect(resumedFind.location?.round).toBe(found.location?.round)
+    expect(found).toMatchObject({ phase: 'recognition-ready', practice: null, finalScopeReady: false })
+    expect(backStagedLearning(found, random)).toMatchObject({ phase: 'walkthrough', recognition: found.recognition })
+    const resumedFind = startStagedLearningRecognition(found, random)
+    expect(resumedFind.phase).toBe('recognition-practice')
+    expect(resumedFind.recognition?.round).toBe(found.recognition?.round)
     const typed = skipStagedLearning(found, random)
     expect(typed).toMatchObject({ phase: 'practice', practice: { currentKey: 'A', round: { seq: 0 } } })
-    expect(backStagedLearning(typed, random)).toMatchObject({ phase: 'location-ready', location: found.location, practice: null })
+    expect(backStagedLearning(typed, random)).toMatchObject({ phase: 'recognition-ready', recognition: found.recognition, practice: null })
     const ready = completePractice(typed)
     expect(startStagedLearningPractice(ready, random).practice?.round.seq).toBe(0)
     const revisiting = backStagedLearning(ready, random)
     expect(revisiting.practice).toBe(ready.practice)
-    expect(startStagedLearningLocation(revisiting, random)).toMatchObject({
-      phase: 'location-practice', practice: null, location: { round: { seq: 0 } },
+    expect(startStagedLearningRecognition(revisiting, random)).toMatchObject({
+      phase: 'recognition-practice', practice: null, recognition: { round: { seq: 0 } },
     })
     const withoutFind = startStagedLearningPractice(initial, random)
     expect(withoutFind.phase).toBe('practice')
     expect(backStagedLearning(withoutFind, random)).toBe(withoutFind)
   })
 
+  it('uses the same checkpoints, Set partition, cumulative Mix and final order for Flags', () => {
+    const countryIds = ['NO', 'SE', 'FI', 'IS']
+    const initial = createStagedLearningFlow({
+      track: 'flags', countryIds, maximum: 3, schedulerSettings: settings,
+      flagDistractorIds: [...countryIds, 'JP'],
+    })
+    let flow = continueStagedLearningWalkthrough(initial, random)
+    expect(flow.phase).toBe('recognition-practice')
+    expect(flow.recognition?.keys).toEqual(['NO', 'SE'])
+    expect(flow.flagOptions).toHaveLength(4)
+    expect(flow.flagOptions).toEqual(expect.arrayContaining(['NO', 'SE']))
+    for (let answer = 0; answer < 32 && flow.phase === 'recognition-practice'; answer++) {
+      flow = submitStagedLearningRecognition(flow, true, 500, random).state
+    }
+    expect(flow).toMatchObject({ phase: 'recognition-ready', flagOptions: null })
+    const resumed = startStagedLearningRecognition(flow, random)
+    expect(resumed).toMatchObject({ phase: 'recognition-practice', flagOptions: expect.arrayContaining(['NO', 'SE']) })
+    expect(resumed.recognition?.round).toBe(flow.recognition?.round)
+    const recall = startStagedLearningPractice(flow, random)
+    expect(backStagedLearning(recall, random)).toMatchObject({ phase: 'recognition-ready', recognition: flow.recognition })
+
+    flow = advanceStagedLearningPlan(completePractice(recall), random)
+    expect(currentStagedLearningIds(flow)).toEqual(['FI', 'IS'])
+    flow = skipStagedLearning(continueStagedLearningWalkthrough(flow, random), random)
+    flow = advanceStagedLearningPlan(completePractice(flow), random)
+    expect(flow.phase).toBe('combined-practice')
+    expect(flow.practice?.keys).toEqual(countryIds)
+    flow = advanceStagedLearningPlan(completePractice(flow), random)
+    expect(flow).toMatchObject({ phase: 'final-recall', ordered: { order: countryIds } })
+    expect(startStagedLearningFinalRecall(jumpStagedLearningToFinalRecall(initial)).ordered?.order).toEqual(countryIds)
+  })
+
+  it.each([['TD'], ['TD', 'RO']])('bypasses recognition when every usable flag is indistinguishable', (...population) => {
+    const initial = createStagedLearningFlow({
+      track: 'flags', countryIds: ['TD'], maximum: 3, schedulerSettings: settings,
+      flagDistractorIds: population,
+    })
+    const recall = continueStagedLearningWalkthrough(initial, random)
+    expect(recall).toMatchObject({ phase: 'practice', recognition: null, flagOptions: null })
+    expect(backStagedLearning(recall, random).phase).toBe('walkthrough')
+  })
+
   it('starts Capital typed practice directly, rejects Find, and backs up to walkthrough', () => {
     const initial = create('capitals', ['A', 'B'])
     const walkthrough = moveStagedLearningWalkthrough(initial, 1)
-    expect(startStagedLearningLocation(walkthrough, random)).toBe(walkthrough)
+    expect(startStagedLearningRecognition(walkthrough, random)).toBe(walkthrough)
     const practice = skipStagedLearning(walkthrough, random)
-    expect(practice).toMatchObject({ phase: 'practice', location: null })
+    expect(practice).toMatchObject({ phase: 'practice', recognition: null })
     expect(backStagedLearning(practice, random)).toEqual(initial)
     const ready = completePractice(practice)
-    expect(ready).toMatchObject({ phase: 'set-ready', location: null })
+    expect(ready).toMatchObject({ phase: 'set-ready', recognition: null })
     expect(startStagedLearningPractice(ready, random)).toBe(ready)
   })
 })

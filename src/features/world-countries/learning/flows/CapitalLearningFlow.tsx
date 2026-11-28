@@ -22,7 +22,7 @@ import { StagedFinalRecallStep } from './StagedFinalRecallStep'
 import { FinalRecallGate, StagedLearningReadyStep } from './StagedLearningReadyStep'
 import { FinalRecallSkipDialog } from './FinalRecallSkipDialog'
 import { LearningHeader } from './MemoryPreviewStep'
-import type { SchedulerAnswerEvaluation } from './SchedulerPracticeStep'
+import type { SchedulerAnswerEvaluation } from './StagedLearningTypedQuestion'
 import type { WorldCountriesActivityTask } from '@/features/world-countries/ui/WorldCountriesActivity'
 import { useStagedLearningFlow } from './useStagedLearningFlow'
 import { deriveLearningMapPresentation } from './learningMapPresentation'
@@ -136,8 +136,8 @@ export function CapitalLearningFlow({
 
   const context = (() => {
     switch (flow.phase) {
-      case 'location-practice':
-      case 'location-ready': return null
+      case 'recognition-practice':
+      case 'recognition-ready': return null
       case 'walkthrough': return <LearningHeader label="Meet the capitals" title={walkthroughCountry ? `${walkthroughCountry.country} ↔ ${walkthroughCountry.capital}` : 'Country ↔ Capital'} meta={`${flow.walkthroughIndex + 1} / ${stageEntries.length}`} onExit={onExit} />
       case 'practice': return <LearningHeader label="Recall the capitals" title="Name the capital" meta={setContextLabel} onExit={onExit} />
       case 'set-ready': return <LearningHeader label="Learning context" title={learningScopeLabel} meta={setContextLabel} onExit={onExit} />
@@ -184,8 +184,8 @@ export function CapitalLearningFlow({
 
   let content: ReactNode
   switch (flow.phase) {
-    case 'location-practice':
-    case 'location-ready':
+    case 'recognition-practice':
+    case 'recognition-ready':
       break
     case 'walkthrough':
        content = <StagedWalkthroughStep entries={stageEntries} index={flow.walkthroughIndex} onMove={actions.moveWalkthrough} onContinue={actions.continueWalkthrough} continueLabel="Continue to Recall" />

@@ -44,9 +44,9 @@ click or multiple choice can attach below it. Desktop overlays fall back to
 normal flow on smaller screens. Activity owners decide which state and
 controls to supply.
 
-Learning keeps the context rail registered across walkthrough, practice and
-Final recall. Walkthrough gives authoring and mnemonic support, with full
-order and Set context. Active phases retain quiet, read-only orientation.
+Map-backed Learning keeps the context rail registered across walkthrough,
+practice and Final recall. Walkthrough gives authoring and mnemonic support,
+with full order and Set context. Active phases retain quiet, read-only orientation.
 Set-local phases emphasize the current Set, distinguish preceding and
 upcoming items, and retain the full sequence. The walkthrough map uses
 full-order labels while the active Set is the unmuted working scope. Combined phases show the
@@ -112,6 +112,20 @@ Country or reveal with correctness and elapsed time. The caller keys each
 prompt and owns advancement, scoring and evidence policy. Sharing the UI
 through a Quiz-specific answer type would couple other callers to Quiz
 scoring.
+
+Flag Learning uses the same walkthrough and checkpoint controls and gives
+each recognition occurrence its own selection component. The context rail
+shows geography, Set and practice progress. Flag Learning omits the Country
+order list and authoring controls to keep the committed answer sequence out
+of typed Recall, Mix and Final recall.
+
+`StagedLearningTypedQuestion` owns the typed-answer adapter and invokes the
+shared feedback, spelling and transition lifecycle. Country and Capital
+presentation supply map cues and use map-mounted feedback. Flag
+presentation supplies neutral flag cues and attaches the same feedback over
+the artwork. Before submission the Country answer is absent from labels,
+headings and rails. Recreating typed answer handling in Flag presentation
+would duplicate remediation, latency and evidence behavior.
 
 ## Source anchors
 

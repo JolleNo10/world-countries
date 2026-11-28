@@ -169,7 +169,7 @@ describe('GuidedLearningRails contextual authoring visibility', () => {
   })
 
   it('hides authoring and discards any draft during active location recall', () => {
-    const { mount, config, onOrderDraftChanged } = renderRails('location-practice')
+    const { mount, config, onOrderDraftChanged } = renderRails('recognition-practice')
     expect(config.left).not.toBeUndefined()
     act(() => root?.render(createElement('div', null, config.left)))
     expect(mount.textContent).not.toContain('Edit order')
@@ -223,7 +223,7 @@ describe('GuidedLearningRails contextual authoring visibility', () => {
       root.render(createElement(GuidedLearningRails, { ...baseProps, phase: 'walkthrough' }))
     })
 
-    act(() => root?.render(createElement(GuidedLearningRails, { ...baseProps, phase: 'location-practice' })))
+    act(() => root?.render(createElement(GuidedLearningRails, { ...baseProps, phase: 'recognition-practice' })))
 
     expect(onOrderDraftChanged).toHaveBeenLastCalledWith(null)
     expect(onCountryHover).toHaveBeenLastCalledWith(null)
@@ -278,8 +278,8 @@ describe('GuidedLearningRails contextual authoring visibility', () => {
 
   it('keeps every non-walkthrough rail read-only', () => {
     const phases: StagedLearningPhase[] = [
-      'location-practice',
-      'location-ready',
+      'recognition-practice',
+      'recognition-ready',
       'practice',
       'set-ready',
       'combined-practice',
@@ -323,7 +323,7 @@ describe('GuidedLearningRails contextual authoring visibility', () => {
       root = createRoot(mount)
       root.render(createElement(GuidedLearningRails, {
         continent: 'Europe', subregion: 'northern-europe', entries, activeCountries: entries,
-        phase: 'location-practice', track: 'countries', stagePresentation: defaultStagePresentation,
+        phase: 'recognition-practice', track: 'countries', stagePresentation: defaultStagePresentation,
         onOrderDraftChanged, onBack, backLabel: 'Back to Meet countries', onSkip, skipLabel: 'Next: Recall', onExit,
       }))
     })
@@ -352,7 +352,7 @@ describe('GuidedLearningRails contextual authoring visibility', () => {
       root = createRoot(mount)
       root.render(createElement(GuidedLearningRails, {
         continent: 'Europe', subregion: 'northern-europe', entries, activeCountries: entries,
-        phase: 'location-practice', track: 'countries', stagePresentation: defaultStagePresentation,
+        phase: 'recognition-practice', track: 'countries', stagePresentation: defaultStagePresentation,
         onOrderDraftChanged, onBack, onSkip, skipLabel: 'Next', onExit,
       }))
     })
@@ -395,7 +395,7 @@ describe('GuidedLearningRails contextual authoring visibility', () => {
 
   it('keeps scheduler progress in the center task surface rather than the Learning rail', () => {
     const onBack = vi.fn()
-    const { mount, config } = renderRails('location-practice', 'countries', undefined, { pct: 2 / 3, atTarget: 4, total: 6 }, onBack)
+    const { mount, config } = renderRails('recognition-practice', 'countries', undefined, { pct: 2 / 3, atTarget: 4, total: 6 }, onBack)
 
     act(() => root?.render(createElement('div', null, config.right)))
 

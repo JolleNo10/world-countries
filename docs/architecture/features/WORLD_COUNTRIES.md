@@ -32,7 +32,9 @@ The product uses the Drill, Learning and Practice activity semantics. The
 Playground offers recorded Drill, fixed non-recording Practice, Quiz as
 non-recording Practice, and ordered Recite with its own outcome contract.
 Guided Review and Strengthen use the existing typed recall/evidence path.
-Learning flows can be launched by different callers and own their milestones.
+Learning flows own their milestones. The geographical hub offers an explicit
+Flag Learning action for the focused Subregion alongside the Countries and
+Capitals Journey.
 Geography and mnemonic editing live in existing workflow context.
 
 `WorldCountries.tsx` owns feature navigation and resolves the active Country
@@ -48,7 +50,7 @@ the three integration seams defined in [SYSTEM.md](../SYSTEM.md).
 | `data/` | Canonical geography, classification, flag references, Capital answers and land-border graph |
 | `geography/` | Active-population policy, effective order, scope and semantic authoring |
 | `learning/` | Recall identity, matching, evidence, progress, review spacing, readiness and reusable session mechanics |
-| `learning/flows/` | Guided Country and Capital Learning, staged presentation and completion |
+| `learning/flows/` | Guided Country, Capital and Flag Learning, staged presentation and completion |
 | `today/` | Guided hub planning, scope data, active workflows, completion and Journey |
 | `drill/` | Shared Geography/proficiency setup, recorded Drill and setup order editing |
 | `practice/` | Fixed non-recording Practice and transient Quiz workflows |

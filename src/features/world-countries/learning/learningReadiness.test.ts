@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { deriveRecallProgress } from './recallProgress'
 import { recallTargetIdFor } from './recallTargets'
-import { createWorldCountriesLearningPattern, createWorldCountriesLearningPatternsByCountry, createWorldCountriesLearningReadinessByCountry, deriveWorldCountriesLearningReadiness, getLearningReadinessBySubregion, getLearningReadinessForCountry, isWorldCountriesCapitalLayerEstablished, isWorldCountriesCapitalRecallMastered, isWorldCountriesCountryLayerEstablished, isWorldCountriesCountryRecallMastered, WORLD_COUNTRIES_LEARNING_BASE, WORLD_COUNTRIES_LEARNING_PATTERN_BASE, WORLD_COUNTRIES_LEARNING_PATTERN_LINE, WORLD_COUNTRIES_LEARNING_PATTERN_PITCH, WORLD_COUNTRIES_LEARNING_PATTERN_WIDTH, WORLD_COUNTRIES_LEARNING_READINESS_LEGEND_ENTRIES, WORLD_COUNTRIES_LEARNING_READINESS_STATES } from './learningReadiness'
+import { createWorldCountriesLearningPattern, createWorldCountriesLearningPatternsByCountry, createWorldCountriesLearningReadinessByCountry, deriveWorldCountriesLearningReadiness, getLearningReadinessBySubregion, getLearningReadinessForCountry, isWorldCountriesCapitalLayerEstablished, isWorldCountriesCapitalRecallMastered, isWorldCountriesCountryLayerEstablished, isWorldCountriesFlagLayerEstablished, isWorldCountriesCountryRecallMastered, WORLD_COUNTRIES_LEARNING_BASE, WORLD_COUNTRIES_LEARNING_PATTERN_BASE, WORLD_COUNTRIES_LEARNING_PATTERN_LINE, WORLD_COUNTRIES_LEARNING_PATTERN_PITCH, WORLD_COUNTRIES_LEARNING_PATTERN_WIDTH, WORLD_COUNTRIES_LEARNING_READINESS_LEGEND_ENTRIES, WORLD_COUNTRIES_LEARNING_READINESS_STATES } from './learningReadiness'
 
 describe('World Countries Learning Readiness', () => {
   it('keeps the canonical three-state labels and shared base together', () => {
@@ -43,6 +43,24 @@ describe('World Countries Learning Readiness', () => {
     [undefined, 456, 'NOT_LEARNED'],
   ] as const)('derives %s/%s as %s', (countriesLearnedAt, capitalsLearnedAt, expected) => {
     expect(deriveWorldCountriesLearningReadiness({ subregionId: 'northern-europe', ...(countriesLearnedAt === undefined ? {} : { countriesLearnedAt }), ...(capitalsLearnedAt === undefined ? {} : { capitalsLearnedAt }) })).toBe(expected)
+  })
+
+  it('establishes Flags independently from its milestone or historical mastery of every active member', () => {
+    const subregionId = 'northern-europe'
+    const entries = [{ id: 'NO', subregionId }, { id: 'SE', subregionId }] as const
+    const attempts = [1, 2, 3, 4].map(day => ({
+      itemId: recallTargetIdFor('NO', 'flag-to-country'), at: day, ok: day < 4, ms: 120,
+      localDate: '2026-09-0' + day, evidenceKind: 'recall' as const, attemptType: 'review',
+    }))
+    const progress = deriveRecallProgress({ countryIds: ['NO', 'SE'], skills: ['flag-to-country'] }, attempts)
+
+    expect(progress.get(attempts[0].itemId)?.mastered).toBe(false)
+    expect(isWorldCountriesFlagLayerEstablished(entries.slice(0, 1), subregionId, null, progress)).toBe(true)
+    expect(isWorldCountriesFlagLayerEstablished(entries, subregionId, null, progress)).toBe(false)
+    expect(isWorldCountriesFlagLayerEstablished([], subregionId, null, progress)).toBe(false)
+    const state = { subregionId, flagsLearnedAt: 42 } as const
+    expect(isWorldCountriesFlagLayerEstablished(entries, subregionId, state, progress)).toBe(true)
+    expect(deriveWorldCountriesLearningReadiness(state)).toBe('NOT_LEARNED')
   })
 
   it('uses one readiness state for every Country in a Subregion', () => {

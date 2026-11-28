@@ -28,11 +28,18 @@ export interface LearningStagePresentation<TId = CountryId> {
   upcomingSetIds: readonly TId[]
 }
 
-export type LearningPresentationTrack = 'countries' | 'capitals'
+export type LearningPresentationTrack = 'countries' | 'capitals' | 'flags'
+
+export const LEARNING_TRACK_LABELS: Readonly<Record<LearningPresentationTrack, string>> = {
+  countries: 'Countries',
+  capitals: 'Capitals',
+  flags: 'Flags',
+}
 
 /** Format the learner-facing count without exposing staged-plan terminology. */
 export function formatLearningScopeCount(count: number, track: LearningPresentationTrack): string {
   if (track === 'capitals') return `${count} ${count === 1 ? 'country–capital pair' : 'country–capital pairs'}`
+  if (track === 'flags') return `${count} ${count === 1 ? 'flag' : 'flags'}`
   return `${count} ${count === 1 ? 'country' : 'countries'}`
 }
 
@@ -118,18 +125,13 @@ export function getNextLearningStageLabel<TId>(
 export function getNextLearningStageDescription<TId>(
   plan: readonly LearningPlanStage<TId>[],
   stageIndex: number,
-  track: 'countries' | 'capitals',
+  track: LearningPresentationTrack,
 ): string {
   const next = plan[stageIndex + 1]
   if (!next || next.kind === 'final') return 'Next: one final recall of the full Learning scope.'
-  if (next.kind === 'set') {
-    return track === 'countries'
-      ? `Next: meet the countries in Set ${next.set.index + 1}.`
-      : `Next: meet the capitals in Set ${next.set.index + 1}.`
-  }
-  return track === 'countries'
-    ? `Next: mix all ${next.ids.length} introduced countries together.`
-    : `Next: mix all ${next.ids.length} introduced country–capital pairs together.`
+  if (next.kind === 'set') return `Next: meet the ${LEARNING_TRACK_LABELS[track].toLowerCase()} in Set ${next.set.index + 1}.`
+  const items = track === 'capitals' ? 'country–capital pairs' : LEARNING_TRACK_LABELS[track].toLowerCase()
+  return `Next: mix all ${next.ids.length} introduced ${items} together.`
 }
 
 export function rebuildLearningPlanAfterCountryOrderSave<TId>(

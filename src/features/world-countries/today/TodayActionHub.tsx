@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, type RefObject } from 'react'
 export type TodayHubActionTone = 'review' | 'journey' | 'strengthen' | 'playground'
 
 export interface TodayHubAction {
-  id: 'review' | 'journey' | 'strengthen' | 'playground' | 'drill'
+  id: 'review' | 'journey' | 'strengthen' | 'playground' | 'drill' | 'flags'
   title: string
   detail: string
   tone: TodayHubActionTone

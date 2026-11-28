@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { readJSON, safeSet } from '@/core/storage'
 import { countries, type Country } from '@/features/world-countries/data/countries'
 import { isSubregionId, type SubregionId } from '@/features/world-countries/data/subregions'
-import type { SubregionLearningState } from '@/features/world-countries/learning/subregionLearningState'
+import { SUBREGION_LEARNING_FIELDS, type SubregionLearningField, type SubregionLearningState } from './subregionLearningState'
 import {
   activeMembershipFingerprint,
   enumerateRetainedSubregionLearningSnapshots,
@@ -10,7 +10,6 @@ import {
   parseStoredStates,
   reconcileSubregionLearningMembership,
   updateMembershipRecords,
-  type CompletionField,
   type PersistedMembership,
 } from './subregionLearningPersistence'
 
@@ -76,7 +75,7 @@ function readActiveStates(activeCountries: readonly Country[] = countries): Subr
 
 function updateCompletion(
   subregionId: SubregionId,
-  field: CompletionField,
+  field: SubregionLearningField,
   learnedAt: number | undefined,
   activeCountries: readonly Country[] = countries,
 ): SubregionLearningState | null {
@@ -92,7 +91,7 @@ function updateCompletion(
       : { subregionId, [field]: learnedAt }
 
   if (updatedState && learnedAt === undefined) delete updatedState[field]
-  const nextState = updatedState && (updatedState.countriesLearnedAt !== undefined || updatedState.capitalsLearnedAt !== undefined)
+  const nextState = updatedState && SUBREGION_LEARNING_FIELDS.some(field => updatedState[field] !== undefined)
     ? updatedState
     : null
   const nextStates = states.filter(candidate => candidate.subregionId !== subregionId)
@@ -155,4 +154,19 @@ export function clearSubregionCapitalsLearned(
   activeCountries: readonly Country[] = countries,
 ): void {
   updateCompletion(subregionId, 'capitalsLearnedAt', undefined, activeCountries)
+}
+
+export function markSubregionFlagsLearned(
+  subregionId: SubregionId,
+  learnedAt = Date.now(),
+  activeCountries: readonly Country[] = countries,
+): SubregionLearningState {
+  return updateCompletion(subregionId, 'flagsLearnedAt', learnedAt, activeCountries)!
+}
+
+export function clearSubregionFlagsLearned(
+  subregionId: SubregionId,
+  activeCountries: readonly Country[] = countries,
+): void {
+  updateCompletion(subregionId, 'flagsLearnedAt', undefined, activeCountries)
 }

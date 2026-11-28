@@ -1,5 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { Country, CountryId } from '@/features/world-countries/data/countries'
+import { countries, type Country, type CountryId } from '@/features/world-countries/data/countries'
+import { getCountryFlagUrl } from '@/features/world-countries/data/countryFlags'
 import { getSubregionDefinition, type SubregionId } from '@/features/world-countries/data/subregions'
 import { recordWorldCountriesFinalRecallAnswer, recordWorldCountriesFinalRecallPass } from '../finalRecallEvidence'
 import { deriveLearningPracticeProgress } from '../learningPracticeProgress'
@@ -23,16 +24,30 @@ import {
   skipStagedLearning,
   skipStagedLearningFinalRecall,
   startStagedLearningFinalRecall,
-  startStagedLearningLocation,
+  startStagedLearningRecognition,
   startStagedLearningPractice,
   submitStagedLearningFinalAnswer,
-  submitStagedLearningLocation,
+  submitStagedLearningRecognition,
   submitStagedLearningPractice,
   type StagedLearningFlowState,
   type StagedLearningPhase,
 } from '../stagedLearningFlow'
-import { markSubregionCapitalsLearned, markSubregionCountriesLearned } from '../subregionLearningStore'
+import { markSubregionCapitalsLearned, markSubregionCountriesLearned, markSubregionFlagsLearned } from '../subregionLearningStore'
+import { activeMembershipFingerprint } from '../subregionLearningPersistence'
+import type { CurriculumRecallSkill } from '../recallTargets'
 import { useLearningCountryOrderAuthoring } from './useLearningCountryOrderAuthoring'
+
+const FINAL_RECALL_SKILL: Record<LearningPresentationTrack, CurriculumRecallSkill> = {
+  countries: 'location-to-country',
+  capitals: 'country-to-capital',
+  flags: 'flag-to-country',
+}
+
+const MARK_LEARNED: Record<LearningPresentationTrack, typeof markSubregionCountriesLearned> = {
+  countries: markSubregionCountriesLearned,
+  capitals: markSubregionCapitalsLearned,
+  flags: markSubregionFlagsLearned,
+}
 
 function resolveEntries(ids: readonly CountryId[], entriesById: ReadonlyMap<CountryId, Country>) {
   return ids.map(id => entriesById.get(id)).filter(entry => entry !== undefined)
@@ -70,13 +85,28 @@ export function useStagedLearningFlow({
     const authoringCountries = (activeCountries ?? entries).filter(
       country => country.subregionId !== subregion || entriesById.has(country.id),
     )
-    return { entriesById, activeCountries, authoringCountries }
+    const population = activeCountries ? [...activeCountries] : undefined
+    const recognitionCountriesById = new Map<CountryId, Country>()
+    if (track === 'flags') {
+      for (const country of population ?? entries) {
+        if (getCountryFlagUrl(country.id)) recognitionCountriesById.set(country.id, country)
+      }
+    }
+    const flagDistractorIds = [...recognitionCountriesById.keys()]
+    const wholeSubregion = Boolean(subregion && entriesById.size > 0
+      && [...entriesById.values()].every(country => country.subregionId === subregion)
+      && activeMembershipFingerprint(subregion, [...entriesById.values()])
+        === activeMembershipFingerprint(subregion, population ?? countries))
+    return { entriesById, activeCountries: population, authoringCountries, flagDistractorIds, wholeSubregion, recognitionCountriesById }
   })
   const [flow, setFlow] = useState(() => createStagedLearningFlow({
-    track, countryIds: [...launch.entriesById.keys()], maximum: newItemsPerSet, schedulerSettings,
+    track, countryIds: [...launch.entriesById.keys()], maximum: newItemsPerSet, schedulerSettings, flagDistractorIds: launch.flagDistractorIds,
   }))
   const currentFlow = useRef<StagedLearningFlowState | null>(flow)
   const completionReported = useRef(false)
+  const [flagMilestoneGranted, setFlagMilestoneGranted] = useState(false)
+  const pendingEvidence = useRef(new Set<Promise<void>>())
+  const pendingReturn = useRef<object | null>(null)
   const [skipConfirmation, setSkipConfirmation] = useState<object | null>(null)
   const pendingSkip = useRef<object | null>(null)
   const [orderDraft, setOrderDraft] = useState<readonly Country[] | null>(null)
@@ -95,16 +125,18 @@ export function useStagedLearningFlow({
   const stageEntries = useMemo(() => resolveEntries(stageIds, entriesById), [entriesById, stageIds])
   const stagePresentation = deriveLearningStagePresentation(flow.plan, flow.stageIndex)
   const walkthroughCountry = stageEntries[flow.walkthroughIndex]
-  const activeSchedulerSession = flow.phase === 'location-practice' ? flow.location
+  const activeSchedulerSession = flow.phase === 'recognition-practice' ? flow.recognition
     : flow.phase === 'practice' || flow.phase === 'combined-practice' ? flow.practice
       : null
-  const practiceProgress = activeSchedulerSession ? deriveLearningPracticeProgress(activeSchedulerSession, schedulerSettings) : null
+  const practiceProgress = activeSchedulerSession ? deriveLearningPracticeProgress(activeSchedulerSession, flow.schedulerSettings) : null
 
   // Reject callbacks from an earlier phase, prompt, or run even before React re-renders.
   useLayoutEffect(() => {
     currentFlow.current = flow
     return () => { currentFlow.current = null }
   }, [flow])
+
+  useLayoutEffect(() => () => { pendingReturn.current = null }, [])
 
   const dismissFinalRecallSkip = useCallback(() => {
     pendingSkip.current = null
@@ -124,14 +156,31 @@ export function useStagedLearningFlow({
     if (currentFlow.current === flow) transition(apply(flow))
   }
 
-  const finalRecallSkill = flow.track === 'countries' ? 'location-to-country' : 'country-to-capital'
+  const finalRecallSkill = FINAL_RECALL_SKILL[flow.track]
+  const mayWriteMilestone = recordCompletion && subregion !== undefined
+    && (flow.track !== 'flags' || (launch.wholeSubregion && !flagMilestoneGranted))
+  const trackEvidenceWrite = (write: Promise<void>) => {
+    const writes = pendingEvidence.current
+    writes.add(write)
+    void write.then(() => writes.delete(write), () => writes.delete(write))
+  }
   const reportCompletion = (assertedCountryIds?: readonly CountryId[]) => {
     if (completionReported.current) return
     completionReported.current = true
-    if (!recordCompletion || !subregion) return
-    if (assertedCountryIds) void recordWorldCountriesFinalRecallPass(assertedCountryIds, finalRecallSkill)
-    const markLearned = flow.track === 'countries' ? markSubregionCountriesLearned : markSubregionCapitalsLearned
-    markLearned(subregion, Date.now(), launch.activeCountries)
+    if (!mayWriteMilestone || !subregion) return
+    if (assertedCountryIds) trackEvidenceWrite(recordWorldCountriesFinalRecallPass(assertedCountryIds, finalRecallSkill))
+    MARK_LEARNED[flow.track](subregion, Date.now(), launch.activeCountries)
+    if (flow.track === 'flags') setFlagMilestoneGranted(true)
+  }
+
+  // Wait for already accepted answers before the hub refreshes evidence.
+  const returnAfterEvidence = async (onReturn: () => void) => {
+    if (currentFlow.current !== flow || pendingReturn.current) return
+    const request = {}
+    pendingReturn.current = request
+    currentFlow.current = null
+    await Promise.allSettled(pendingEvidence.current)
+    if (pendingReturn.current === request) onReturn()
   }
   const submitFinalAnswer = (correct: boolean) => {
     if (currentFlow.current !== flow) return
@@ -142,7 +191,7 @@ export function useStagedLearningFlow({
   const recordFinalAnswer = recordFinalRecallEvidence
     ? (country: Country, correct: boolean, latencyMs: number) => {
         if (currentFlow.current !== flow || flow.phase !== 'final-recall') return
-        void recordWorldCountriesFinalRecallAnswer(country.id, finalRecallSkill, correct, latencyMs)
+        trackEvidenceWrite(recordWorldCountriesFinalRecallAnswer(country.id, finalRecallSkill, correct, latencyMs))
       }
     : undefined
 
@@ -166,7 +215,7 @@ export function useStagedLearningFlow({
     if (currentFlow.current !== flow || flow.phase !== 'complete') return
     completionReported.current = false
     transition(createStagedLearningFlow({
-      track: flow.track, countryIds: flow.countryIds, maximum: newItemsPerSet, schedulerSettings,
+      track: flow.track, countryIds: flow.countryIds, maximum: newItemsPerSet, schedulerSettings, flagDistractorIds: launch.flagDistractorIds,
     }))
   }
   const onOrderSaved = (draft: readonly Country[]) => {
@@ -193,7 +242,9 @@ export function useStagedLearningFlow({
     canSkip: flow.phase !== 'final-recall' && flow.phase !== 'complete',
     canJumpToFinalRecall: Boolean(subregion && inWalkthrough && flow.stageIndex === 0 && flow.walkthroughIndex === 0),
     finalRecallSkipDialogOpen: skipConfirmation !== null,
-    persistsSkipAsCompleted: Boolean(recordCompletion && subregion),
+    persistsSkipAsCompleted: mayWriteMilestone,
+    returnAfterEvidence,
+    recognitionCountriesById: launch.recognitionCountriesById,
     recordFinalAnswer,
     editingOrder: inWalkthrough && editingOrder,
     hoveredCountryId,
@@ -214,9 +265,9 @@ export function useStagedLearningFlow({
       advance: () => run(advanceStagedLearningPlan),
       skip,
       keepPractising: () => run(keepStagedLearningPractising),
-      startLocation: () => run(startStagedLearningLocation),
+      startRecognition: () => run(startStagedLearningRecognition),
       startPractice: () => run(startStagedLearningPractice),
-      submitLocation: (correct: boolean, latencyMs: number) => run(state => submitStagedLearningLocation(state, correct, latencyMs).state),
+      submitRecognition: (correct: boolean, latencyMs: number) => run(state => submitStagedLearningRecognition(state, correct, latencyMs).state),
       submitPractice: (correct: boolean, latencyMs: number) => run(state => submitStagedLearningPractice(state, correct, latencyMs).state),
       jumpToFinalRecall: () => run(jumpStagedLearningToFinalRecall),
       startFinalRecall: () => run(startStagedLearningFinalRecall),

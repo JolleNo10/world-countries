@@ -63,12 +63,14 @@ export function deriveTodayHubActions({
   plan,
   hubJourneyRecommendation,
   selectedCompletedSubregionId,
+  flagLearning,
 }: {
   evidenceStatus: 'loading' | 'ready' | 'error'
   activeCountryCount: number
   plan: WorldCountriesTodayPlan | null
   hubJourneyRecommendation: WorldCountriesTodayLearningRecommendation | null
   selectedCompletedSubregionId: SubregionId | null
+  flagLearning?: { subregionId: SubregionId; established: boolean }
 }): { recommended: TodayHubActionDescriptor; otherActions: readonly TodayHubActionDescriptor[] } | null {
   if (evidenceStatus !== 'ready' || activeCountryCount === 0 || !plan) return null
 
@@ -119,19 +121,28 @@ export function deriveTodayHubActions({
       }
     : null
 
-  if (reviewAction) return { recommended: reviewAction, otherActions: [journeyAction, freeformAction].filter((action): action is TodayHubActionDescriptor => Boolean(action)) }
+  const flagAction: TodayHubActionDescriptor | null = flagLearning ? {
+    id: 'flags',
+    title: flagLearning.established ? 'Relearn flags' : 'Learn flags',
+    detail: getSubregionDefinition(flagLearning.subregionId).label,
+    tone: 'journey',
+  } : null
+  const otherOptions = (...actions: (TodayHubActionDescriptor | null)[]) =>
+    [...actions, flagAction].filter((action): action is TodayHubActionDescriptor => action !== null)
+
+  if (reviewAction) return { recommended: reviewAction, otherActions: otherOptions(journeyAction, freeformAction) }
   if (strengthenAction && plan.consolidationPressure.isHigh) {
     return {
       recommended: strengthenAction,
-      otherActions: [journeyAction, freeformAction].filter((action): action is TodayHubActionDescriptor => Boolean(action)),
+      otherActions: otherOptions(journeyAction, freeformAction),
     }
   }
-  if (journeyAction) return { recommended: journeyAction, otherActions: [strengthenAction, freeformAction].filter((action): action is TodayHubActionDescriptor => Boolean(action)) }
-  if (strengthenAction) return { recommended: strengthenAction, otherActions: [freeformAction] }
+  if (journeyAction) return { recommended: journeyAction, otherActions: otherOptions(strengthenAction, freeformAction) }
+  if (strengthenAction) return { recommended: strengthenAction, otherActions: otherOptions(freeformAction) }
   return {
     recommended: freeformAction.id === 'playground'
       ? { ...freeformAction, detail: 'Learning complete · You\'re caught up for now' }
       : freeformAction,
-    otherActions: [],
+    otherActions: otherOptions(),
   }
 }

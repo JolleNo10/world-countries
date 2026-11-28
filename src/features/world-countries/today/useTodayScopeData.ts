@@ -10,7 +10,7 @@ import { useWorldCountriesGeographyRevision } from '@/features/world-countries/g
 import { deriveCountryProgress, deriveRecallSnapshot, type RecallProgressConfig } from '@/features/world-countries/learning/recallProgress'
 import { createWorldCountriesEstablishedLearningReadinessByCountry, isWorldCountriesLearningComplete } from '@/features/world-countries/learning/learningReadiness'
 import { loadRecallHistory, type RecallHistory } from '@/features/world-countries/learning/recallHistory'
-import { CORE_RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
+import { CURRICULUM_RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
 import { deriveWorldCountriesScopeProgress } from '@/features/world-countries/learning/scopeProgress'
 import { deriveWorldCountriesScopeStatus } from '@/features/world-countries/learning/scopeStatus'
 import { createWorldCountriesStatusMapPresentation } from '@/features/world-countries/learning/countryStatusMap'
@@ -47,7 +47,7 @@ export function useTodayScopeData({
   )
   const recallConfig = useMemo<RecallProgressConfig>(() => ({
     countryIds: scopedCountries.map(country => country.id),
-    skills: CORE_RECALL_SKILLS,
+    skills: CURRICULUM_RECALL_SKILLS,
   }), [scopedCountries])
   const [loadedEvidence, setEvidence] = useState<EvidenceState>({ status: 'loading', config: recallConfig })
   const evidence = loadedEvidence.config === recallConfig ? loadedEvidence : null

@@ -140,9 +140,11 @@ compatibility boundary before normal application composition.
   Activity names and Drill modes do not enter the stored ID. Core
   retains unknown provenance without interpreting it during ordinary reads
   and writes.
-- Whole-Subregion Learning flows own independent `countriesLearnedAt` and
-  `capitalsLearnedAt` milestones. Completion writes against the canonical
-  membership supplied at launch, even if Settings changes during the run.
+- Whole-Subregion Learning flows own independent `countriesLearnedAt`,
+  `capitalsLearnedAt` and `flagsLearnedAt` milestones under the existing
+  Learning and membership keys. Any one field is sufficient to retain a row.
+  Completion writes against the canonical membership supplied at launch,
+  even if Settings changes during the run.
   Final recall attempts are independently permissioned. The explicit,
   confirmed `Skip as completed` exception writes one successful acquisition
   recall with non-finite latency per Country in the launched run only when the
@@ -167,13 +169,12 @@ compatibility boundary before normal application composition.
 - World Countries country-set policy changes are routine scope changes: the
   existing settings record stores optional group IDs only, never resolved
   Country IDs. Attempts and atomic target identities remain untouched.
-  Subregion Learning completion rows preserve `countriesLearnedAt` and
-  `capitalsLearnedAt` independently. The learning store records a canonical
-  Country-membership fingerprint separately. Mismatched completion rows are
-  hidden for the current population but retained by fingerprint so switching
-  back can restore their applicability; both completion dimensions still
-  describe the current Country set. User-authored Country order is not part of
-  that fingerprint and therefore does not invalidate completion.
+  Current rows and historical snapshots preserve each completion field
+  independently. Clearing a field preserves other completion facts. The
+  learning store records a canonical Country-membership fingerprint separately.
+  Mismatched completion rows are retained by fingerprint and become applicable
+  again when the same membership returns. Country order leaves that fingerprint
+  unchanged.
 - User-authored Country order stores stable IDs. Reads and writes use the
   active projection contract in [Geography](features/world-countries/GEOGRAPHY.md#effective-order-and-scope).
 - IndexedDB upgrade work must preserve all existing stores. Store creation is
@@ -211,6 +212,7 @@ compatibility boundary before normal application composition.
   successful untimed Learning recall at the earliest valid milestone per
   Country/skill. Later active-population changes do not rerun conversion.
   Optional metadata uses the existing store and indexes without a schema bump.
+  This migration reconstructs no Flag milestones or evidence.
 - The exported Capital evidence backfill retains a separate plan/apply
   compatibility surface. It requires a successful same-day `recall` with
   `learning` provenance to count as already reconstructed. Other activities
@@ -256,7 +258,10 @@ compatibility boundary before normal application composition.
   both Subregion learning records, Recite progress, Drill preferences, and
   Journey preference. Each key maps to its raw stored string or `null` when
   absent. Raw reads and restores preserve empty strings, hidden authored order,
-  and all retained membership snapshots. Owning stores interpret those values.
+  and all retained membership snapshots, including Flags-only and mixed
+  completion rows. Version-1 backups remain valid without `flagsLearnedAt`.
+  An absent field carries no Flag completion. Owning stores interpret those
+  values.
   The app supplies only included entity groups, fuzzy matching, new items per set,
   offline mode, answer mode, and the source logical data-model version. The
   feature continues to resolve active Country membership from the stored group

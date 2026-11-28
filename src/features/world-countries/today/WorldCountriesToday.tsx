@@ -4,8 +4,9 @@ import { useSettings } from '@/app/settings/SettingsContext'
 import type { Continent, Country } from '@/features/world-countries/data/countries'
 import { continentIdFor, getSubregionDefinition, type ContinentId, type SubregionId } from '@/features/world-countries/data/subregions'
 import { useCountryPopulation } from '@/features/world-countries/CountryPopulationContext'
-import { isWorldCountriesCountryLayerEstablished } from '@/features/world-countries/learning/learningReadiness'
+import { isWorldCountriesCountryLayerEstablished, isWorldCountriesFlagLayerEstablished } from '@/features/world-countries/learning/learningReadiness'
 import { CountryLearningFlow } from '@/features/world-countries/learning/flows/CountryLearningFlow'
+import { FlagLearningFlow } from '@/features/world-countries/learning/flows/FlagLearningFlow'
 import { CapitalLearningFlow } from '@/features/world-countries/learning/flows/CapitalLearningFlow'
 import type { LearningCompletedRegionAction, LearningCompletionCelebration, LearningCompletionHandoff, LearningRegionCompletion } from '@/features/world-countries/learning/flows/LearningComplete'
 import { LearningMilestoneCelebration } from '@/features/world-countries/learning/flows/LearningCelebration'
@@ -24,7 +25,7 @@ import { deriveWorldCountriesJourneyPresentation, type WorldCountriesJourneyPres
 import type { WorldCountriesTodayLearningRecommendation } from './todayPlan'
 import { deriveTodayFocus, deriveTodayHubActions, getJourneyActionLabel, type TodayHubActionDescriptor } from './todayHubModel'
 import { useTodayScopeData } from './useTodayScopeData'
-import { useTodayActivity, type LearningRun } from './useTodayActivity'
+import { useTodayActivity, type JourneyLearningRun } from './useTodayActivity'
 import { useTodayContinentCompletion } from './useTodayContinentCompletion'
 
 export type WorldCountriesTodayNavigation =
@@ -156,7 +157,7 @@ export function WorldCountriesToday({
     evidenceStatus,
     continentLearningComplete,
   })
-  const learningRun = activity.kind === 'learning' ? activity.run : null
+  const learningRun = activity.kind === 'learning' && activity.run.kind !== 'flags' ? activity.run : null
 
   useEffect(() => {
     setSelectedSubregionId(current => current && scopedCountries.some(country => country.subregionId === current) ? current : null)
@@ -192,9 +193,34 @@ export function WorldCountriesToday({
     ? validSelectedSubregionId
     : null
 
+  const flagEntries = activeSubregionId
+    ? geographicOrder.countries.filter(country => country.subregionId === activeSubregionId)
+    : []
+  const flagLearning = activeSubregionId && flagEntries.length > 0 ? {
+    subregionId: activeSubregionId,
+    established: isWorldCountriesFlagLayerEstablished(
+      flagEntries,
+      activeSubregionId,
+      learningStates.find(state => state.subregionId === activeSubregionId),
+      recallProgress ?? new Map(),
+    ),
+  } : undefined
+
+  const startFlagLearning = () => {
+    if (!flagLearning || evidenceStatus !== 'ready') return
+    const { subregionId, established } = flagLearning
+    launchLearning({
+      kind: 'flags',
+      subregionId,
+      continent: flagEntries[0]!.continent,
+      countryEntries: flagEntries,
+      recordCompletion: !established,
+    })
+  }
+
   const launchLearningRecommendation = (
     recommendation: WorldCountriesTodayLearningRecommendation,
-    options: { focusSubregion?: boolean; kind?: LearningRun['kind'] } = {},
+    options: { focusSubregion?: boolean; kind?: JourneyLearningRun['kind'] } = {},
   ) => {
     const countriesById = new Map(geographicOrder.countries.map(country => [country.id, country]))
     const countryEntries = recommendation.countryIds
@@ -409,6 +435,26 @@ export function WorldCountriesToday({
     />
   }
 
+  if (activity.kind === 'learning' && activity.run.kind === 'flags') {
+    const { subregionId, continent: runContinent, countryEntries, recordCompletion } = activity.run
+    return <FlagLearningFlow
+      key={subregionId}
+      continent={runContinent}
+      subregion={subregionId}
+      entries={countryEntries}
+      activeCountries={activeCountries}
+      newItemsPerSet={settings.worldCountriesNewItemsPerSet}
+      schedulerSettings={{ sessionUnmasteredShare: settings.sessionUnmasteredShare }}
+      fuzzyMatching={settings.worldCountriesFuzzyAnswerMatching}
+      onPhaseChange={() => undefined}
+      onExit={returnFromLearning}
+      onDone={returnFromLearning}
+      doneLabel={`Back to ${continent ?? 'World'}`}
+      recordCompletion={recordCompletion}
+      recordFinalRecallEvidence
+    />
+  }
+
   if (learningRun) {
     const { recommendation, countryEntries } = learningRun
     const schedulerSettings = {
@@ -465,12 +511,15 @@ export function WorldCountriesToday({
     plan,
     hubJourneyRecommendation,
     selectedCompletedSubregionId,
+    flagLearning,
   })
   const bindHubAction = (action: TodayHubActionDescriptor): TodayHubAction => {
     switch (action.id) {
       case 'review':
       case 'strengthen':
         return { ...action, onAction: startReview }
+      case 'flags':
+        return { ...action, onAction: startFlagLearning }
       case 'journey':
         return { ...action, onAction: startJourney }
       case 'playground':

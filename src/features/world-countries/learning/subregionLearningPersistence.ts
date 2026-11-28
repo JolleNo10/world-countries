@@ -1,9 +1,8 @@
 import { countries, type Country, type CountryId } from '@/features/world-countries/data/countries'
 import { isSubregionId, type SubregionId } from '@/features/world-countries/data/subregions'
-import type { SubregionLearningState } from '@/features/world-countries/learning/subregionLearningState'
+import { SUBREGION_LEARNING_FIELDS, type SubregionLearningField, type SubregionLearningState } from './subregionLearningState'
 
-export type CompletionField = 'countriesLearnedAt' | 'capitalsLearnedAt'
-export type CompletionSnapshot = Partial<Record<CompletionField, number>>
+type CompletionSnapshot = Partial<Record<SubregionLearningField, number>>
 
 export interface MembershipRecord {
   current: string
@@ -14,22 +13,17 @@ export type PersistedMembership = string | MembershipRecord
 
 const canonicalCountriesById = new Map(countries.map(country => [country.id, country]))
 
-export interface RetainedSubregionLearningSnapshot {
-  subregionId: SubregionId
+export interface RetainedSubregionLearningSnapshot extends SubregionLearningState {
   countryIds: CountryId[]
-  countriesLearnedAt?: number
-  capitalsLearnedAt?: number
 }
 
 function parseCompletionSnapshot(value: unknown): CompletionSnapshot | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const candidate = value as Record<string, unknown>
   const snapshot: CompletionSnapshot = {}
-  if (typeof candidate.countriesLearnedAt === 'number' && Number.isFinite(candidate.countriesLearnedAt)) {
-    snapshot.countriesLearnedAt = candidate.countriesLearnedAt
-  }
-  if (typeof candidate.capitalsLearnedAt === 'number' && Number.isFinite(candidate.capitalsLearnedAt)) {
-    snapshot.capitalsLearnedAt = candidate.capitalsLearnedAt
+  for (const field of SUBREGION_LEARNING_FIELDS) {
+    const learnedAt = candidate[field]
+    if (typeof learnedAt === 'number' && Number.isFinite(learnedAt)) snapshot[field] = learnedAt
   }
   return Object.keys(snapshot).length > 0 ? snapshot : null
 }
@@ -43,17 +37,11 @@ export function parseStoredStates(raw: unknown): SubregionLearningState[] {
     const row = value as Record<string, unknown>
     if (typeof row.subregionId !== 'string' || !isSubregionId(row.subregionId)) continue
     if (seen.has(row.subregionId)) continue
-    if (row.countriesLearnedAt !== undefined
-      && (typeof row.countriesLearnedAt !== 'number' || !Number.isFinite(row.countriesLearnedAt))) continue
-    if (row.capitalsLearnedAt !== undefined
-      && (typeof row.capitalsLearnedAt !== 'number' || !Number.isFinite(row.capitalsLearnedAt))) continue
-    if (row.countriesLearnedAt === undefined && row.capitalsLearnedAt === undefined) continue
+    if (SUBREGION_LEARNING_FIELDS.some(field => row[field] !== undefined && !Number.isFinite(row[field]))) continue
+    const snapshot = parseCompletionSnapshot(row)
+    if (!snapshot) continue
     seen.add(row.subregionId)
-    states.push({
-      subregionId: row.subregionId,
-      ...(row.countriesLearnedAt === undefined ? {} : { countriesLearnedAt: row.countriesLearnedAt }),
-      ...(row.capitalsLearnedAt === undefined ? {} : { capitalsLearnedAt: row.capitalsLearnedAt }),
-    })
+    states.push(stateFromSnapshot(row.subregionId, snapshot))
   }
   return states
 }
@@ -152,18 +140,12 @@ export function activeMembershipFingerprint(
 }
 
 function snapshotOf(state: SubregionLearningState): CompletionSnapshot {
-  return {
-    ...(state.countriesLearnedAt === undefined ? {} : { countriesLearnedAt: state.countriesLearnedAt }),
-    ...(state.capitalsLearnedAt === undefined ? {} : { capitalsLearnedAt: state.capitalsLearnedAt }),
-  }
+  const { subregionId: _subregionId, ...snapshot } = state
+  return snapshot
 }
 
 function stateFromSnapshot(subregionId: SubregionId, snapshot: CompletionSnapshot): SubregionLearningState {
-  return {
-    subregionId,
-    ...(snapshot.countriesLearnedAt === undefined ? {} : { countriesLearnedAt: snapshot.countriesLearnedAt }),
-    ...(snapshot.capitalsLearnedAt === undefined ? {} : { capitalsLearnedAt: snapshot.capitalsLearnedAt }),
-  }
+  return { subregionId, ...snapshot }
 }
 
 function asMembershipRecord(value: PersistedMembership | undefined): MembershipRecord | null {

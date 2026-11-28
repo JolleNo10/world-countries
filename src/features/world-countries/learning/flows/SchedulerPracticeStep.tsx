@@ -3,20 +3,9 @@ import type { SchedulerLearningSession } from '@/features/world-countries/learni
 import { CountryLearningMap } from '@/features/world-countries/learning/CountryLearningMap'
 import { TaskDock } from '@/features/world-countries/ui/MapSurface'
 import { WorldCountriesMapActivitySurface, type WorldCountriesActivityTask } from '@/features/world-countries/ui/WorldCountriesActivity'
-import { getRecallAnswerKindMistakeMessage } from '@/features/world-countries/learning/recallAnswerMatching'
-import {
-  WorldCountriesTypedAnswer,
-  type WorldCountriesTypedAnswerEvaluation,
-} from '@/features/world-countries/ui/WorldCountriesTypedAnswer'
 import { getWorldCountriesTaskHighlightFill, type WorldCountriesAnswerKind } from '@/features/world-countries/ui/WorldCountriesAnswerSemantics'
 import { useLearningMapPresentation } from './LearningMapSurface'
-
-export interface SchedulerAnswerEvaluation {
-  correct: boolean
-  fuzzyMatch: boolean
-  wrongAnswerKind?: boolean
-  canonicalAnswer: string
-}
+import { evaluateMapLearningAnswer, StagedLearningTypedQuestion, type SchedulerAnswerEvaluation } from './StagedLearningTypedQuestion'
 
 export function SchedulerPracticeStep({
   continent,
@@ -79,24 +68,16 @@ export function SchedulerPracticeStep({
   }
 
   return (
-    <WorldCountriesTypedAnswer
+    <StagedLearningTypedQuestion
+      country={current}
       promptKey={current.id}
       answerKind={answerKind}
-      correctAnswer={showCountryName ? current.capital : current.country}
       allowIncorrectSpellingPractice={allowIncorrectSpellingPractice}
       evaluate={answer => {
         const evaluation = evaluateAnswer(answer, current)
-        return {
-          outcome: evaluation.wrongAnswerKind ? 'wrong-kind' : evaluation.fuzzyMatch ? 'fuzzy' : evaluation.correct ? 'exact' : 'incorrect',
-          canonicalAnswer: evaluation.canonicalAnswer,
-          answerKind,
-          message: evaluation.wrongAnswerKind
-            ? getRecallAnswerKindMistakeMessage(answerKind === 'capital' ? 'country-to-capital' : 'capital-to-country')
-            : formatFeedback(evaluation, current),
-        } satisfies WorldCountriesTypedAnswerEvaluation
+        return evaluateMapLearningAnswer(evaluation, answerKind, () => formatFeedback(evaluation, current))
       }}
-      onAnswer={() => undefined}
-      onTransition={result => onSubmit(result.outcome !== 'incorrect', result.latencyMs)}
+      onSubmit={onSubmit}
     >
       {typed => {
         const dock = (
@@ -123,6 +104,6 @@ export function SchedulerPracticeStep({
           </div>
         )
       }}
-    </WorldCountriesTypedAnswer>
+    </StagedLearningTypedQuestion>
   )
 }

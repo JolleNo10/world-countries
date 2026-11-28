@@ -50,8 +50,9 @@ Mounted consumers subscribe directly.
   Subregion order. Country-order editing belongs to the Learning Subregion
   walkthrough rail. Drill offers guidance without a second Country editor.
 - Editing transforms the visible rail in place. A separate modal, drawer or
-  rail would detach authoring from the hierarchy being edited. In-session
-  Learning keeps the committed order visible as read-only orientation.
+  rail would detach authoring from the hierarchy being edited. Map-backed
+  Learning keeps the committed order visible as read-only orientation. Flag
+  Learning uses committed order and displays scope and Set context.
 - `InlineOrderEditor` owns one click-order sequence shared by the map and
   rail. Click mode starts empty over the full draft. Selected Countries
   receive contiguous one-based positions. A complete sequence covers each

@@ -129,11 +129,11 @@ describe('learning map presentation derivation', () => {
   })
 
   it('uses the current stage scope during ordinary phases', () => {
-    expect(derive({ phase: 'location-practice' }).mapEntries).toEqual([entries[1]])
+    expect(derive({ phase: 'recognition-practice' }).mapEntries).toEqual([entries[1]])
   })
 
   it('falls back to the presentation scope when stage entries are empty', () => {
-    expect(derive({ phase: 'location-practice', stageEntries: [], fallbackEntries: [entries[2]] }).mapEntries).toEqual([entries[2]])
+    expect(derive({ phase: 'recognition-practice', stageEntries: [], fallbackEntries: [entries[2]] }).mapEntries).toEqual([entries[2]])
   })
 
   it('preserves walkthrough highlight and naming', () => {

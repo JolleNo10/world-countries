@@ -1,10 +1,10 @@
 import type { CSSProperties } from 'react'
 import type { Country, CountryId } from '@/features/world-countries/data/countries'
 import type { SubregionId } from '@/features/world-countries/data/subregions'
-import { recallTargetIdFor, type CoreRecallSkill } from './recallTargets'
+import { recallTargetIdFor, type CoreRecallSkill, type CurriculumRecallSkill } from './recallTargets'
 import type { RecallProgress } from './recallProgress'
 import type { SubregionLearningState } from './subregionLearningState'
-import { isSubregionCountriesLearned, isSubregionCapitalsLearned } from './subregionLearningState'
+import { isSubregionCountriesLearned, isSubregionCapitalsLearned, isSubregionFlagsLearned } from './subregionLearningState'
 import type { ProgressMapLegendEntry } from './ProgressMapLegend'
 import type { SvgMapCountryPattern } from '@/features/world-countries/maps/SvgMapController'
 
@@ -181,7 +181,7 @@ function isWorldCountriesRecallSkillMastered(
   entries: readonly Pick<Country, 'id' | 'subregionId'>[],
   subregionId: SubregionId,
   recallProgress: RecallProgress,
-  skill: CoreRecallSkill,
+  skill: CurriculumRecallSkill,
 ): boolean {
   const subregionEntries = entries.filter(entry => entry.subregionId === subregionId)
   return subregionEntries.length > 0 && subregionEntries.every(entry => (
@@ -215,6 +215,17 @@ export function isWorldCountriesCapitalLayerEstablished(
 ): boolean {
   return isSubregionCapitalsLearned(state)
     || isWorldCountriesCapitalRecallMastered(entries, subregionId, recallProgress)
+}
+
+/** Independent Flag establishment for the applicable Subregion membership. */
+export function isWorldCountriesFlagLayerEstablished(
+  entries: readonly Pick<Country, 'id' | 'subregionId'>[],
+  subregionId: SubregionId,
+  state: SubregionLearningState | null | undefined,
+  recallProgress: RecallProgress,
+): boolean {
+  return isSubregionFlagsLearned(state)
+    || isWorldCountriesRecallSkillMastered(entries, subregionId, recallProgress, 'flag-to-country')
 }
 
 /**

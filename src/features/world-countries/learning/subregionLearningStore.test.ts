@@ -6,6 +6,9 @@ import { setSubregionCountryOrder } from '@/features/world-countries/geography/s
 import {
   clearSubregionCapitalsLearned,
   clearSubregionCountriesLearned,
+  clearSubregionFlagsLearned,
+  getAllRetainedSubregionLearningSnapshots,
+  markSubregionFlagsLearned,
   getSubregionLearningState,
   markSubregionCapitalsLearned,
   getWorldCountriesSubregionLearningRevision,
@@ -37,6 +40,27 @@ describe('Subregion learning store', () => {
     unsubscribe()
     expect(getWorldCountriesSubregionLearningRevision()).toBe(before + 2)
     expect(listener).toHaveBeenCalledTimes(2)
+  })
+
+  it('reconciles and reloads Flags-only and mixed memberships independently of order and other layers', () => {
+    const subregionId = 'northern-europe'
+    markSubregionFlagsLearned(subregionId, 42, fullNorthernEuropeMembership)
+    expect(parseStoredStates(JSON.parse(localStorage.getItem(SUBREGION_LEARNING_STORAGE_KEY)!))).toEqual([
+      { subregionId, flagsLearnedAt: 42 },
+    ])
+    expect(getSubregionLearningState(subregionId, reducedNorthernEuropeMembership)).toBeNull()
+    expect(getAllRetainedSubregionLearningSnapshots()).toContainEqual({ subregionId, countryIds: ['IS', 'NO'], flagsLearnedAt: 42 })
+
+    markSubregionFlagsLearned(subregionId, 43, reducedNorthernEuropeMembership)
+    markSubregionCapitalsLearned(subregionId, 44, reducedNorthernEuropeMembership)
+    expect(getSubregionLearningState(subregionId, [...fullNorthernEuropeMembership].reverse())).toEqual({ subregionId, flagsLearnedAt: 42 })
+    expect(getSubregionLearningState(subregionId, reducedNorthernEuropeMembership)).toEqual({ subregionId, capitalsLearnedAt: 44, flagsLearnedAt: 43 })
+
+    clearSubregionFlagsLearned(subregionId, reducedNorthernEuropeMembership)
+    expect(getSubregionLearningState(subregionId, reducedNorthernEuropeMembership)).toEqual({ subregionId, capitalsLearnedAt: 44 })
+    markSubregionCountriesLearned(subregionId, 45, fullNorthernEuropeMembership)
+    clearSubregionCountriesLearned(subregionId, fullNorthernEuropeMembership)
+    expect(getSubregionLearningState(subregionId, fullNorthernEuropeMembership)).toEqual({ subregionId, flagsLearnedAt: 42 })
   })
 
   it('preserves independent Country and Capital completion facts', () => {

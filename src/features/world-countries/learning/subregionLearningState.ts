@@ -1,12 +1,11 @@
 import type { SubregionId } from '@/features/world-countries/data/subregions'
 
-export interface SubregionLearningState {
-  subregionId: SubregionId
-  countriesLearnedAt?: number
-  capitalsLearnedAt?: number
-}
+export const SUBREGION_LEARNING_FIELDS = ['countriesLearnedAt', 'capitalsLearnedAt', 'flagsLearnedAt'] as const
+export type SubregionLearningField = typeof SUBREGION_LEARNING_FIELDS[number]
 
-export type SubregionLearningField = 'countriesLearnedAt' | 'capitalsLearnedAt'
+export interface SubregionLearningState extends Partial<Record<SubregionLearningField, number>> {
+  subregionId: SubregionId
+}
 
 export function isSubregionFieldLearned(
   state: SubregionLearningState | null | undefined,
@@ -26,4 +25,10 @@ export function isSubregionCapitalsLearned(
   state: SubregionLearningState | null | undefined,
 ): boolean {
   return isSubregionFieldLearned(state, 'capitalsLearnedAt')
+}
+
+export function isSubregionFlagsLearned(
+  state: SubregionLearningState | null | undefined,
+): boolean {
+  return isSubregionFieldLearned(state, 'flagsLearnedAt')
 }

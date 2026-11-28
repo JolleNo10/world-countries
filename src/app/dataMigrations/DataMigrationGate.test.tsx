@@ -11,6 +11,13 @@ import { getMnemonicsOrThrow } from '@/core/mnemonics'
 import { getDb, txDone } from '@/core/persistence/database'
 import { readPendingRestoreJournal } from '@/core/persistence/restoreStore'
 import { exportWorldCountriesData, parseWorldCountriesData } from '@/features/world-countries'
+import {
+  getAllRetainedSubregionLearningSnapshots,
+  getSubregionLearningState,
+  SUBREGION_LEARNING_MEMBERSHIP_KEY,
+  SUBREGION_LEARNING_STORAGE_KEY,
+} from '@/features/world-countries/learning/subregionLearningStore'
+import { countries } from '@/features/world-countries/data/countries'
 import memoTransfer from '@/features/world-countries/memoFullDataV1.fixture.json'
 import { DEFAULT_SETTINGS, deserializeSettings, loadSettings, serializeSettings, SETTINGS_STORAGE_KEY } from '@/app/settings/settings'
 import { isAnswerMode } from '@/core/types'
@@ -237,6 +244,55 @@ describe('full-data restore recovery', () => {
     const { exportedAt: _newDate, ...actual } = JSON.parse(await exported.text())
     const { exportedAt: _oldDate, ...expected } = backup
     expect(actual).toEqual(expected)
+  })
+
+  it('round-trips Flag milestones, membership history and acquisition evidence through a version-1 restore', async () => {
+    const subregionId = 'northern-europe'
+    const current = { subregionId, flagsLearnedAt: 11 }
+    const historical = { countriesLearnedAt: 12, flagsLearnedAt: 13 }
+    const flagAnswer = {
+      itemId: 'world-countries:flag-to-country:IS', at: 11, ok: true, ms: 175,
+      attemptType: 'learning', evidenceKind: 'recall', localDate: '1970-01-01',
+    }
+    const incoming = parseWorldCountriesData(JSON.stringify({
+      ...memoTransfer,
+      mnemonics: [],
+      attempts: [flagAnswer],
+      featureStorage: {
+        ...memoTransfer.featureStorage,
+        [SUBREGION_LEARNING_STORAGE_KEY]: JSON.stringify([current]),
+        [SUBREGION_LEARNING_MEMBERSHIP_KEY]: JSON.stringify({
+          [subregionId]: { current: 'IS', history: { 'IS|NO': historical } },
+        }),
+      },
+    }))
+    const unrelated = { itemId: 'pi:chunk:2', at: 2, ok: true, ms: 33 }
+    const db = await getDb()
+    const tx = db.transaction('attempts', 'readwrite')
+    const { itemId, ...attempt } = unrelated
+    tx.objectStore('attempts').add({ ...attempt, key: itemId })
+    await txDone(tx)
+    localStorage.setItem('unrelated-key', 'preserve')
+
+    await restoreFullData(incoming)
+    const exported = await exportWorldCountriesData(1, incoming.settings)
+    const roundTrip = parseWorldCountriesData(await exported.text())
+    expect(roundTrip.featureStorage).toEqual(incoming.featureStorage)
+    expect(roundTrip.attempts).toEqual([flagAnswer])
+    expect(getAllRetainedSubregionLearningSnapshots()).toEqual([
+      { ...current, countryIds: ['IS'] },
+      { ...historical, subregionId, countryIds: ['IS', 'NO'] },
+    ])
+    const reduced = countries.filter(country => country.id === 'IS')
+    const expanded = countries.filter(country => country.id === 'IS' || country.id === 'NO')
+    expect(getSubregionLearningState(subregionId, expanded)).toEqual({ subregionId, ...historical })
+    expect(getSubregionLearningState(subregionId, reduced)).toEqual(current)
+
+    await restoreFullData(parseWorldCountriesData(JSON.stringify({ ...memoTransfer, mnemonics: [] })))
+    expect(getSubregionLearningState(subregionId, reduced)).toBeNull()
+    expect(await getAllAttemptsOrThrow()).toEqual(expect.arrayContaining([unrelated]))
+    expect((await getAllAttemptsOrThrow()).some(answer => answer.itemId === flagAnswer.itemId)).toBe(false)
+    expect(localStorage.getItem('unrelated-key')).toBe('preserve')
   })
 
   it('requires the destination to complete its logical migration before replacement', async () => {

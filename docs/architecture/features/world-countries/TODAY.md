@@ -76,6 +76,13 @@ Continent hub, an explicitly focused learned Subregion can instead offer
 direct scoped Drill. Supporting rails show status, counts, orientation and
 feedback. The map-attached hub owns primary Review and Strengthen actions.
 
+Other options offers Learn flags or Relearn flags for the focused Subregion.
+The action launches its active Countries in effective order without requiring
+Country or Capital completion. Today loads Flag evidence for the independent
+establishment check. Flag completion or exit returns to the originating hub
+and refreshes evidence, with the existing geographic focus retained while it
+remains applicable.
+
 ## Journey and completion
 
 Journey is derived from Countries → Capitals → Region learned. Long-term
@@ -85,6 +92,9 @@ Journey work. It leaves Review and per-Subregion readiness unchanged. When exhau
 effective order resumes. Reordering authored geography would permanently
 change navigation merely to express a temporary learning-path preference.
 Journey steps, active Subregion, navigation and planner focus remain transient.
+Flag Learning stays outside automatic recommendations and completion handoffs.
+Adding Flags to Journey would change the established Countries and Capitals
+path.
 
 Durable Learning completion writes first, then Today observes the Learning
 revision and reads the latest recommendation for an optional same-focus

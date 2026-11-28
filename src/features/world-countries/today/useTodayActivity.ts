@@ -1,13 +1,22 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Continent, Country } from '@/features/world-countries/data/countries'
+import type { SubregionId } from '@/features/world-countries/data/subregions'
 import type { WorldCountriesTodayReviewCheckpoint, WorldCountriesTodayReviewCompletion } from './TodayReviewSession'
 import type { WorldCountriesGuidedRecallMode } from './TodayRails'
 import type { WorldCountriesTodayLearningRecommendation, WorldCountriesTodayPlan, WorldCountriesTodayReviewOpportunity } from './todayPlan'
 
-export interface LearningRun {
+export interface JourneyLearningRun {
   kind: 'curriculum' | 'relearn'
   recommendation: WorldCountriesTodayLearningRecommendation
   countryEntries: readonly Country[]
+}
+
+type LearningRun = JourneyLearningRun | {
+  kind: 'flags'
+  subregionId: SubregionId
+  continent: Continent
+  countryEntries: readonly Country[]
+  recordCompletion: boolean
 }
 
 type TodayActivity =

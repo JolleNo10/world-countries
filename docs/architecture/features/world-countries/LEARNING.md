@@ -13,7 +13,7 @@ owns stored identities, migration and compatibility.
   requirements.
 - Curriculum includes both primary skills plus \`flag-to-country\` and governs
   acquisition evidence. Flag proficiency is available through its atomic
-  skill. Guided Learning currently offers Countries and Capitals.
+  skill. Guided Learning offers Countries, Capitals and Flags.
 - Supplementary mastery aggregates performance-only skills outside primary
   mastery and the curriculum, currently \`shape-to-country\` and
   \`capital-to-country\`. Including Flag recall in this rollup would classify
@@ -143,24 +143,36 @@ segments even when no Country is Mastered on both tracks. A progress surface
 may pass the scope rung to the shared summary in place of its default mastery
 headline. Drill setup centers scope and launch rather than a mastery summary.
 
+Flag establishment is independent. The applicable `flagsLearnedAt`
+milestone or historical Flag mastery for every active Country in the
+Subregion establishes that layer. Historical establishment writes no
+milestone. Flags have no prerequisite layer and add no state to primary
+mastery, Country/Capital readiness, Journey or the status map.
+
 ## Sets, staged flows and completion
 
-Country and Capital Learning share the pure staged flow model and
-`useStagedLearningFlow` lifecycle. The track owns its presentation and
-determines whether the Country-only Find stage is available. Parallel models
-or lifecycle implementations would let common pedagogy and completion drift.
+Countries, Capitals and Flags share the staged flow model, scheduler,
+ordered Final recall and `useStagedLearningFlow` lifecycle. Country Find and
+Flag Select use one recognition scheduler. Capital Learning proceeds
+directly from Meet to typed Recall. Separate track engines would duplicate
+readiness and completion rules.
 
 The maximum new items per Set is captured at multi-Subregion launch and
 applied independently to each Subregion. Partition committed effective
 Country order into bounded Sets without a one-item tail. Country Learning
-uses Meet, Find and typed Recall. Capital Learning uses Meet and typed Recall.
+uses Meet, Find and typed Recall. Flag Learning uses Meet, Select and typed
+Flag-to-Country Recall. Each Select occurrence commits choices from the
+current Set and falls back to the launch population with artwork. The
+scheduler receives measured latency and correctness after feedback. A reveal
+counts as unsuccessful recognition. A Set with a target that has no usable
+distractor proceeds to typed Recall.
 After the second and later Sets, cumulative Mix/Combined practice precedes
 the next Set. A multi-Set run requires full-scope Combined practice before
 Final recall. A one-Set scope has no duplicate Combined stage. An authoring
 draft can override the rail/map preview, but session scope and restart use
 committed run order.
 
-Every temporary Location, typed Practice or Combined scope starts a fresh
+Every temporary recognition, typed Recall or Mix scope starts a fresh
 scheduler session through the shared round scheduler. Learning passes actual
 latency and a non-limiting acquisition threshold. `sessionUnmasteredShare`
 is active. Sharing the legacy application latency factor would transfer
@@ -168,8 +180,9 @@ acquisition timing policy away from the feature. Temporary stages never write
 evidence or milestones and are not persisted.
 
 Whole-scope ordered Final recall requires a clean pass with repair. Normal
-forward action after the final practice checkpoint starts it directly. Back
-and resume may reach the Final recall gate, which offers explicit confirmed
+forward action after the final practice checkpoint starts it directly. Jump
+to Final recall from the initial walkthrough opens the same gate without
+asserting completion. The gate also offers explicitly confirmed
 `Skip as completed`. Run completion is attributed to the launched membership,
 not live Settings. A proficiency launch freezes its scope and cannot grant a
 partial Subregion milestone.
@@ -183,8 +196,11 @@ partial Subregion milestone.
 Confirmed skip asserts one successful `learning`-provenance `recall`
 attempt per launched Country with non-finite latency only when it establishes
 a permitted milestone. A skip that writes no milestone asserts no evidence.
+Flag Final recall records `flag-to-country` acquisition evidence with
+measured latency for answered prompts and learner-local dates. Its own
+membership-scoped milestone is independent of Country and Capital completion.
 Ordinary milestone writes do not synthesize answers. Repetition in
-Meet, Find, Recall or Mix is evidence-free because it would make a single
+Meet, Find, Select, Recall or Mix is evidence-free because it would make a single
 acquisition session drive performance proficiency. Historical reconstruction
 is a separate [storage compatibility contract](../../PERSISTENCE.md#migration-and-isolation-rules).
 
