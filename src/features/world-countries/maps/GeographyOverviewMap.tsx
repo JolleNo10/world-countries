@@ -12,13 +12,14 @@ import {
   createCountryEdgeOutlines,
   createSubregionHoverGroups,
   getCountryForSvgId,
+  getSubregionHoverGroupId,
   resolveCountryIdsToSvgIds,
   resolveCountriesToSvgIds,
   resolveSvgIdsOutsideCountryPopulation,
   type SvgMapCountryEdgeTreatment,
 } from './geographyMapAdapter'
 import { getMapLearningAnchors } from './learningAnchors'
-import { getMemoMapDefinition, MEMO_MAP_DEFINITIONS } from './mapDefinitions'
+import { getContinentMapDefinition, WORLD_MAP_DEFINITION } from './mapDefinitions'
 import { getMapSyntheticDots } from './syntheticDots'
 import type { SvgMapCameraIntent, SvgMapCountryInnerGlow, SvgMapCountryPattern, SvgMapGroupOutline } from './SvgMapController'
 import { SvgMapView, type SvgMapCountry, type SvgMapLoadState } from './SvgMapView'
@@ -39,7 +40,7 @@ const EMPTY_COUNTRY_IDS: readonly CountryId[] = []
 export interface GeographyOverviewMapProps {
   level: 'world' | 'continent'
   continent?: Continent
-  /** A temporary geographic focus, such as Memo's selected Subregion. */
+  /** A temporary geographic focus, such as a selected Subregion. */
   focusedSubregionId?: SubregionId | null
   /** When supplied, the map presents these Subregions as the current selection at World or Continent scope. */
   selectedSubregionIds?: readonly SubregionId[]
@@ -129,8 +130,8 @@ export function GeographyOverviewMap({
   const activeCountries = countryPopulation ?? contextCountries
   const definition = useMemo(
     () => level === 'world' || !continent
-      ? MEMO_MAP_DEFINITIONS.find(candidate => candidate.id === 'world') ?? MEMO_MAP_DEFINITIONS[0]
-      : getMemoMapDefinition(continent),
+      ? WORLD_MAP_DEFINITION
+      : getContinentMapDefinition(continent),
     [continent, level],
   )
   const visibleCountries = useMemo(
@@ -312,7 +313,7 @@ export function GeographyOverviewMap({
       )
       return countryIds.length > 0
         ? [{
-            id: `subregion-${subregionId}`,
+            id: getSubregionHoverGroupId(subregionId),
             countryIds,
             stroke: GEOGRAPHY_OVERVIEW_SELECTION_STROKE,
             strokeWidth: GEOGRAPHY_OVERVIEW_HOVER_STROKE_WIDTH,

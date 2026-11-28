@@ -3,11 +3,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { countries, type Country } from '@/features/world-countries/data/countries'
 import { getSubregionDefinition } from '@/features/world-countries/data/subregions'
-import { getMemoMapDefinition } from './mapDefinitions'
+import { getContinentMapDefinition } from './mapDefinitions'
 import {
-  sortCountriesByMemoMapPosition,
-  sortSubregionsByMemoMapPosition,
-} from './memoMapOrdering'
+  autoOrderCountriesFromMap,
+  autoOrderSubregionsFromMap,
+} from './mapOrdering'
 
 const sweden = countries.find(country => country.id === 'SE') as Country
 const norway = countries.find(country => country.id === 'NO') as Country
@@ -33,14 +33,14 @@ const europeMarkup = `
     <g><path id="Sweden"/><text id="Sweden_label" x="80"/></g>
   </svg>`
 
-describe('Memo map ordering capability', () => {
+describe('Map ordering capability', () => {
   it('loads the resolved map and sorts Countries by map position', async () => {
     const fetchMock = stubSvgLoad(europeMarkup)
 
-    const ordered = await sortCountriesByMemoMapPosition('Europe', [sweden, norway])
+    const ordered = await autoOrderCountriesFromMap('Europe', [sweden, norway])
 
     expect(ordered.map(country => country.id)).toEqual(['NO', 'SE'])
-    expect(fetchMock).toHaveBeenCalledWith(getMemoMapDefinition('Europe').svgUrl)
+    expect(fetchMock).toHaveBeenCalledWith(getContinentMapDefinition('Europe').svgUrl)
   })
 
   it('loads the resolved map and sorts Subregions by their mapped Country positions', async () => {
@@ -48,7 +48,7 @@ describe('Memo map ordering capability', () => {
 
     const northernEurope = getSubregionDefinition('northern-europe')
     const southernEurope = getSubregionDefinition('southern-europe')
-    const ordered = await sortSubregionsByMemoMapPosition('Europe', [northernEurope, southernEurope])
+    const ordered = await autoOrderSubregionsFromMap('Europe', [northernEurope, southernEurope])
 
     expect(ordered.map(subregion => subregion.id)).toEqual(['southern-europe', 'northern-europe'])
   })
@@ -57,9 +57,9 @@ describe('Memo map ordering capability', () => {
     const fetchMock = stubSvgLoad('', false, 503)
     const draft = [sweden, norway]
 
-    await expect(sortCountriesByMemoMapPosition('Europe', draft)).rejects.toThrow('Map request failed with 503')
+    await expect(autoOrderCountriesFromMap('Europe', draft)).rejects.toThrow('Map request failed with 503')
 
     expect(draft.map(country => country.id)).toEqual(['SE', 'NO'])
-    expect(fetchMock).toHaveBeenCalledWith(getMemoMapDefinition('Europe').svgUrl)
+    expect(fetchMock).toHaveBeenCalledWith(getContinentMapDefinition('Europe').svgUrl)
   })
 })

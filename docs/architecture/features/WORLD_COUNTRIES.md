@@ -99,9 +99,15 @@ because its owning Subregion definition already establishes that relationship.
 - `learning/flows/` owns Country and Capital Learning UI and orchestration.
   Learning modes own their milestone writes; the guided UI is not Drill
   implementation detail.
-- `maps/` owns SVG loading, Country-to-SVG translation, overview and learning
-  map presentation, the authored `SubregionId` learning-frame registry, and
-  the workflow-neutral semantic camera-intent boundary. Active learning and
+- `maps/` owns bundled map definitions and their Continent applicability, SVG
+  loading, Country-to-SVG translation, overview and learning map presentation,
+  the authored `SubregionId` learning-frame registry, and the workflow-neutral
+  semantic camera-intent boundary. Canonical geography data owns membership
+  and does not select SVG assets. Duplicating the Continent-to-map relationship
+  in Country data was rejected because it creates competing configuration owners.
+  Map interaction group IDs derive from stable Continent and Subregion IDs
+  rather than display labels, since label-derived identities could break
+  coordination when presentation text changes. Active learning and
   recall callers request one intent at a time: default/overview,
   Subregion-learning, explicit Country fit, or target-local neighbourhood.
   The map layer resolves Country/Subregion identities to SVG IDs and

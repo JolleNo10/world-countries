@@ -5,7 +5,7 @@ import { countries } from '@/features/world-countries/data/countries'
 import { SUBREGION_DEFINITIONS } from '@/features/world-countries/data/subregions'
 import { countryToSvgIds } from './countryMapIds'
 import { getMapLearningAnchors } from './learningAnchors'
-import { getMemoMapDefinition } from './mapDefinitions'
+import { getContinentMapDefinition } from './mapDefinitions'
 import africaSvg from './assets/MapChart_Map_Africa.svg?raw'
 import americaSvg from './assets/MapChart_Map_America.svg?raw'
 import asiaSvg from './assets/MapChart_Map_Asia.svg?raw'
@@ -124,7 +124,7 @@ function expectCountryInsideSafeArea(subregionId: Parameters<typeof getSubregion
 }
 
 const ordinaryCompactCountrySafeAreaCases = (['central-europe', 'balkans'] as const).flatMap(subregionId => {
-  const mapId = getMemoMapDefinition('Europe').id
+  const mapId = getContinentMapDefinition('Europe').id
   return countries
     .filter(country => country.subregionId === subregionId)
     .filter(country => isOrdinaryGeometryCountry(mapId, country.id))
@@ -146,7 +146,7 @@ describe('Subregion learning frames', () => {
       expect(frame).toMatchObject({
         subregionId: definition.id,
         continent: definition.continent,
-        mapDefinitionId: getMemoMapDefinition(definition.continent).id,
+        mapDefinitionId: getContinentMapDefinition(definition.continent).id,
       })
     }
   })

@@ -3,7 +3,7 @@ import { useRails } from '@/app/layout/PageLayoutContext'
 import type { Continent, Country } from '@/features/world-countries/data/countries'
 import { getSubregionDefinition, type SubregionId } from '@/features/world-countries/data/subregions'
 import { saveSubregionCountryOrder } from '@/features/world-countries/geography/orderAuthoring'
-import { sortCountriesByMemoMapPosition } from '@/features/world-countries/maps/memoMapOrdering'
+import { autoOrderCountriesFromMap } from '@/features/world-countries/maps/mapOrdering'
 import { subregionMnemonicId } from '@/features/world-countries/mnemonics/geographyMnemonicIds'
 import { GeographyMnemonicEditor } from '@/features/world-countries/mnemonics/GeographyMnemonicEditor'
 import { GeographyMnemonicView } from '@/features/world-countries/mnemonics/GeographyMnemonicView'
@@ -265,7 +265,7 @@ function LearningOrderSection({
           pendingLabel: 'Reading map…',
           hint: 'Best effort; review before saving.',
           errorMessage: 'Map auto-ordering was unavailable. The draft is unchanged.',
-          run: draft => sortCountriesByMemoMapPosition(continent, draft),
+          run: draft => autoOrderCountriesFromMap(continent, draft),
         }}
       />
     ) : (

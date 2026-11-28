@@ -3,7 +3,7 @@ import { countriesToSvgIds } from '@/features/world-countries/maps/countryMapIds
 import { SvgMapView, type SvgMapCountry } from '@/features/world-countries/maps/SvgMapView'
 import type { Continent, Country, CountryId } from '@/features/world-countries/data/countries'
 import { createCountryColorsById, createCountryEdgeOutlines, createCountryInnerGlowsById, createCountryOrderLabels, createCountryPatternsById, getCountryForSvgId, resolveCountriesToSvgIds, type SvgMapCountryEdgeTreatment } from '@/features/world-countries/maps/geographyMapAdapter'
-import { getMemoMapDefinition } from '@/features/world-countries/maps/mapDefinitions'
+import { getContinentMapDefinition } from '@/features/world-countries/maps/mapDefinitions'
 import { getMapLearningAnchors } from '@/features/world-countries/maps/learningAnchors'
 import { getMapSyntheticDots } from '@/features/world-countries/maps/syntheticDots'
 import type { SvgMapCameraIntent, SvgMapCountryInnerGlow, SvgMapCountryPattern, SvgMapLearningAnchor, SvgMapSyntheticDot } from '@/features/world-countries/maps/SvgMapController'
@@ -92,7 +92,7 @@ export function CountryLearningMap({
   onCountryClick,
   ariaLabel,
 }: CountryLearningMapProps) {
-  const definition = useMemo(() => getMemoMapDefinition(continent), [continent])
+  const definition = useMemo(() => getContinentMapDefinition(continent), [continent])
   const [discovered, setDiscovered] = useState<readonly SvgMapCountry[]>([])
   const discoveredIds = useMemo(() => discovered.map(country => country.id), [discovered])
   const scopeSvgIds = useMemo(

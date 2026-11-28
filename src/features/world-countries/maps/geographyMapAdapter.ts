@@ -1,7 +1,7 @@
 import { countries, type Continent, type Country, type CountryId } from '@/features/world-countries/data/countries'
 import type { SvgMapCountryInnerGlow, SvgMapCountryPattern, SvgMapGroupOutline, SvgMapHoverGroup } from '@/features/world-countries/maps/SvgMapController'
 import { countryToSvgIds } from '@/features/world-countries/maps/countryMapIds'
-import { getSubregionDefinition, type SubregionDefinition, type SubregionId } from '@/features/world-countries/data/subregions'
+import { CONTINENT_IDS, type SubregionDefinition, type SubregionId } from '@/features/world-countries/data/subregions'
 import { getCountriesForContinent } from '@/features/world-countries/geography/queries'
 
 /** Return possible IDs without asserting that a given asset contains them. */
@@ -99,26 +99,25 @@ export function createSubregionHoverGroups(
   entries: readonly Country[],
   discoveredSvgIds: ReadonlySet<string> | readonly string[],
 ): SvgMapHoverGroup[] {
-  const groups = new Map<string, string[]>()
+  const groups = new Map<SubregionId, string[]>()
   for (const entry of getCountriesForContinent(continent, entries)) {
     const ids = resolveCountryToSvgIds(entry, discoveredSvgIds)
-    const subregionLabel = getSubregionDefinition(entry.subregionId).label
-    const group = groups.get(subregionLabel) ?? []
+    const group = groups.get(entry.subregionId) ?? []
     group.push(...ids)
-    groups.set(subregionLabel, group)
+    groups.set(entry.subregionId, group)
   }
-  return [...groups.entries()].map(([subregion, ids]) => ({
-    id: getSubregionHoverGroupId(subregion),
+  return [...groups.entries()].map(([subregionId, ids]) => ({
+    id: getSubregionHoverGroupId(subregionId),
     countryIds: [...new Set(ids)],
   }))
 }
 
-export function getContinentHoverGroupId(continent: Continent | string): string {
-  return `continent-${continentSlug(continent)}`
+export function getContinentHoverGroupId(continent: Continent): string {
+  return `continent-${CONTINENT_IDS[continent]}`
 }
 
-export function getSubregionHoverGroupId(subregion: string): string {
-  return `subregion-${continentSlug(subregion)}`
+export function getSubregionHoverGroupId(subregionId: SubregionId): string {
+  return `subregion-${subregionId}`
 }
 
 export function getCountryForSvgId(
@@ -298,12 +297,4 @@ function findCountryLabelX(document: Document, svgIds: readonly string[]): numbe
     if (Number.isFinite(x)) return x
   }
   return null
-}
-
-function stripDiacritics(value: string): string {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-}
-
-function continentSlug(value: string): string {
-  return stripDiacritics(value).toLowerCase().replace(/[^a-z0-9]+/g, '-')
 }

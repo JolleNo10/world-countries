@@ -16,7 +16,8 @@ import {
   sortCountriesByMapPosition,
   sortSubregionsByMapPosition,
 } from './geographyMapAdapter'
-import { getSubregionDefinition } from '@/features/world-countries/data/subregions'
+import { SUBREGION_DEFINITIONS, getSubregionDefinition } from '@/features/world-countries/data/subregions'
+import { getContinents } from '@/features/world-countries/geography/queries'
 
 const norway = countries.find(country => country.id === 'NO') as Country
 const sweden = countries.find(country => country.id === 'SE') as Country
@@ -40,9 +41,58 @@ describe('World Countries geography map adapter', () => {
     )).toEqual(['France', 'MapOnly_Territory'])
   })
 
+  it('preserves canonical hover group IDs for every Continent and Subregion', () => {
+    expect(getContinents().map(getContinentHoverGroupId)).toEqual([
+      'continent-europe',
+      'continent-asia',
+      'continent-oceania',
+      'continent-africa',
+      'continent-north-america',
+      'continent-south-america',
+    ])
+    expect(SUBREGION_DEFINITIONS.map(definition => getSubregionHoverGroupId(definition.id))).toEqual([
+      'subregion-central-africa',
+      'subregion-east-africa',
+      'subregion-indian-ocean',
+      'subregion-north-africa',
+      'subregion-southern-africa',
+      'subregion-west-africa',
+      'subregion-caucasus',
+      'subregion-central-asia',
+      'subregion-east-asia',
+      'subregion-south-asia',
+      'subregion-southeast-asia',
+      'subregion-west-asia',
+      'subregion-balkans',
+      'subregion-central-europe',
+      'subregion-eastern-europe',
+      'subregion-northern-europe',
+      'subregion-southern-europe',
+      'subregion-western-europe',
+      'subregion-caribbean',
+      'subregion-central-america',
+      'subregion-northern-america',
+      'subregion-australia-new-zealand',
+      'subregion-melanesia',
+      'subregion-micronesia',
+      'subregion-polynesia',
+      'subregion-andean-countries',
+      'subregion-eastern-south-america',
+      'subregion-northern-south-america',
+      'subregion-southern-cone',
+    ])
+  })
+
+  it('groups Countries by stable Subregion ID regardless of their display label', () => {
+    const relabeledNorway = { ...norway, subregion: 'Alternate display label' }
+    expect(createSubregionHoverGroups('Europe', [relabeledNorway], ['Norway'])).toEqual([
+      { id: 'subregion-northern-europe', countryIds: ['Norway'] },
+    ])
+  })
+
   it('derives hover groups and learned colors from domain records', () => {
     expect(getContinentHoverGroupId('North America')).toBe('continent-north-america')
-    expect(getSubregionHoverGroupId('Northern Europe')).toBe('subregion-northern-europe')
+    expect(getSubregionHoverGroupId('northern-europe')).toBe('subregion-northern-europe')
     expect(createContinentHoverGroups([norway], ['Norway'])).toEqual([
       { id: 'continent-europe', countryIds: ['Norway'] },
     ])

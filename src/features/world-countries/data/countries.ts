@@ -12,16 +12,6 @@ export type { SubregionId } from './subregions'
 
 export type CountryId = string
 
-/** The bundled map reference associated with each geography Continent. */
-export const CONTINENT_MAP_IDS: Readonly<Record<Continent, string>> = {
-  Africa: 'africa',
-  Asia: 'asia',
-  Europe: 'europe',
-  'North America': 'america',
-  'South America': 'america',
-  Oceania: 'oceania',
-}
-
 export interface Country {
   /** Stable ISO-like code used by persisted learning and mnemonic records. */
   id: CountryId;

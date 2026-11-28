@@ -136,7 +136,7 @@ export function GeographySelectionRail({
       <nav aria-label={`${continent ?? 'Continent'} Subregions`}>
         {continentOrderContent !== undefined ? continentOrderContent : (
           <ol className="space-y-1.5">
-            {subregionOrder.map((subregion, index) => <GeographyHierarchyRow key={subregion.id} label={subregion.label} sequenceNumber={index + 1} secondary={formatCount(entries.filter(country => country.continent === continent && country.subregionId === subregion.id).length, 'Country', 'Countries')} groupId={getSubregionHoverGroupId(subregion.label)} hoveredGroupId={hoveredGroupId} onClick={() => onToggleSubregion(subregion.id)} onHoverGroup={onHoverGroup} selected={selection.subregionIds.includes(subregion.id)} />)}
+            {subregionOrder.map((subregion, index) => <GeographyHierarchyRow key={subregion.id} label={subregion.label} sequenceNumber={index + 1} secondary={formatCount(entries.filter(country => country.continent === continent && country.subregionId === subregion.id).length, 'Country', 'Countries')} groupId={getSubregionHoverGroupId(subregion.id)} hoveredGroupId={hoveredGroupId} onClick={() => onToggleSubregion(subregion.id)} onHoverGroup={onHoverGroup} selected={selection.subregionIds.includes(subregion.id)} />)}
           </ol>
         )}
       </nav>

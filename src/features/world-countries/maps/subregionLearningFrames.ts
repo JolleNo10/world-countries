@@ -1,6 +1,6 @@
 import type { Continent } from '@/features/world-countries/data/countries'
 import { SUBREGION_DEFINITIONS, type SubregionId } from '@/features/world-countries/data/subregions'
-import { getMemoMapDefinition } from './mapDefinitions'
+import { getContinentMapDefinition } from './mapDefinitions'
 import type { SvgViewBoxRect } from './viewBoxFit'
 
 export interface SubregionLearningFrame {
@@ -47,7 +47,7 @@ export const SUBREGION_LEARNING_FRAMES: readonly SubregionLearningFrame[] = Obje
   SUBREGION_DEFINITIONS.map(definition => Object.freeze({
     subregionId: definition.id,
     continent: definition.continent,
-    mapDefinitionId: getMemoMapDefinition(definition.continent).id,
+    mapDefinitionId: getContinentMapDefinition(definition.continent).id,
     bounds: Object.freeze({ ...AUTHORED_BOUNDS[definition.id] }),
   })),
 )

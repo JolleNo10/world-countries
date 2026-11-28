@@ -4,10 +4,10 @@ import asiaSvgUrl from '@/features/world-countries/maps/assets/MapChart_Map_Asia
 import europeSvgUrl from '@/features/world-countries/maps/assets/MapChart_Map_Europe.svg?url'
 import oceaniaSvgUrl from '@/features/world-countries/maps/assets/MapChart_Map_Oceania.svg?url'
 import worldSvgUrl from '@/features/world-countries/maps/assets/MapChart_Map_World.svg?url'
-import { CONTINENT_MAP_IDS, type Continent } from '@/features/world-countries/data/countries'
+import type { Continent } from '@/features/world-countries/data/countries'
 import { getContinents } from '@/features/world-countries/geography/queries'
 
-export interface MemoMapDefinition {
+export interface MapDefinition {
   id: string
   label: string
   svgUrl: string
@@ -15,17 +15,17 @@ export interface MemoMapDefinition {
   zoomPadding: number
 }
 
-export const ALL_CONTINENTS: readonly Continent[] = getContinents()
+const ALL_CONTINENTS: readonly Continent[] = getContinents()
 
-/** Explicit rendering configuration; geography membership remains data-driven. */
-export const MEMO_MAP_DEFINITIONS: readonly MemoMapDefinition[] = [
-  {
-    id: 'world',
-    label: 'World',
-    svgUrl: worldSvgUrl,
-    domainContinents: ALL_CONTINENTS,
-    zoomPadding: 40,
-  },
+export const WORLD_MAP_DEFINITION: MapDefinition = {
+  id: 'world',
+  label: 'World',
+  svgUrl: worldSvgUrl,
+  domainContinents: ALL_CONTINENTS,
+  zoomPadding: 40,
+}
+
+const REGIONAL_MAP_DEFINITIONS: readonly MapDefinition[] = [
   {
     id: 'africa',
     label: 'Africa',
@@ -64,8 +64,7 @@ export const MEMO_MAP_DEFINITIONS: readonly MemoMapDefinition[] = [
   },
 ]
 
-export function getMemoMapDefinition(continent: Continent): MemoMapDefinition {
-  const mapId = CONTINENT_MAP_IDS[continent]
-  return MEMO_MAP_DEFINITIONS.find(definition => definition.id === mapId)
-    ?? MEMO_MAP_DEFINITIONS[0]
+export function getContinentMapDefinition(continent: Continent): MapDefinition {
+  return REGIONAL_MAP_DEFINITIONS.find(definition => definition.domainContinents.includes(continent))
+    ?? WORLD_MAP_DEFINITION
 }
