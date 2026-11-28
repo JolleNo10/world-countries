@@ -17,10 +17,10 @@ requires no account or backend.
 - Customize geography order and add personal mnemonics where you learn.
   Available answer controls depend on the activity.
 
-Settings, authored geography order, progress, recall evidence, and mnemonic
-records are stored in your browser using localStorage and IndexedDB. Settings
-offers complete World Countries data export and import, plus separate geography
-order backup controls.
+The app stores preferences, authored geography order, progress, recall history,
+and mnemonics in your browser. Ordinary recording keeps your full recall
+history for proficiency and review scheduling. Settings offers complete data
+export and import, plus a separate backup for geography order.
 
 ## Deployment and data transfer
 

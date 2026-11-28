@@ -24,7 +24,7 @@ the working agreement and `INVARIANTS.md` for the global rules.
 
 World Countries is a client-only React 19 and TypeScript single-page application
 built by Vite. There is no backend or router. Browser localStorage and
-IndexedDB hold user state; bundled TypeScript, CSV, and SVG files supply
+IndexedDB hold user state; bundled TypeScript and SVG files supply
 reference content. `src/app/main.tsx` mounts the startup gate and providers.
 `src/app/App.tsx` owns application chrome, settings, and composition. It
 mounts World Countries directly inside `PageLayout` as the application root.

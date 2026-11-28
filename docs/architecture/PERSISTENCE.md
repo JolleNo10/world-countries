@@ -110,8 +110,8 @@ compatibility boundary before normal application composition.
   Country order (`ordered` or `random`). They do not persist transient setup
   navigation, derived Continent state, counts, or flattened Country
   membership. Reads accept the legacy `{ continent, subregionIds, mode,
-  order }` shape and retain every valid selected Subregion across Continents;
-  no second key or reset migration is used.
+  order }` shape and retain every valid selected Subregion across Continents.
+  Invalid or missing modes fall back to `countries-capitals`.
 - World Countries atomic Drill and Today review evidence uses the existing
   shared `attempts` store through `core/learning`. The feature constructs opaque IDs in the
   `world-countries:<skill>:<CountryId>` namespace, where the skill is one of
@@ -119,9 +119,8 @@ compatibility boundary before normal application composition.
   `capital-to-country`. `shape-to-country` is an additional skill and is not
   part of the core World-mastery finish line.
   Countries + Capitals writes two atomic records when both steps are answered;
-  its mode name is not part of either ID. The Capitals Drill helper is
-  deliberately non-recording: its answers do not write atomic evidence or
-  change durable progress. New World Countries attempts carry feature-owned
+  its mode name is not part of either ID. Capitals Drill records
+  `country-to-capital` evidence. New World Countries attempts carry feature-owned
   `attemptType` provenance: `learning`, `review`, `strengthen`, `drill`, or
   `legacy`; `legacy` is migration/compatibility provenance and is never
   deliberately written by interactive activities. New recorded attempts also

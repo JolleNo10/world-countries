@@ -28,7 +28,7 @@ gh issue create \
 
 The user also has a shell alias `bug "title" ["body"]` for quick capture without opening a chat:
 ```bash
-bug "WordListGrid crashes when CSV has BOM"
+bug "Geography order import rejects a valid backup"
 ```
 
 **Labels in use:**

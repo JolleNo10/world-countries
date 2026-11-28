@@ -1186,9 +1186,6 @@ flowchart TD
   typed `recall` evidence through the existing feature adapter. It owns no
   schedule, plan, queue, retry, or checkpoint persistence; its sole durable
   Journey preference is the stable Continent ID described above.
-- A persisted legacy Drill `mode: "capitals"` remains invalid under the
-  current four-mode union and falls back to the normal `countries` default.
-  No migration is performed.
 
 ## Invariants
 
