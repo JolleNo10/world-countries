@@ -3,8 +3,7 @@
 World Countries is a dedicated offline geography learning application. Use its
 interactive maps to learn where countries are, recall their capitals, and
 review what you have learned. The app runs entirely in your browser and
-requires no account or backend. Enable offline support in Settings to use the
-app without a connection after it has cached its files.
+requires no account or backend.
 
 ## Learning and practice
 
@@ -20,21 +19,36 @@ app without a connection after it has cached its files.
 
 Settings, authored geography order, progress, recall evidence, and mnemonic
 records are stored in your browser using localStorage and IndexedDB. Settings
-offers a complete World Countries data export and separate geography order
-backup controls.
+offers complete World Countries data export and import, plus separate geography
+order backup controls.
 
 ## Deployment and data transfer
 
-Deploy World Countries on a dedicated browser origin separate from Memo. When
-moving from the temporary development app, use a fresh origin. A different URL
-path on the same origin shares browser storage. The temporary origin can hold
-World Countries milestones in localStorage alongside recall evidence in Memo's
-IndexedDB database. Reusing that origin can pair those milestones with an
-empty standalone attempt store.
+Run `npm run build` and serve the contents of `dist/` at the root of a dedicated
+HTTPS origin for World Countries. A subpath on Memo's origin shares its browser
+storage and is unsupported. For Docker deployments, terminate HTTPS at the
+hosting platform or reverse proxy.
 
-The app opens its own `world-countries` database. Transfer between apps uses
-the portable full-data export and import. Keep your existing export for
-restoration when the standalone full-data import is available in Phase 6.
+Learning data belongs to the browser origin (scheme, hostname, and port).
+Each local address below has independent learning data. The recommended local
+development origin is `http://localhost:5174`. Use `localhost` consistently
+because `127.0.0.1` is a separate origin, even on the same port.
+
+Before moving to another port or hostname, choose **Export complete data** in
+Settings on the old origin and save the backup. On the new origin, close any
+other World Countries tabs, choose **Import complete data** in Settings,
+select the backup, and confirm the restore. Import replaces the destination's
+World Countries data and requires a restart. Use the same workflow to move
+World Countries data from Memo.
+
+### Installation and offline use
+
+Open the production app online so its service worker can cache the application
+and maps. Use the browser's install option to install World Countries where
+supported. Once the files are cached, the app can run offline with or without
+installation. The **Offline mode** preference suppresses proactive update
+checks. Service-worker caching and manual update controls are available with
+either setting.
 
 ## Development and verification
 
@@ -48,16 +62,22 @@ npm test
 npm run build
 ```
 
-Vite serves development at `http://localhost:5173`. The production build
-type-checks the project and writes the static application to `dist/`.
+Vite development uses `http://localhost:5174`. The production build type-checks
+the project and writes the static application to `dist/`. After building, use
+`npm run preview` at `http://localhost:4174` to try the production build locally.
+Both Vite commands fail if their configured port is occupied, so the app keeps
+a predictable origin for browser storage.
 
-### Docker fallback
+World Countries and Memo can run at the same time using their default ports.
+The World Countries Docker development project is named `world-countries`.
+
+### Docker development
 
 ```bash
 docker compose up --build
 ```
 
-Compose serves the development app at `http://localhost:8080`. Rebuild the
+Compose serves the development app at `http://localhost:8081`. Rebuild the
 image after changing the package manifest or lockfile. Use `docker compose down`
 to stop development.
 
@@ -69,11 +89,13 @@ container dependencies under `/app/node_modules`.
 docker compose run --rm -v "${PWD}:/app" app npm test
 ```
 
-To build and serve the production image using Docker:
+### Docker production
+
+Build and serve the production image locally at `http://localhost:8082`.
 
 ```bash
 docker build -t world-countries .
-docker run --rm -p 8080:80 world-countries
+docker run --rm -p 8082:80 world-countries
 ```
 
 ## Repository map

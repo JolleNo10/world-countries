@@ -1,3 +1,5 @@
+name: world-countries
+
 services:
   app:
     build:
@@ -5,7 +7,7 @@ services:
       dockerfile: Dockerfile.dev
 
     ports:
-      - "8080:5173"
+      - "8081:5174"
 
     environment:
       VITE_USE_POLLING: "true"

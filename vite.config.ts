@@ -98,11 +98,17 @@ export default defineConfig({
       // update checks; 'prompt' keeps the new SW waiting until we apply it.
       registerType: 'prompt',
       injectRegister: null,
-      includeAssets: ['icon-32.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'],
+      includeAssets: [
+        'icon-32.png',
+        'icon-192.png',
+        'icon-512.png',
+        'apple-touch-icon.png',
+        'icon-maskable-512.png',
+      ],
       manifest: {
-        name: 'Majorsystemet',
-        short_name: 'Major',
-        description: 'Major System mnemonic trainer',
+        name: 'World Countries',
+        short_name: 'Countries',
+        description: "Learn the world's countries and capitals.",
         id: '/',
         start_url: '/',
         scope: '/',
@@ -110,8 +116,9 @@ export default defineConfig({
         background_color: '#09090b',
         display: 'standalone',
         icons: [
-          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {
@@ -122,7 +129,8 @@ export default defineConfig({
   ],
   server: {
     host: true,
-    port: 5173,
+    port: 5174,
+    strictPort: true,
     ...(usePolling ? {
       watch: {
         usePolling: true,
@@ -144,5 +152,9 @@ export default defineConfig({
         ],
       },
     } : {}),
+  },
+  preview: {
+    port: 4174,
+    strictPort: true,
   },
 })

@@ -31,8 +31,8 @@ they have learned, find what needs attention, and choose a focused activity.
   countries from capitals, and land neighbours. Quiz supports retries without
   changing durable learning progress.
 - **Personalization** lets learners author geography order and add personal
-  mnemonics in context. Settings provides a complete data export and separate
-  geography order backup controls.
+  mnemonics in context. Settings provides complete data import and export
+  alongside separate geography order backup controls.
 
 ## Operating constraints
 
