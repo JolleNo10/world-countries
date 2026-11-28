@@ -27,6 +27,15 @@ describe('stable World Countries geography identity', () => {
     })).toBe(true)
   })
 
+  it('accepts only registered explicit Subregion IDs in authored Country records', () => {
+    for (const record of countries) {
+      expect(SUBREGION_DEFINITIONS.some(definition => definition.id === record.subregionId)).toBe(true)
+      const definition = getSubregionDefinition(record.subregionId)
+      expect(record.subregion).toBe(definition.label)
+      expect(record.continent).toBe(definition.continent)
+    }
+  })
+
   it('has an answerable canonical Capital for every bundled Country', () => {
     expect(countries.every(country => country.capital.trim().length > 0)).toBe(true)
   })

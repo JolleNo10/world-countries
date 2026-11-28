@@ -53,6 +53,16 @@ through the feature-owned geography subscription signal.
   geopolitical classification, and bundled reference data. `Country.capital`
   is the canonical Capital answer; `landBorders.ts` owns the reviewed static
   land-border pair graph and its effective active-population filtering queries.
+
+`COUNTRY_RECORDS` authors stable Country identity, direct Subregion membership,
+and canonical Country order. `SUBREGION_DEFINITIONS` owns Subregion labels and
+their parent Continent membership; runtime Country labels and Continent
+membership are derived from each authored Subregion ID. Canonical membership
+order comes from the authored Country sequence, while effective user-authored
+order remains a separate geography concern. Resolving stable IDs from authored
+Subregion labels was rejected because presentation changes must not control
+domain identity. Repeating Continent membership on every Country was rejected
+because its owning Subregion definition already establishes that relationship.
 - `geography/` owns active-population queries, effective World -> Continent ->
   Subregion -> Country ordering, the shared pure World-wide Subregion-scope
   normalization/toggling/count/label/effective-membership seam, order metadata,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { COUNTRY_RECORDS, countries } from './countries'
+import { getSubregionDefinition } from './subregions'
 
 const knownIdentityByCountry = {
   Pakistan: 'PK',
@@ -14,6 +15,27 @@ describe('canonical Country identity', () => {
 
     for (const [countryName, expectedId] of Object.entries(knownIdentityByCountry)) {
       expect(recordsByCountry.get(countryName)?.id).toBe(expectedId)
+    }
+  })
+
+  it('authors explicit Subregion identity while preserving canonical Country order', () => {
+    expect(COUNTRY_RECORDS).toHaveLength(200)
+    expect(COUNTRY_RECORDS.every(record => 'subregionId' in record)).toBe(true)
+    expect(COUNTRY_RECORDS.every(record => !('continent' in record) && !('subregion' in record))).toBe(true)
+    expect(countries.map(({ id, country }) => [id, country])).toEqual(
+      COUNTRY_RECORDS.map(({ id, country }) => [id, country]),
+    )
+  })
+
+  it('derives runtime Subregion labels and Continents from authored IDs', () => {
+    for (const [index, record] of COUNTRY_RECORDS.entries()) {
+      const definition = getSubregionDefinition(record.subregionId)
+      expect(countries[index]).toMatchObject({
+        id: record.id,
+        subregionId: record.subregionId,
+        subregion: definition.label,
+        continent: definition.continent,
+      })
     }
   })
 
