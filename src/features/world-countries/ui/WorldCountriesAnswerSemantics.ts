@@ -35,7 +35,15 @@ const WORLD_COUNTRIES_ANSWER_ACCENTS: Record<WorldCountriesAnswerKind, WorldCoun
 
 /** Derive the domain of the answer the learner must provide for a recall skill. */
 export function getWorldCountriesAnswerKind(skill: RecallSkill): WorldCountriesAnswerKind {
-  return skill === 'country-to-capital' ? 'capital' : 'country'
+  switch (skill) {
+    case 'country-to-capital':
+      return 'capital'
+    case 'location-to-country':
+    case 'shape-to-country':
+    case 'capital-to-country':
+    case 'flag-to-country':
+      return 'country'
+  }
 }
 
 /** Resolve the established active-task map cue for an expected answer domain. */

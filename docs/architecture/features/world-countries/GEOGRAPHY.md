@@ -14,7 +14,10 @@ them from labels, array positions or SVG IDs would make presentation or assets
 control identity. Repeating Continent membership on Countries would create a
 second source of truth. `Country.capital` is the canonical Capital answer.
 The reviewed land-border graph owns static Country pairs and queries for the
-effective, active-population-filtered neighbour set.
+effective, active-population-filtered neighbour set. Feature data owns
+references to locally bundled flag artwork keyed by `CountryId`, the sole
+geographical identity for flags. A separate Flag identity and membership
+dataset would duplicate Country authority.
 
 Canonical data carries geopolitical classification, while `geography/countrySet`
 interprets selectable entity groups and resolves effective membership once
@@ -81,6 +84,7 @@ do not author it. Backup formats and namespace compatibility belong to
 ## Source anchors
 
 - `src/features/world-countries/data/countries.ts`
+- `src/features/world-countries/data/countryFlags.ts`
 - `src/features/world-countries/data/subregions.ts`
 - `src/features/world-countries/data/landBorders.ts`
 - `src/features/world-countries/geography/countrySet.ts`

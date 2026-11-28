@@ -33,6 +33,12 @@ export function deriveRecallTaskPresentation(
         cue: country.capital,
         answerKind,
       }
+    case 'flag-to-country':
+      return {
+        direction: 'Flag → Country',
+        cue: 'Which country does this flag belong to?',
+        answerKind,
+      }
     case 'shape-to-country':
       return {
         direction: 'Shape → Country',

@@ -40,8 +40,17 @@
   shared API arity, search for mocks of the function as well as the removed
   option name.
 - A retention assertion used `Array.at()`, which ran in Vitest but failed
-  TypeScript's configured library check. Use indexed access at this target
-  and run the build for changes to shared contracts.
+  TypeScript's configured library check. The Quiz advancement guard repeated
+  this mistake. Use indexed access at this target and run the build for
+  changes to shared contracts.
+- A Flag Quiz test awaited fake IndexedDB transactions with fake feedback
+  timers active, stalling the storage scheduler. Use real timers for the
+  storage reads before and after advancing the feedback timers.
+- A feedback cleanup test counted every pending timer. Check cancellation
+  of the feedback timer handle since the surrounding layout can own timers.
+- A deterministic Quiz retry test shuffled only sampled Countries into the
+  first option slots. Seed the shuffle to place an unsampled scope member
+  in range before asserting that the original pool is available.
 
 # Answer mode test fixtures
 

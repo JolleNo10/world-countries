@@ -62,11 +62,20 @@ history.
 
 ## Quiz
 
-Capitals randomizes Country → Capital. Countries from Capitals randomizes
-Capital → Country. Both use the finite purpose-neutral Country/skill recall
-cursor. Setup, membership/order, score, miss review, Retry missed, New quiz
-and Change setup belong to the mounted Quiz. The cursor owns no evidence,
-persistence, rails or maps.
+Capitals randomizes Country → Capital and Countries from Capitals randomizes
+Capital → Country. Countries from Flags shows a flag for typed Country
+recall. Flags from Countries asks the learner to select the flag of a named
+Country. All four are non-recording and share the finite Country/direction
+cursor, Geography setup, scoring, miss review, Retry missed, New quiz and
+Change setup. Flag-to-Country uses its atomic recall skill. Country-to-Flag
+selection has no separate durable mastery identity.
+
+Flag targets come from active Countries in the selected launch scope
+independently of map applicability. Selection snapshots the eligible
+distractor pool at launch, prefers the full selected scope and fills
+remaining choices from the active population. Options are fixed per
+question. Retry missed preserves the pool and generates fresh target and
+option orders.
 
 Neighbours has a Practice-owned multi-answer session because one target
 accepts multiple Countries. The shared World-wide Subregion scope supplies

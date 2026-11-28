@@ -5,6 +5,7 @@ import {
   ADDITIONAL_RECALL_SKILLS,
   CORE_RECALL_SKILLS,
   RECALL_SKILLS,
+  isCurriculumRecallSkill,
   recallTargetIdFor,
   type AdditionalRecallSkill,
   type CoreRecallSkill,
@@ -190,7 +191,7 @@ export function deriveCountryRecallProgress(
 ): CountryProgress {
   const requestedSkills = uniqueSkills([
     ...CORE_RECALL_SKILLS,
-    ...skills.filter(skill => (ADDITIONAL_RECALL_SKILLS as readonly string[]).includes(skill)),
+    ...skills,
   ])
   const skillProgress = new Map<RecallSkill, AtomicRecallProgress>(
     requestedSkills.map(skill => [skill, progressFor(countryId, skill, progress)]),
@@ -200,7 +201,8 @@ export function deriveCountryRecallProgress(
   )
   const additionalSkills = new Map<AdditionalRecallSkill, AtomicRecallProgress>(
     ADDITIONAL_RECALL_SKILLS
-      .filter(skill => skills.includes(skill))
+      // Curriculum skills have separate atomic progress outside this supplementary rollup.
+      .filter(skill => !isCurriculumRecallSkill(skill) && skills.includes(skill))
       .map(skill => [skill, skillProgress.get(skill)!]),
   )
   const coreValues = [...coreSkills.values()]

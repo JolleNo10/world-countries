@@ -7,6 +7,7 @@ import {
 import {
   deriveWorldCountriesScopeProgress,
   deriveWorldCountriesScopeProgressForCountries,
+  deriveWorldCountriesScopeProgressFromEvidence,
   getWorldCountriesScopeDisplayedMasteryRatio,
   deriveWorldCountriesSubregionProgress,
 } from './scopeProgress'
@@ -31,6 +32,23 @@ function attempt(
 }
 
 describe('World Countries scope progress', () => {
+  it('keeps Flag mastery atomic without changing World mastery or complete-Country status', () => {
+    const countryIds = ['NO', 'SE']
+    const config = { countryIds, skills: RECALL_SKILLS }
+    const dates = ['2026-08-10', '2026-08-11', '2026-08-12']
+    const primary = dates.flatMap((date, index) => [
+      attempt('NO', 'location-to-country', index, true, date),
+      attempt('NO', 'country-to-capital', index, true, date),
+    ])
+    const flags = dates.map((date, index) => attempt('SE', 'flag-to-country', index, true, date))
+    const previous = deriveRecallProgress(config, primary)
+    const updated = deriveRecallProgress(config, [...primary, ...flags])
+    expect(deriveCountryProgress('SE', updated).skills.get('flag-to-country')?.mastered).toBe(true)
+    const world = deriveWorldCountriesScopeProgressFromEvidence('world', countryIds, updated)
+    expect(world).toEqual(deriveWorldCountriesScopeProgressFromEvidence('world', countryIds, previous))
+    expect(world).toMatchObject({ completeCountries: 1, coreSkillCount: 4, coreMasteredSkills: 2, coreMasteryRatio: 0.5 })
+  })
+
   it('counts current Countries directly instead of averaging child percentages', () => {
     const attempts = [
       ...(['NO', 'SE'].flatMap((countryId, countryIndex) => [

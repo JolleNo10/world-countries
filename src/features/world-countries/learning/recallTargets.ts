@@ -6,6 +6,7 @@ export const RECALL_SKILLS = [
   'shape-to-country',
   'country-to-capital',
   'capital-to-country',
+  'flag-to-country',
 ] as const
 
 export type RecallSkill = typeof RECALL_SKILLS[number]
@@ -20,10 +21,24 @@ export const CORE_RECALL_SKILLS = [
 export const ADDITIONAL_RECALL_SKILLS = [
   'shape-to-country',
   'capital-to-country',
+  'flag-to-country',
+] as const satisfies readonly RecallSkill[]
+
+/** Skills with guided acquisition evidence semantics. */
+export const CURRICULUM_RECALL_SKILLS = [
+  'location-to-country',
+  'country-to-capital',
+  'flag-to-country',
 ] as const satisfies readonly RecallSkill[]
 
 export type CoreRecallSkill = typeof CORE_RECALL_SKILLS[number]
 export type AdditionalRecallSkill = typeof ADDITIONAL_RECALL_SKILLS[number]
+
+export type CurriculumRecallSkill = typeof CURRICULUM_RECALL_SKILLS[number]
+
+export function isCurriculumRecallSkill(skill: RecallSkill): skill is CurriculumRecallSkill {
+  return (CURRICULUM_RECALL_SKILLS as readonly RecallSkill[]).includes(skill)
+}
 
 export type RecallSkillCategory = 'core' | 'additional'
 

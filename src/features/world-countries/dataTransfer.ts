@@ -72,7 +72,7 @@ export async function exportWorldCountriesData(
   ])
 
   const attempts = storedAttempts
-    .filter(attempt => parseRecallTargetId(attempt.itemId) !== null)
+    .filter(attempt => ownsRecallTarget(attempt.itemId))
     .map(attempt => ({
       ...attempt,
       ms: Number.isFinite(attempt.ms) ? attempt.ms : String(attempt.ms),

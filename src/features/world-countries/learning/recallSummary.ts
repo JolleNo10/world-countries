@@ -1,9 +1,9 @@
 import type { CountryId } from '@/features/world-countries/data/countries'
 import type { RecallSkill } from './recallTargets'
 
-export interface RecallSummaryAnswer {
+export interface RecallSummaryAnswer<Skill extends string = RecallSkill> {
   countryId: CountryId
-  skill: RecallSkill
+  skill: Skill
   correct: boolean
 }
 
@@ -14,19 +14,19 @@ export interface RecallSkillSummary {
   accuracy: number
 }
 
-export interface RecallResultSummary {
+export interface RecallResultSummary<Skill extends string = RecallSkill> {
   correct: number
   accuracy: number
   countryCount: number
-  bySkill: ReadonlyMap<RecallSkill, RecallSkillSummary>
+  bySkill: ReadonlyMap<Skill, RecallSkillSummary>
 }
 
 /** Summarize recall outcomes without depending on a workflow's answer record. */
-export function summarizeRecallAnswers(
-  answers: readonly RecallSummaryAnswer[],
-): RecallResultSummary {
+export function summarizeRecallAnswers<Skill extends string>(
+  answers: readonly RecallSummaryAnswer<Skill>[],
+): RecallResultSummary<Skill> {
   const correct = answers.filter(answer => answer.correct).length
-  const bySkill = new Map<RecallSkill, RecallSkillSummary>()
+  const bySkill = new Map<Skill, RecallSkillSummary>()
   for (const answer of answers) {
     const previous = bySkill.get(answer.skill) ?? { attempts: 0, correct: 0, incorrect: 0, accuracy: 0 }
     const next = {

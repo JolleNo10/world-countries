@@ -45,7 +45,7 @@ the three integration seams defined in [SYSTEM.md](../SYSTEM.md).
 
 | Directory | Responsibility |
 | --- | --- |
-| `data/` | Canonical geography, classification, Capital answers and land-border graph |
+| `data/` | Canonical geography, classification, flag references, Capital answers and land-border graph |
 | `geography/` | Active-population policy, effective order, scope and semantic authoring |
 | `learning/` | Recall identity, matching, evidence, progress, review spacing, readiness and reusable session mechanics |
 | `learning/flows/` | Guided Country and Capital Learning, staged presentation and completion |

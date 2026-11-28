@@ -53,6 +53,7 @@ export function WorldCountriesTypedAnswer({
   promptKey,
   answerKind,
   correctAnswer,
+  cueId = 'world-countries-task-cue',
   evaluate,
   onAnswer,
   onTransition,
@@ -64,6 +65,7 @@ export function WorldCountriesTypedAnswer({
   promptKey: string
   answerKind: WorldCountriesAnswerKind
   correctAnswer: string
+  cueId?: string
   evaluate: (answer: string, latencyMs: number) => WorldCountriesTypedAnswerEvaluation
   onAnswer: (answer: string, evaluation: WorldCountriesTypedAnswerEvaluation, latencyMs: number) => void
   onTransition: (result: WorldCountriesTypedAnswerResult) => void | Promise<void>
@@ -167,7 +169,7 @@ export function WorldCountriesTypedAnswer({
       answeredCorrect={activeResult ? Boolean(isPositive) : null}
       correctAnswer={correctAnswer}
       ariaLabel="Recall answer"
-      ariaDescribedBy="world-countries-task-cue"
+      ariaDescribedBy={cueId}
       showCorrectAnswer={false}
       compact
       accent={answerAccent.typingInput}

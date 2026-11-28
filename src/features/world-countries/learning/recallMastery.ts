@@ -7,7 +7,7 @@ import {
 import { isWorldCountriesAttemptType } from './attemptTypes'
 import {
   parseRecallTargetId,
-  CORE_RECALL_SKILLS,
+  isCurriculumRecallSkill,
 } from './recallTargets'
 import type { WorldCountriesAttemptType } from './attemptTypes'
 
@@ -122,12 +122,6 @@ function lowerProficiency(proficiency: RecallProficiency): RecallProficiency {
   }
 }
 
-function isCoreTarget(itemId: RecallItemId): boolean {
-  const target = parseRecallTargetId(itemId)
-  return target !== null
-    && (CORE_RECALL_SKILLS as readonly string[]).includes(target.skill)
-}
-
 /** The fallback date is used only to group old evidence, never for mastery. */
 function effectiveLegacyClusterDate(attempt: Attempt): string {
   return isValidWorldCountriesLocalDate(attempt.localDate)
@@ -161,21 +155,24 @@ function projectAttempts(
   itemId: RecallItemId,
   sorted: readonly Attempt[],
 ): AttemptProjection {
-  const core = isCoreTarget(itemId)
+  const target = parseRecallTargetId(itemId)
+  const curriculum = target !== null && isCurriculumRecallSkill(target.skill)
+  // Only the two historical skills can have a pre-provenance acquisition cluster.
+  const inferLegacyAcquisition = (target?.skill === 'location-to-country' || target?.skill === 'country-to-capital')
+    && !sorted.some(attempt => attempt.attemptType === 'learning')
   const acquisition: Attempt[] = []
   const performance: Attempt[] = []
   const classifications: AttemptClassification[] = []
   let firstLegacyClusterDate: string | null = null
-  const hasExplicitLearning = core && sorted.some(attempt => attempt.attemptType === 'learning')
 
   for (const attempt of sorted) {
     const attemptType = effectiveAttemptType(attempt)
     let evaluatedAs: AttemptEvaluationKind = 'performance'
 
-    if (core && attemptType === 'learning') {
+    if (curriculum && attemptType === 'learning') {
       acquisition.push(attempt)
       evaluatedAs = 'acquisition'
-    } else if (core && !hasExplicitLearning && attemptType === 'legacy') {
+    } else if (inferLegacyAcquisition && attemptType === 'legacy') {
       const clusterDate = effectiveLegacyClusterDate(attempt)
       if (firstLegacyClusterDate === null) firstLegacyClusterDate = clusterDate
       if (clusterDate === firstLegacyClusterDate) {
@@ -185,8 +182,6 @@ function projectAttempts(
         performance.push(attempt)
       }
     } else {
-      // Additional skills have no guided Learning owner, so all provenance
-      // values, including legacy, retain the ordinary performance semantics.
       performance.push(attempt)
     }
 

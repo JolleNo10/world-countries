@@ -1,12 +1,15 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { countries } from '@/features/world-countries/data/countries'
 import {
   createPracticeQuizRun,
+  createPracticeQuizRetryRun,
   getDefaultPracticeQuestionCount,
   getPracticeMissedCountryIds,
   normalizePracticeQuestionCount,
   summarizePracticeAnswers,
 } from './practiceRun'
+
+const countriesWithIds = (...ids: string[]) => ids.map(id => countries.find(country => country.id === id)!)
 
 describe('World Countries Practice runs', () => {
   it('uses the default count rule and normalizes invalid choices', () => {
@@ -50,6 +53,64 @@ describe('World Countries Practice runs', () => {
     expect(retry.skill).toBe('capital-to-country')
     expect(retry.session.skills).toEqual(['capital-to-country'])
     expect(retry.countryIds).toEqual(missedCountryIds)
+  })
+
+  it('constructs unique Flag recall targets from the active scope with existing question counts', () => {
+    const activeCountries = countries.slice(0, 60)
+    const scopeCountries = [...activeCountries, activeCountries[0]!, countries[60]!]
+    for (const count of [10, 20, 50, 'all'] as const) {
+      const run = createPracticeQuizRun({ scopeCountries, activeCountries, questionCount: count, skill: 'flag-to-country', random: () => 0 })!
+      expect(run.session.skills).toEqual(['flag-to-country'])
+      expect(run.countryIds).toHaveLength(count === 'all' ? activeCountries.length : count)
+      expect(new Set(run.countryIds).size).toBe(run.countryIds.length)
+      expect(run.countryIds.every(id => activeCountries.some(country => country.id === id))).toBe(true)
+      expect(run.flagSelection).toBeNull()
+    }
+  })
+
+  it('draws selection options from the complete launch scope before using active fallback Countries', () => {
+    const scopeCountries = countries.slice(0, 12)
+    const activeCountries = countries.slice(0, 16)
+    const run = createPracticeQuizRun({ scopeCountries, activeCountries, questionCount: 10, skill: 'country-to-flag', random: () => 0.999 })!
+    const flagSelection = run.flagSelection!
+    expect(run.session.skills).toEqual(['country-to-flag'])
+    expect(run.countryIds).toHaveLength(10)
+    expect(flagSelection.activeCountriesById.size).toBe(16)
+    for (const [target, options] of flagSelection.optionsByTarget) {
+      expect(options).toHaveLength(4)
+      expect(options.filter(id => id === target)).toHaveLength(1)
+      expect(new Set(options).size).toBe(4)
+      expect(options.every(id => scopeCountries.some(country => country.id === id))).toBe(true)
+    }
+
+    const target = run.countryIds[0]!
+    const retryRandom = vi.fn(() => 0.999).mockReturnValueOnce(0)
+    const retry = createPracticeQuizRetryRun(run, [target], retryRandom)!
+    const retryOptions = retry.flagSelection!.optionsByTarget.get(target)!
+    expect(retry.skill).toBe(run.skill)
+    expect(retry.countryIds).toEqual([target])
+    expect(retryOptions).toHaveLength(4)
+    expect(retryOptions).not.toEqual(flagSelection.optionsByTarget.get(target))
+    expect(retryOptions.some(id => !run.countryIds.includes(id))).toBe(true)
+    expect(retry.flagSelection!.activeCountriesById).toEqual(flagSelection.activeCountriesById)
+  })
+
+  it('fills small scopes with active flags and excludes indistinguishable pairs from the entire grid', () => {
+    const scopeCountries = countriesWithIds('NO', 'RO', 'TD', 'SE')
+    const activeCountries = countriesWithIds('NO', 'RO', 'TD', 'IS')
+    const run = createPracticeQuizRun({ scopeCountries, activeCountries, questionCount: 'all', skill: 'country-to-flag', random: () => 0 })!
+
+    expect(run.countryIds).toHaveLength(3)
+    expect(run.countryIds).not.toContain('SE')
+    for (const [target, options] of run.flagSelection!.optionsByTarget) {
+      expect(options).toHaveLength(3)
+      expect(options).toEqual(expect.arrayContaining([target, 'IS']))
+      expect(options.includes('RO') && options.includes('TD')).toBe(false)
+      expect(options).not.toContain('SE')
+    }
+    const onlyIndistinguishable = countriesWithIds('RO', 'TD')
+    expect(createPracticeQuizRun({ scopeCountries: onlyIndistinguishable, questionCount: 'all', skill: 'country-to-flag' })).toBeNull()
+    expect(createPracticeQuizRun({ scopeCountries: countriesWithIds('NO'), questionCount: 'all', skill: 'country-to-flag' })).toBeNull()
   })
 
   it('scores exact and fuzzy answers while keeping incorrect and revealed answers missed', () => {

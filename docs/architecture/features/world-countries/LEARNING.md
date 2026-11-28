@@ -6,23 +6,32 @@ owns stored identities, migration and compatibility.
 
 ## Atomic identity and evidence
 
-The core recall skills are `location-to-country` and `country-to-capital`.
-`shape-to-country` and `capital-to-country` are additional skills outside
-the core World-mastery finish line. A stable Country and skill identify an
-atomic target. Mode labels, source SVG IDs and activity names do not identify
-targets. A multi-skill run records each answered atomic prompt independently.
+The primary World mastery goal counts two core recall skills,
+`location-to-country` and `country-to-capital`. Curriculum participation
+controls acquisition semantics and includes both core skills plus
+`flag-to-country`. Adding Flags to the primary goal was rejected because it
+would change established completion requirements. Treating Flag recall as
+performance-only supplementary knowledge would misclassify acquisition.
+The additional category includes `shape-to-country`, `capital-to-country`
+and `flag-to-country`. Flag progress is independently addressable by its
+atomic skill. The existing supplementary rollup covers shape and reverse
+Capital recall. Guided Learning currently offers Countries and Capitals.
 
-Learning constructs opaque recall IDs for core and interprets retained
-evidence. New feature evidence distinguishes `recall` from `recognition`
+A stable Country and skill identify an atomic target. Mode labels, source SVG
+IDs and activity names do not identify targets. A multi-skill run records each
+answered atomic prompt independently.
+
+The feature constructs opaque recall IDs for `core/learning` and interprets
+retained evidence. New feature evidence distinguishes `recall` from `recognition`
 and records the learner-local date at answer time. Histories may contain
 missing or unknown evidence kinds and provenance. Preserve those values
 until the evaluator interprets them. Casting old records to current writer
 types would misstate their provenance.
 
-- `learning` evidence is guided acquisition or reacquisition for the core
-  skills. It can establish the Learned floor, supplies no mastery dates and
-  cannot advance or lower performance-derived proficiency. Learning-only
-  failures are filtered out before calculating performance lapses.
+- Explicit `learning` provenance identifies guided acquisition or
+  reacquisition for all curriculum skills, including Flag recall. It can
+  establish the Learned floor and supplies no mastery dates. Learning
+  evidence is excluded when calculating performance proficiency and lapses.
 - `review`, `strengthen` and `drill` are performance evidence and can
   advance a target independently of guided Learning.
 - Without explicit Learning provenance, the first legacy effective-local-day
@@ -30,7 +39,9 @@ types would misstate their provenance.
   performance interpretation. Once explicit Learning exists, all Legacy,
   untyped and unknown rows use performance interpretation. Consuming a
   second acquisition cluster would suppress genuine retained performance.
-  Additional skills retain performance interpretation for legacy evidence.
+  This inference is limited to the two historical core skills. Flag recall
+  requires explicit `learning` provenance for acquisition. Legacy evidence
+  for Flags, shapes and reverse Capital recall has performance interpretation.
 - `legacy` records migration uncertainty and is reserved for compatibility. Guessing whether historical
   evidence was Review, Strengthen or Drill would invent distinctions with
   identical proficiency effect.

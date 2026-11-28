@@ -6,6 +6,7 @@ import {
 import { recallTargetIdFor } from './recallTargets'
 
 const itemId = recallTargetIdFor('NO', 'location-to-country')
+const flagItemId = recallTargetIdFor('NO', 'flag-to-country')
 
 function attempt(
   at: number,
@@ -24,6 +25,63 @@ function attempt(
 }
 
 describe('World Countries atomic mastery evaluation', () => {
+  it('counts explicit Flag Learning as acquisition and recognition as non-qualifying performance', () => {
+    const learning = [
+      attempt(1, '2026-09-01', 'learning'),
+      attempt(2, '2026-09-02', 'learning'),
+      attempt(3, '2026-09-03', 'learning', false),
+    ]
+    const acquisition = evaluateAtomicRecallProgress(flagItemId, learning)
+    expect(acquisition.steps.map(step => step.evaluatedAs)).toEqual(['acquisition', 'acquisition', 'acquisition'])
+    expect(acquisition.progress).toMatchObject({ proficiency: 'learned', mastered: false, hasEverMastered: false })
+    expect(acquisition.masteryQualifyingRecallDates).toEqual([])
+
+    const recognition = ['2026-09-04', '2026-09-05', '2026-09-06'].map((date, index) => ({
+      ...attempt(index + 4, date, 'review'),
+      evidenceKind: 'recognition' as const,
+    }))
+    const combined = evaluateAtomicRecallProgress(flagItemId, [...learning, ...recognition])
+    expect(combined.masteryQualifyingRecallDates).toEqual([])
+    expect(combined.progress).toMatchObject({ proficiency: 'strong', mastered: false, hasEverMastered: false })
+  })
+
+  it('masters Flag recall across local dates and applies the shared lapse and recovery rules', () => {
+    const evidence = [
+      attempt(1, '2026-09-01', 'review'),
+      attempt(2, '2026-09-01', 'review'),
+      attempt(3, '2026-09-02', 'strengthen'),
+      attempt(4, '2026-09-03', 'drill'),
+      attempt(5, '2026-09-04', 'learning', false),
+      attempt(6, '2026-09-05', 'review', false),
+      attempt(7, '2026-09-05', 'review'),
+      attempt(8, '2026-09-06', 'review'),
+    ]
+    const mastered = evaluateAtomicRecallProgress(flagItemId, evidence.slice(0, 5))
+    expect(mastered.progress).toMatchObject({ mastered: true, hasEverMastered: true })
+    expect(mastered.masteryQualifyingRecallDates).toEqual(['2026-09-01', '2026-09-02', '2026-09-03'])
+    expect(deriveAtomicRecallProgress(flagItemId, evidence.slice(0, 7))).toMatchObject({
+      proficiency: 'strong', mastered: false, hasEverMastered: true,
+    })
+    expect(deriveAtomicRecallProgress(flagItemId, evidence)).toMatchObject({ mastered: true, hasEverMastered: true })
+  })
+
+  it('infers historical acquisition only for Country and Capital core targets', () => {
+    const evidence = [
+      attempt(1, '2026-09-01', undefined),
+      attempt(2, '2026-09-01', 'legacy'),
+      attempt(3, '2026-09-02', 'legacy'),
+      attempt(4, '2026-09-03', 'legacy'),
+    ]
+    for (const skill of ['location-to-country', 'country-to-capital'] as const) {
+      const result = evaluateAtomicRecallProgress(recallTargetIdFor('NO', skill), evidence)
+      expect(result.steps.map(step => step.evaluatedAs)).toEqual(['acquisition', 'acquisition', 'performance', 'performance'])
+      expect(result.progress.mastered).toBe(false)
+    }
+    const flags = evaluateAtomicRecallProgress(flagItemId, evidence)
+    expect(flags.steps.every(step => step.evaluatedAs === 'performance')).toBe(true)
+    expect(flags.progress.mastered).toBe(true)
+  })
+
   it('keeps a long recognition streak strong without earning mastery dates', () => {
     const evidence = Array.from({ length: 512 }, (_, index) => ({
       ...attempt(index + 1, '2026-09-01', 'review'),

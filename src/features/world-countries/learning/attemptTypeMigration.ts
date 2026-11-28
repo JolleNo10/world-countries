@@ -6,7 +6,6 @@ import { recordCountryRecallAttemptOrThrow } from './recallProgress'
 import {
   parseRecallTargetId,
   recallTargetIdFor,
-  CORE_RECALL_SKILLS,
   type CoreRecallSkill,
 } from './recallTargets'
 import { isWorldCountriesAttemptType } from './attemptTypes'
@@ -28,9 +27,18 @@ interface LearningMilestone {
 let migrationQueue: Promise<void> = Promise.resolve()
 const canonicalCountryIds = new Set(countries.map(country => country.id))
 
-function isRecognizedWorldCountriesItemId(itemId: string): boolean {
+function isHistoricalWorldCountriesItemId(itemId: string): boolean {
   const target = parseRecallTargetId(itemId)
-  return target !== null && canonicalCountryIds.has(target.countryId)
+  if (!target || !canonicalCountryIds.has(target.countryId)) return false
+  switch (target.skill) {
+    case 'location-to-country':
+    case 'country-to-capital':
+    case 'shape-to-country':
+    case 'capital-to-country':
+      return true
+    default:
+      return false
+  }
 }
 
 function effectiveCandidateDate(attempt: Attempt): string {
@@ -103,7 +111,7 @@ async function runWorldCountriesAttemptProvenanceMigration(): Promise<WorldCount
   const recognizedItemIds = new Set(
     retainedAttempts
       .map(attempt => attempt.itemId)
-      .filter(isRecognizedWorldCountriesItemId),
+      .filter(isHistoricalWorldCountriesItemId),
   )
   for (const itemId of milestones.keys()) recognizedItemIds.add(itemId)
 

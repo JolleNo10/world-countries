@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
 
+import 'fake-indexeddb/auto'
 import { act, createElement, useEffect } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { getAllAttemptsOrThrow } from '@/core/learning'
+import { getCountryFlagUrl } from '@/features/world-countries/data/countryFlags'
+import { CORRECTION_FEEDBACK_DURATION_MS } from '@/features/world-countries/ui/WorldCountriesAnswerFeedback'
 import { PageLayout } from '@/app/layout/PageLayout'
 import { PageLayoutProvider } from '@/app/layout/PageLayoutContext'
 import { SettingsProvider, useSettings } from '@/app/settings/SettingsContext'
@@ -154,14 +158,16 @@ function typeInto(input: HTMLInputElement, value: string): void {
 }
 
 describe('World Countries Quiz', () => {
-  it('offers Capitals, Countries from Capitals, and Neighbours with Capitals selected by default', () => {
+  it('offers all five Quiz types with Capitals selected by default', () => {
     const mount = renderQuiz()
 
     expect(mount.textContent).toContain('Capitals')
     expect(mount.textContent).toContain('Countries from Capitals')
+    expect(mount.textContent).toContain('Countries from Flags')
+    expect(mount.textContent).toContain('Flags from Countries')
     expect(mount.textContent).toContain('Neighbours')
     expect((mount.querySelector('input[name="world-countries-quiz-type"][value="capitals"]') as HTMLInputElement).checked).toBe(true)
-    expect(mount.querySelectorAll('input[name="world-countries-quiz-type"]')).toHaveLength(3)
+    expect(mount.querySelectorAll('input[name="world-countries-quiz-type"]')).toHaveLength(5)
   })
 
   it('selects Countries from Capitals and starts a Capital → Country question', () => {
@@ -267,6 +273,168 @@ describe('World Countries Quiz', () => {
     clickButton(mount, 'Change setup')
     expect(mount.querySelector('#world-countries-quiz-heading')).not.toBeNull()
     expect((mount.querySelector('input[name="world-countries-quiz-type"][value="countries-from-capitals"]') as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('uses neutral Flag recall cues, recognizes Country aliases, and keeps both directions non-recording', async () => {
+    const britain = countries.find(country => country.id === 'GB')!
+    const japan = countries.find(country => country.id === 'JP')!
+    const mount = renderQuiz([britain, japan])
+    const attemptsBefore = await getAllAttemptsOrThrow()
+    vi.useFakeTimers()
+    const transactions = vi.spyOn(IDBDatabase.prototype, 'transaction')
+    const storageWrites = vi.spyOn(Storage.prototype, 'setItem')
+
+    selectQuizType(mount, 'countries-from-flags')
+    clickButton(mount, 'Clear world')
+    clickAriaButton(mount, 'Select Europe')
+    startQuiz(mount)
+
+    expect(mount.querySelector('#world-countries-recall-quiz-question')?.textContent).toBe('Which country does this flag belong to?')
+    expect(mount.querySelector('img')?.getAttribute('alt')).toBe('Flag to identify')
+    expect(mount.querySelector('input')?.getAttribute('aria-describedby')).toBe('world-countries-recall-quiz-question')
+    expect(mount.textContent).not.toContain(britain.country)
+    expect(mount.querySelector('[data-testid="quiz-map-world"]')).toBeNull()
+    expect(mount.textContent).toContain('Question 1 / 1')
+    act(() => typeInto(mount.querySelector<HTMLInputElement>('input')!, britain.capital))
+    clickButton(mount, 'Check')
+    expect(mount.querySelector('[data-world-answer-outcome="wrong-kind"]')).not.toBeNull()
+    act(() => vi.advanceTimersByTime(650))
+    act(() => typeInto(mount.querySelector<HTMLInputElement>('input')!, 'UK'))
+    clickButton(mount, 'Check')
+    expect(mount.querySelector('[data-world-answer-outcome="exact"]')).not.toBeNull()
+    act(() => vi.advanceTimersByTime(500))
+    expect(mount.querySelector('#world-countries-recall-quiz-results-heading')?.textContent).toBe('1 / 1')
+
+    clickButton(mount, 'Change setup')
+    selectQuizType(mount, 'flags-from-countries')
+    startQuiz(mount)
+    clickButton(mount, "Don't know")
+    act(() => vi.advanceTimersByTime(1800))
+    expect(mount.querySelector('#world-countries-recall-quiz-results-heading')?.textContent).toBe('0 / 1')
+    vi.useRealTimers()
+    expect(transactions.mock.calls.filter(([, mode]) => mode === 'readwrite')).toEqual([])
+    expect(await getAllAttemptsOrThrow()).toEqual(attemptsBefore)
+    expect(storageWrites.mock.calls.filter(([key]) => key.startsWith('world-countries-subregion-learning'))).toEqual([])
+  })
+
+  it('uses the existing fuzzy feedback and shows the submitted Country on a missed Flag recall', () => {
+    vi.useFakeTimers()
+    const norway = countries.find(country => country.id === 'NO')!
+    const mount = renderQuiz([norway])
+    selectQuizType(mount, 'countries-from-flags')
+    startQuiz(mount)
+    act(() => typeInto(mount.querySelector<HTMLInputElement>('input')!, 'Norwya'))
+    clickButton(mount, 'Check')
+    expect(mount.querySelector('[data-world-answer-outcome="fuzzy"]')).not.toBeNull()
+    expect(mount.textContent).toContain('Spelling:')
+    clickButton(mount, 'Continue')
+    expect(mount.querySelector('#world-countries-recall-quiz-results-heading')?.textContent).toBe('1 / 1')
+
+    clickButton(mount, 'New quiz')
+    act(() => typeInto(mount.querySelector<HTMLInputElement>('input')!, 'Sweden'))
+    clickButton(mount, 'Check')
+    expect(mount.textContent).toContain('The correct country is Norway.')
+    act(() => vi.advanceTimersByTime(1800))
+    const miss = mount.querySelector('ol li')
+    expect(miss?.textContent).toContain('Norway')
+    expect(miss?.textContent).toContain('Your answer: Sweden')
+    expect(miss?.querySelector('img')?.getAttribute('src')).toBe(getCountryFlagUrl('NO'))
+    clickButton(mount, 'Retry missed')
+    expect(mount.querySelector<HTMLInputElement>('input')?.value).toBe('')
+    clickButton(mount, "Don't know")
+    act(() => vi.advanceTimersByTime(1800))
+    expect(mount.querySelector('ol li')?.textContent).toContain("Didn't know")
+  })
+
+  it('locks Flag selection, advances once, and retries with the original choices available', () => {
+    vi.useFakeTimers()
+    vi.spyOn(Math, 'random').mockReturnValue(0)
+    const active = ['NO', 'JP', 'US', 'BR'].map(id => countries.find(country => country.id === id)!)
+    const { mount, rerender } = renderRerenderableQuiz(active)
+
+    const choices = () => [...mount.querySelectorAll<HTMLButtonElement>('button[aria-label^="Flag option"]')]
+    const source = (choice: HTMLButtonElement) => choice.querySelector('img')?.getAttribute('src')
+    const questionTarget = () => active.find(country => mount.querySelector('#world-countries-recall-quiz-question')?.textContent === `Select the flag of ${country.country}.`)!
+    selectQuizType(mount, 'flags-from-countries')
+    startQuiz(mount)
+
+    const first = questionTarget()
+    expect(choices()).toHaveLength(4)
+    expect(choices().map(choice => choice.getAttribute('aria-label'))).toEqual(['Flag option 1', 'Flag option 2', 'Flag option 3', 'Flag option 4'])
+    expect(choices().every(choice => choice.type === 'button' && choice.querySelector('img')?.alt === '')).toBe(true)
+    expect(document.activeElement).toBe(choices()[0])
+    const originalOptions = choices().map(source)
+    rerender([first])
+    expect(choices().map(source)).toEqual(originalOptions)
+
+    const wrongChoice = choices().find(choice => source(choice) !== getCountryFlagUrl(first.id))!
+    const selected = active.find(country => source(wrongChoice) === getCountryFlagUrl(country.id))!
+    act(() => {
+      wrongChoice.click()
+      choices().find(choice => source(choice) === getCountryFlagUrl(first.id))?.click()
+    })
+    expect(choices().every(choice => choice.disabled)).toBe(true)
+    expect(mount.textContent).toContain(`You selected ${selected.country}`)
+    expect(mount.textContent).toContain('Correct flag')
+    expect(mount.textContent).toContain('0 correct')
+    act(() => vi.advanceTimersByTime(3600))
+    expect(mount.textContent).toContain('Question 2 / 4')
+    expect(choices().every(choice => !choice.disabled)).toBe(true)
+    expect(mount.querySelector('[data-world-answer-feedback]')).toBeNull()
+
+    const second = questionTarget()
+    act(() => choices().find(choice => source(choice) === getCountryFlagUrl(second.id))!.click())
+    expect(mount.textContent).toContain('1 correct')
+    act(() => vi.advanceTimersByTime(500))
+    for (let index = 0; index < 2; index++) {
+      clickButton(mount, "Don't know")
+      expect(mount.querySelector('[data-world-answer-outcome="revealed"]')).not.toBeNull()
+      act(() => vi.advanceTimersByTime(1800))
+    }
+    expect(mount.querySelector('#world-countries-recall-quiz-results-heading')?.textContent).toBe('1 / 4')
+    const firstMiss = [...mount.querySelectorAll('ol li')].find(row => row.textContent?.includes(`You selected ${selected.country}`))!
+    expect([...firstMiss.querySelectorAll('img')].map(img => img.getAttribute('src'))).toEqual([getCountryFlagUrl(first.id), getCountryFlagUrl(selected.id)])
+    expect(mount.textContent).toContain("Didn't know")
+
+    clickButton(mount, 'Retry missed')
+    expect(mount.textContent).toContain('Question 1 / 3')
+    expect(mount.textContent).toContain('0 correct')
+    expect(questionTarget().id).not.toBe(second.id)
+    expect(new Set(choices().map(source))).toEqual(new Set(originalOptions))
+  })
+
+  it('honors the existing fuzzy matching setting for Flag recall', () => {
+    const norway = countries.find(country => country.id === 'NO')!
+    const { mount } = renderSettingsRerenderableQuiz([norway])
+    selectQuizType(mount, 'countries-from-flags')
+    startQuiz(mount)
+    clickButton(mount, 'Disable fuzzy matching')
+    act(() => typeInto(mount.querySelector<HTMLInputElement>('input')!, 'Norwya'))
+    clickButton(mount, 'Check')
+    expect(mount.querySelector('[data-world-answer-outcome="incorrect"]')).not.toBeNull()
+  })
+
+  it('cancels pending Flag selection feedback when the session unmounts', () => {
+    vi.useFakeTimers()
+    const mount = renderQuiz()
+    selectQuizType(mount, 'flags-from-countries')
+    startQuiz(mount)
+    const schedule = vi.spyOn(window, 'setTimeout')
+    const cancel = vi.spyOn(window, 'clearTimeout')
+    clickButton(mount, "Don't know")
+    const feedbackIndex = schedule.mock.calls.findIndex(([, delay]) => delay === CORRECTION_FEEDBACK_DURATION_MS)
+    expect(feedbackIndex).toBeGreaterThanOrEqual(0)
+    const feedbackTimer = schedule.mock.results[feedbackIndex]?.value
+    act(() => root?.unmount())
+    root = null
+    expect(cancel).toHaveBeenCalledWith(feedbackTimer)
+  })
+
+  it('requires at least two usable flags to launch selection', () => {
+    const mount = renderQuiz([countries.find(country => country.id === 'NO')!])
+    selectQuizType(mount, 'flags-from-countries')
+    const start = [...mount.querySelectorAll('button')].find(button => button.textContent === 'At least two distinct flags are needed')
+    expect(start?.disabled).toBe(true)
   })
 
   it('starts with all active Countries selected and normalizes the count to All for a small scope', () => {

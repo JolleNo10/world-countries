@@ -35,7 +35,7 @@ export function Playground({
       <div className="space-y-1"><p className="text-xs font-semibold uppercase tracking-wider text-cyan-400">World Countries · Playground</p><h1 id="world-countries-play-heading" className="text-2xl font-black text-zinc-100">What do you feel like doing?</h1><p className="text-sm text-zinc-500">Choose an existing activity intentionally; the guided path remains separate.</p></div>
       <div className="grid gap-3 sm:grid-cols-2">
         <PlayCard activity="recite" title="Recite" description="Free recall across one or multiple Continents/Subregions, with all existing Recite modes." onClick={onOpenRecite} />
-        <PlayCard activity="quiz" title="Quiz" description="Test Country → Capital, Capital → Country, or neighbouring Countries." onClick={onOpenQuiz} />
+        <PlayCard activity="quiz" title="Quiz" description="Recall Capitals, identify Countries from Capitals or Flags, select Flags, or name neighbouring Countries." onClick={onOpenQuiz} />
         {WORLD_COUNTRIES_PRACTICE_MODES.map(practiceMode => (
           <PlayCard key={practiceMode.id} activity={practiceMode.id} title={practiceMode.label} description={practiceMode.description} onClick={() => onOpenPractice(practiceMode.id)} />
         ))}

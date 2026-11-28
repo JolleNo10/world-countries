@@ -71,7 +71,9 @@ describe('World Countries attempt provenance migration', () => {
     const itemId = recallTargetIdFor('NO', 'location-to-country')
     const other = { itemId: 'enc:42', at: 3, ok: true, ms: 10, custom: 'keep' }
     const unknownCountry = { itemId: 'world-countries:location-to-country:ZZ', at: 5, ok: true, ms: 10 }
+    const flagAttempt = { itemId: recallTargetIdFor('NO', 'flag-to-country'), at: milestoneAt, ok: true, ms: 100 }
     stored.attempts.push(
+      flagAttempt,
       { itemId, at: milestoneAt - 86_400_000, ok: true, ms: 100, evidenceKind: 'recall', localDate: '2026-08-09' },
       { itemId, at: milestoneAt - 60 * 60 * 1000, ok: true, ms: 100, evidenceKind: 'recall', localDate: milestoneDate },
       { itemId, at: milestoneAt + 86_400_000, ok: false, ms: 100, localDate: '2026-08-11' },
@@ -87,6 +89,8 @@ describe('World Countries attempt provenance migration', () => {
     expect(targetRows.map(attempt => attempt.attemptType)).toEqual(['legacy', 'learning', 'legacy'])
     expect(stored.attempts.find(attempt => attempt.itemId === 'enc:42')).toEqual(other)
     expect(stored.attempts.find(attempt => attempt.itemId === unknownCountry.itemId)).toEqual(unknownCountry)
+    expect(stored.attempts.find(attempt => attempt.itemId === flagAttempt.itemId)).toEqual(flagAttempt)
+    expect(rewriteAttemptsForItemMock).not.toHaveBeenCalledWith(flagAttempt.itemId, expect.anything())
   })
 
   it('preserves typed rows and excludes recognition from Learning recovery', async () => {

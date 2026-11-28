@@ -130,9 +130,12 @@ compatibility boundary before normal application composition.
   membership. Reads accept the legacy `{ continent, subregionIds, mode,
   order }` shape and retain every valid selected Subregion across Continents.
   Invalid or missing modes fall back to `countries-capitals`.
-- World Countries constructs `world-countries:<skill>:<CountryId>`
-  IDs for the four [Learning skills](features/world-countries/LEARNING.md#atomic-identity-and-evidence).
-  `core/learning/attempts.ts` stores their atomic records, including
+- World Countries constructs `world-countries:<skill>:<CountryId>` IDs.
+  The [atomic recall skills](features/world-countries/LEARNING.md#atomic-identity-and-evidence)
+  are `location-to-country`, `country-to-capital`, `shape-to-country`,
+  `capital-to-country`, and `flag-to-country`. The Flag target uses the
+  same Country identity and attempt store. Flag Quiz directions write no
+  attempts. `core/learning/attempts.ts` stores atomic records, including
   interaction kind, learner-local date and provenance when supplied.
   Activity names and Drill modes do not enter the stored ID. Core
   retains unknown provenance without interpreting it during ordinary reads
@@ -198,8 +201,8 @@ compatibility boundary before normal application composition.
 - The app-owned logical migration `0 -> 1` invokes the feature provenance
   converter for the current membership snapshot and all retained
   `history[fingerprint]` snapshots. A valid fingerprint contains canonical
-  Country IDs belonging to its Subregion. The converter touches only
-  recognized World Countries targets and preserves valid typed rows. Without
+  Country IDs belonging to its Subregion. The converter touches only the
+  four historical World Countries skills and preserves valid typed rows. Without
   an existing Learning row, it reclassifies the latest matching untyped or
   unrecognized-provenance success, excluding recognition and requiring the
   same effective local date as the milestone and an attempt timestamp at or
@@ -239,9 +242,12 @@ compatibility boundary before normal application composition.
   the entire envelope and decodes mnemonic images before confirmation and
   persistence. The destination completes its own logical migration before
   importing a backup and retains its current data-model marker.
-- The transfer includes retained evidence for all four World Countries recall
-  skills in stored order, with repeats, optional evidence metadata, and
-  non-finite latency encoded as `"Infinity"`, `"-Infinity"`, or `"NaN"`.
+- Version 1 transfer includes retained evidence for all recognized World
+  Countries recall skills, including `flag-to-country`, in stored order,
+  with repeats, optional evidence metadata, and non-finite latency encoded
+  as `"Infinity"`, `"-Infinity"`, or `"NaN"`. Restore validates each skill
+  against the destination's recognized identities. A backup containing
+  Flag evidence needs a destination that recognizes `flag-to-country`.
   Database-local IDs are excluded. Geography mnemonic entries retain feature
   metadata, image content and MIME type, and the original `updatedAt`.
   Raw evidence and durable milestones are authoritative. Derived proficiency

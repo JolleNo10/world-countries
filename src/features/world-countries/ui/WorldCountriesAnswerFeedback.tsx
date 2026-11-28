@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import type { WorldCountriesTypedAnswerResult } from './WorldCountriesTypedAnswer'
 import { SpellingPracticeControls } from './MiniSpellingPractice'
 
+export type WorldCountriesAnswerFeedbackResult = Pick<WorldCountriesTypedAnswerResult,
+  'outcome' | 'canonicalAnswer' | 'message' | 'detail' | 'submittedAnswer'>
+
 export const SUCCESS_FEEDBACK_DURATION_MS = 500
 export const CORRECTION_FEEDBACK_DURATION_MS = 1800
 
@@ -11,7 +14,7 @@ export function useWorldCountriesAnswerFeedback({
   allowIncorrectSpellingPractice = false,
   allowFuzzySpellingPractice = true,
 }: {
-  result: WorldCountriesTypedAnswerResult | null
+  result: WorldCountriesAnswerFeedbackResult | null
   onContinue: () => void
   allowIncorrectSpellingPractice?: boolean
   allowFuzzySpellingPractice?: boolean
@@ -40,7 +43,7 @@ export function useWorldCountriesAnswerFeedback({
 }
 
 function isSpellingPracticeAvailable(
-  result: WorldCountriesTypedAnswerResult,
+  result: WorldCountriesAnswerFeedbackResult,
   allowIncorrectSpellingPractice: boolean,
   allowFuzzySpellingPractice: boolean,
 ): boolean {
@@ -48,7 +51,7 @@ function isSpellingPracticeAvailable(
     || (allowIncorrectSpellingPractice && result.outcome === 'incorrect')
 }
 
-function getFeedbackDuration(result: WorldCountriesTypedAnswerResult): number {
+function getFeedbackDuration(result: WorldCountriesAnswerFeedbackResult): number {
   return result.outcome === 'exact' || result.outcome === 'fuzzy'
     ? SUCCESS_FEEDBACK_DURATION_MS
     : CORRECTION_FEEDBACK_DURATION_MS
@@ -121,7 +124,7 @@ const iconClass = {
 } as const
 
 export function WorldCountriesAnswerFeedback({ result, onContinue, allowIncorrectSpellingPractice = false, allowFuzzySpellingPractice = true }: {
-  result: WorldCountriesTypedAnswerResult
+  result: WorldCountriesAnswerFeedbackResult
   onContinue: () => void
   allowIncorrectSpellingPractice?: boolean
   allowFuzzySpellingPractice?: boolean

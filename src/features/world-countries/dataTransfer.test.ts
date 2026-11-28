@@ -114,6 +114,7 @@ describe('World Countries complete data transfer', () => {
   it.each([
     [{ itemId: 'pi:chunk:2' }, /recall target/],
     [{ itemId: 'world-countries:invalid:NO' }, /recall target/],
+    [{ itemId: 'world-countries:country-to-flag:NO' }, /recall target/],
     [{ itemId: 'world-countries:location-to-country: ' }, /recall target/],
     [{ at: 'yesterday' }, /evidence fields/],
     [{ at: 1e100 }, /evidence fields/],
@@ -161,6 +162,24 @@ describe('World Countries complete data transfer', () => {
     expect(parsed.attempts[0]?.attemptType).toBe('historical-source')
   })
 
+
+  it('round-trips Flag recall through version 1 and isolates records outside the recall namespace', async () => {
+    const flag = 'world-countries:flag-to-country:XK'
+    const other = 'world-countries:country-to-flag:XK'
+    const evidence = { at: date.getTime(), ok: true, ms: 150, attemptType: 'review', evidenceKind: 'recall', localDate: '2026-11-27' } as const
+    await recordAttemptOrThrow(flag, evidence)
+    await recordAttemptOrThrow(other, evidence)
+
+    const backup = parseWorldCountriesData(await (await exportWorldCountriesData(1, applicableSettings, date)).text())
+    expect(backup.attempts).toEqual([{ itemId: flag, ...evidence }])
+
+    await recordAttemptOrThrow(flag, { ...evidence, ok: false })
+    await commitWorldCountriesRestore(backup, {})
+    expect(await getAllAttemptsOrThrow()).toEqual([
+      { itemId: other, ...evidence },
+      { itemId: flag, ...evidence },
+    ])
+  })
 
   it('round-trips a Memo backup and replaces only feature records on repeated restores', async () => {
     stubBlobReader()

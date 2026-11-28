@@ -96,6 +96,15 @@ modifiers, repeated keys, editable controls, overlays, unavailable or
 disabled actions and timer-owned feedback. Ready/gate status uses polite
 accessible semantics and focuses the primary action after transition.
 
+## Flag presentation
+
+`CountryFlag` renders bundled artwork for a Country in the space supplied
+by the caller. It preserves original proportions and nonrectangular shapes
+and shows a visible fallback for missing artwork. The workflow owns answer
+disclosure. In Quiz, an unanswered flag prompt has a neutral image label
+and selection buttons have neutral numbered labels. Correction and results
+may identify the shown flags by Country.
+
 ## Source anchors
 
 - `src/app/layout/PageLayoutContext.tsx`
@@ -104,6 +113,7 @@ accessible semantics and focuses the primary action after transition.
 - `src/features/world-countries/ui/GeographySelectionRail.tsx`
 - `src/features/world-countries/ui/WorldCountriesMapHeader.tsx`
 - `src/features/world-countries/ui/WorldCountriesTypedAnswer.tsx`
+- `src/features/world-countries/ui/CountryFlag.tsx`
 - `src/features/world-countries/ui/WorldCountriesAnswerFeedback.tsx`
 - `src/features/world-countries/ui/WorldCountriesAnswerSemantics.ts`
 - `src/features/world-countries/learning/flows/GuidedLearningRails.tsx`
