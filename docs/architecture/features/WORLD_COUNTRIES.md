@@ -1045,6 +1045,12 @@ target-local and Country-fit cameras respectively.
   dots use the same task interaction/presentation pipeline; synthetic dots are
   task-scoped map presentation and never alter canonical geography or ordinary
   map rendering.
+- `SvgMapController` owns the public map lifecycle, render coordination, and
+  Country presentation state. Its internal group-outline runtime owns generated
+  outline resources, visibility reconciliation, and structural invalidation
+  against the controller's current geometry. Separate public rendering
+  controllers were rejected because they would compete over SVG lifecycle,
+  render ordering, and source geometry ownership.
 - The generic `SvgMapGroupOutline` presentation seam supports outline, halo,
   and lightweight `outer-boundary` effects with underlay/overlay placement.
   World Continent hover uses `outer-boundary` so only the exterior Continent

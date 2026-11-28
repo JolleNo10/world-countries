@@ -356,6 +356,21 @@ export function readSvgGeometryBounds(element: SVGGraphicsElement): SvgViewBoxRe
   }
 }
 
+export function getCountryBox(path: SVGPathElement): SvgViewBoxRect[] {
+  const box = readSvgGeometryBounds(path)
+  return box && box.width > 0 && box.height > 0 ? [box] : []
+}
+
+export function getBoundsUnion(boxes: readonly SvgViewBoxRect[]): SvgViewBoxRect | null {
+  if (boxes.length === 0) return null
+  const minX = Math.min(...boxes.map(box => box.x))
+  const minY = Math.min(...boxes.map(box => box.y))
+  const maxX = Math.max(...boxes.map(box => box.x + box.width))
+  const maxY = Math.max(...boxes.map(box => box.y + box.height))
+  if (maxX <= minX || maxY <= minY) return null
+  return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
+}
+
 export function getSvgBoundsCenter(bounds: SvgViewBoxRect | null): SvgPoint | null {
   return bounds
     ? { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }

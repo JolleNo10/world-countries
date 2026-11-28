@@ -1585,6 +1585,129 @@ describe('SvgMapController persistent state', () => {
     expect(transient?.getAttribute('display')).not.toBe('none')
   })
 
+  it('applies pending transient visibility when a matching outline is first defined', async () => {
+    const { mount, controller } = makeController()
+    await controller.load({ markup: TEST_MAP })
+
+    expect(controller.setTransientGroupOutlines([' hover-alpha '])).toEqual({
+      activeIds: [],
+      unknownIds: ['hover-alpha'],
+    })
+    controller.setGroupOutlines([{ id: 'hover-alpha', countryIds: ['Alpha'] }])
+
+    const outline = mount.querySelector('[data-svg-map-group-outline="hover-alpha"]')
+    expect(outline).not.toBeNull()
+    expect(outline?.hasAttribute('display')).toBe(false)
+    expect(controller.getVisibleGroupOutlineIds()).toEqual([])
+    controller.setTransientGroupOutlines([])
+    expect(outline?.getAttribute('display')).toBe('none')
+  })
+
+  it('keeps pending transient visibility but drops active visibility on map reload', async () => {
+    const { mount, controller } = makeController()
+    const definitions = [
+      { id: 'hover-alpha', countryIds: ['Alpha'] },
+      { id: 'hover-beta', countryIds: ['Beta'] },
+    ]
+    await controller.load({ markup: TEST_MAP })
+    controller.setGroupOutlines(definitions.slice(0, 1))
+    expect(controller.setTransientGroupOutlines(['hover-alpha', 'hover-beta'])).toEqual({
+      activeIds: ['hover-alpha'],
+      unknownIds: ['hover-beta'],
+    })
+
+    await controller.load({ markup: TEST_MAP })
+    expect(controller.getGroupOutlines()).toEqual([])
+    controller.setGroupOutlines(definitions)
+
+    expect(mount.querySelector('[data-svg-map-group-outline="hover-alpha"]')).toBeNull()
+    const pendingOutline = mount.querySelector('[data-svg-map-group-outline="hover-beta"]')
+    expect(pendingOutline).not.toBeNull()
+    expect(pendingOutline?.hasAttribute('display')).toBe(false)
+  })
+
+  it('clears pending transient visibility and generated resources when outlines are cleared', async () => {
+    const { mount, controller } = makeController()
+    await controller.load({ markup: TEST_MAP })
+    controller.setGroupOutlines([{ id: 'alpha', countryIds: ['Alpha'], visible: true }])
+    controller.setTransientGroupOutlines(['hover-beta'])
+
+    expect(controller.clearGroupOutlines()).toEqual({ outlines: [], unknownIds: [] })
+    expect(mount.querySelector('[data-svg-map-group-outlines], [data-svg-map-group-outline-defs]')).toBeNull()
+
+    controller.setGroupOutlines([{ id: 'hover-beta', countryIds: ['Beta'] }])
+    expect(mount.querySelector('[data-svg-map-group-outline="hover-beta"]')).toBeNull()
+  })
+
+  it('releases generated outline layers, filters, and masks on reload and destroy', async () => {
+    const { mount, controller } = makeController()
+    const definitions = [
+      { id: 'alpha', countryIds: ['Alpha'], placement: 'underlay', visible: true },
+      { id: 'beta', countryIds: ['Beta'], effect: 'outer-boundary' },
+    ] as const
+    const selectors = '[data-svg-map-group-outlines], [data-svg-map-group-outline-defs]'
+    await controller.load({ markup: TEST_MAP })
+    controller.setGroupOutlines(definitions)
+    const originalSvg = mount.querySelector('svg')
+    expect(originalSvg?.querySelectorAll(selectors)).toHaveLength(3)
+    const originalResources = [...mount.querySelectorAll('defs[data-svg-map-group-outline-defs] > [id]')]
+    expect(originalResources.map(resource => resource.localName)).toEqual(['filter', 'mask'])
+
+    await controller.load({ markup: TEST_MAP })
+    expect(originalSvg?.isConnected).toBe(false)
+    expect(originalSvg?.querySelector(selectors)).toBeNull()
+    expect(controller.getVisibleGroupOutlineIds()).toEqual([])
+    expect(mount.querySelector(selectors)).toBeNull()
+
+    controller.setGroupOutlines(definitions)
+    const reloadedSvg = mount.querySelector('svg')
+    const reloadedResources = [...mount.querySelectorAll('defs[data-svg-map-group-outline-defs] > [id]')]
+    expect(reloadedResources.map(resource => resource.localName)).toEqual(['filter', 'mask'])
+    expect(reloadedResources.some(resource => originalResources.some(original => original.id === resource.id))).toBe(false)
+
+    controller.destroy()
+    expect(mount.querySelector('svg')).toBeNull()
+    expect(reloadedSvg?.querySelector(selectors)).toBeNull()
+    expect(reloadedResources.every(resource => resource.parentNode === null)).toBe(true)
+  })
+
+  it('rebuilds affected outlines after hidden and muted changes and retains unrelated nodes', async () => {
+    const { mount, controller } = makeController()
+    await controller.load({ markup: TEST_MAP })
+    controller.setGroupOutlines([
+      { id: 'alpha-beta', countryIds: ['Alpha', 'Beta'], visible: true },
+      { id: 'alpha-beta-boundary', countryIds: ['Alpha', 'Beta'], effect: 'outer-boundary' },
+      { id: 'gamma', countryIds: ['Gamma'], visible: true },
+    ])
+    const getAffectedOutline = () => mount.querySelector('[data-svg-map-group-outline="alpha-beta"]')
+    const getUnaffectedOutline = () => mount.querySelector('[data-svg-map-group-outline="gamma"]')
+    const getBoundaryPath = () => mount.querySelector('[data-svg-map-group-outline="alpha-beta-boundary"] path')
+    const unaffected = getUnaffectedOutline()
+    const fullBoundary = getBoundaryPath()?.getAttribute('d')
+    expect(unaffected).not.toBeNull()
+    expect(fullBoundary).toBe('M 10 10 M 40 20')
+
+    const changes = [
+      { update: () => controller.setMutedCountries(['Alpha']), includesAlpha: false, boundary: fullBoundary },
+      { update: () => controller.clearMutedCountries(), includesAlpha: true, boundary: fullBoundary },
+      { update: () => controller.setHiddenCountries(['Alpha']), includesAlpha: false, boundary: 'M 40 20' },
+      { update: () => controller.clearHiddenCountries(), includesAlpha: true, boundary: fullBoundary },
+    ]
+    for (const { update, includesAlpha, boundary } of changes) {
+      const before = getAffectedOutline()
+      expect(before).not.toBeNull()
+      update()
+
+      const after = getAffectedOutline()
+      expect(after).not.toBeNull()
+      expect(after).not.toBe(before)
+      expect(after?.querySelectorAll('[data-svg-map-group-outline-source="Alpha"]')).toHaveLength(includesAlpha ? 1 : 0)
+      expect(after?.querySelector('[data-svg-map-group-outline-source="Beta"]')).not.toBeNull()
+      expect(getBoundaryPath()?.getAttribute('d')).toBe(boundary)
+      expect(getUnaffectedOutline()).toBe(unaffected)
+    }
+  })
+
   it('keeps cached outline filters separate from replaceable Country pattern definitions', async () => {
     const { mount, controller } = makeController()
     await controller.load({ markup: TEST_MAP })
