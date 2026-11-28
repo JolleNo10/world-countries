@@ -607,9 +607,17 @@ its own scope and milestone semantics through `today/` and `learning/flows/`.
 Country and Capital Learning share one pure staged transition model over the
 existing Set planner, acquisition scheduler, and ordered Final recall.
 The Learning track determines whether the Country-only Find stage is available.
-Learning flows own presentation and durable completion effects.
 Parallel transition models were rejected because they duplicate common pedagogy
-and allow the tracks to drift.
+and allow the tracks to drift. Both tracks share one lifecycle for transitions,
+evidence permissions, and durable completion. Country and Capital components
+own their track-specific presentation. A milestone belongs to the launched
+population. Using live membership at completion could grant Learning to Countries
+outside that run.
+
+The staged flow's Country IDs own committed run order. An unsaved draft may
+override presentation during authoring. Session scope and restart use committed
+order, which keeps the saved sequence when the draft clears. Geography metadata
+retains the durable order.
 
 World Countries Learning introduces items in bounded Sets. The persisted
 `New items per set` setting is snapshotted when a multi-Subregion Learning run
@@ -1348,6 +1356,7 @@ flowchart TD
 - `src/features/world-countries/learning/stagedLearningPlan.ts`
 - `src/features/world-countries/learning/schedulerLearningSession.ts`
 - `src/features/world-countries/learning/stagedLearningFlow.ts`
+- `src/features/world-countries/learning/flows/useStagedLearningFlow.ts`
 - `src/features/world-countries/learning/flows/GuidedLearningRails.tsx`
 - `src/features/world-countries/geography/queries.ts`
 - `src/features/world-countries/geography/orderBackup.ts`

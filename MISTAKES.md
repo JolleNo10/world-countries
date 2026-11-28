@@ -288,3 +288,11 @@ scheduler tests so draws are varied and repeatable.
 A three-Set test used a maximum of two, which runs in Vitest but falls
 outside LearningSetMaximum. Use a supported maximum and enough Countries
 to reach the intended stage.
+
+# Mounted Learning runs retain membership and order
+
+Country completion used live Settings membership, which could grant a milestone
+to unlearned Countries. Capture the full active population at launch and use it
+for both milestone writers. Keep the committed sequence in the flow itself.
+Clearing an authoring draft previously exposed the old launch order to display
+and restart.
