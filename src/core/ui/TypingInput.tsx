@@ -64,12 +64,15 @@ export function TypingInput({ onAnswer, answeredCorrect, correctAnswer, placehol
       : 'border-red-500 bg-red-500/10'
 
   return (
-    <form className="flex w-full flex-col gap-3" onSubmit={submit}>
+    <form className="flex w-full flex-col gap-3" onSubmit={submit} autoComplete="off">
       <div className={`${compact ? 'flex rounded-[9px] border' : 'flex rounded-xl border'} overflow-hidden transition-all duration-200 ${borderCls}`}>
         <input
           ref={inputRef}
           type="text"
           autoComplete="off"
+          data-np-autofill="off"
+          spellCheck={false}
+          autoCorrect="off"
           inputMode={numeric ? 'numeric' : 'text'}
           pattern={numeric ? '[0-9]*' : undefined}
           maxLength={numeric ? correctAnswer.length : undefined}

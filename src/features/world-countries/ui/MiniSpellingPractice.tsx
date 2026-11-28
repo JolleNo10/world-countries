@@ -69,6 +69,7 @@ export function MiniSpellingPractice({ answer, answerKind, onComplete }: MiniSpe
           <p className="mb-2 whitespace-nowrap text-xs text-zinc-300">Type the canonical spelling from memory.</p>
           <SpellingPeek answer={answer} inputRef={inputRef} />
           <form
+            autoComplete="off"
             onSubmit={event => {
               event.preventDefault()
               submit()
@@ -82,7 +83,9 @@ export function MiniSpellingPractice({ answer, answerKind, onComplete }: MiniSpe
               value={value}
               onChange={event => setValue(event.target.value)}
               autoComplete="off"
+              data-np-autofill="off"
               spellCheck={false}
+              autoCorrect="off"
               aria-label={`Spell the ${answerKind}`}
               className="min-w-0 rounded-[10px] border border-amber-300/20 bg-black/20 px-3 py-2.5 text-center text-base font-medium text-amber-50 outline-none transition-colors placeholder:text-zinc-600 focus:border-amber-300/50 focus:ring-1 focus:ring-amber-300/30"
             />
