@@ -187,9 +187,16 @@ coordinators do not carry generic version counters solely to force a re-read.
 Today has one scope-data lifecycle that loads retained evidence and derives the
 coherent recall snapshot, plan, and progress for the visible active population.
 Hub focus and action priority are pure derivatives of scope data and explicit
-learner selection. Activity coordination owns transient transitions, launches,
-and completion. A second persisted or globally cached Today model would
+learner selection. A second persisted or globally cached Today model would
 duplicate evidence authority and require its own invalidation rules.
+
+Today represents one active workflow surface at a time. The activity coordinator
+owns transient transitions, evidence refresh, and completion feedback. Child
+workflows own session mechanics and durable evidence or milestone writes.
+Independently mutable active-workflow flags were rejected because they allow
+contradictory activity combinations. Continent completion uses a separate,
+cancellable World-scoped planning lookup because a visible Continent snapshot
+cannot establish the next World Journey destination.
 
 Today derives its plan from raw core evidence and applicable Learning
 milestones. It reviews only `location-to-country` and `country-to-capital`,

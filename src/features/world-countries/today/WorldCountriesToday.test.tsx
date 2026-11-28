@@ -20,6 +20,7 @@ const capitalLearningFlowMock = vi.hoisted(() => vi.fn())
 let activeCountries = [countries[0]]
 let milestoneWritten = false
 let capitalMilestoneWritten = false
+let pendingReviewWrite: Promise<void> | null = null
 
 vi.mock('@/app/settings/SettingsContext', () => ({
   useSettings: () => ({ settings: { worldCountriesFuzzyAnswerMatching: false, worldCountriesNewItemsPerSet: 3 } }),
@@ -146,12 +147,16 @@ vi.mock('./TodayReviewSession', () => ({
       type: 'button',
       'data-testid': 'today-review',
       'data-review-mode': props.mode,
-      onClick: () => (props.onDone as (checkpoint: Record<string, number>) => void)({
-        reviewed: 1,
-        correctFirstTry: 1,
-        recoveredOnRetry: 0,
-        stillNeedsWork: 0,
-      }),
+      onClick: async () => {
+        if (pendingReviewWrite) await pendingReviewWrite
+        const onDone = props.onDone as (checkpoint: Record<string, number>) => void
+        onDone({
+          reviewed: 1,
+          correctFirstTry: 1,
+          recoveredOnRetry: 0,
+          stillNeedsWork: 0,
+        })
+      },
     }, 'Finish review'),
     createElement('button', {
       type: 'button',
@@ -182,6 +187,7 @@ afterEach(() => {
   activeCountries = [countries[0]]
   milestoneWritten = false
   capitalMilestoneWritten = false
+  pendingReviewWrite = null
   localStorage.clear()
 })
 
@@ -236,6 +242,12 @@ async function renderToday(props: Partial<Parameters<typeof WorldCountriesToday>
   return mount
 }
 
+function deferRecallHistory() {
+  let resolve!: (history: Map<string, never[]>) => void
+  const promise = new Promise<Map<string, never[]>>(finish => { resolve = finish })
+  return { promise, resolve }
+}
+
 function renderLatestRails() {
   act(() => railRoot?.unmount())
   const config = useRailsMock.mock.calls[useRailsMock.mock.calls.length - 1]?.[0] as { left?: ReactNode; right?: ReactNode } | undefined
@@ -244,6 +256,13 @@ function renderLatestRails() {
   railRoot = createRoot(railMount)
   act(() => railRoot?.render(createElement('div', null, config?.left, config?.right)))
   return railMount
+}
+
+async function backFromTodayProgress(scopeLabel: string) {
+  const progressRail = renderLatestRails()
+  const back = [...progressRail.querySelectorAll('button')].find(button => button.textContent === `Back to ${scopeLabel}`)
+  expect(back).toBeDefined()
+  await act(async () => back?.click())
 }
 
 function configureContinentCompletionPlans({
@@ -677,6 +696,101 @@ describe('World Countries Today', () => {
     expect(journeyAction).not.toBeNull()
     expect(document.activeElement).toBe(journeyAction)
     expect(railMount.textContent).toContain('Last review:')
+
+    await act(async () => railMount.querySelector<HTMLButtonElement>('[data-progress-action]')?.click())
+    expect(mount.querySelector('#world-countries-progress-heading')).not.toBeNull()
+    await backFromTodayProgress('World')
+    expect(mount.querySelector('[data-testid="review-completion-dialog"]')).toBeNull()
+    expect(renderLatestRails().textContent).toContain('Last review:')
+  })
+
+  it('does not publish a completed Review after its scope changes during refresh', async () => {
+    const europe = countries.find(country => country.id === 'NO')!
+    const asia = countries.find(country => country.id === 'JP')!
+    activeCountries = [europe, asia]
+    buildPlanMock.mockImplementation(({ activeCountries: entries }: WorldCountriesTodayPlanInput) => {
+      const candidates = [{ country: entries[0] }]
+      return plan({ dueCount: 1, reviewOpportunity: { kind: 'review', candidates } })
+    })
+    const obsolete = deferRecallHistory()
+    loadHistoryMock.mockResolvedValueOnce(new Map()).mockReturnValueOnce(obsolete.promise)
+    const mount = await renderToday({ continent: 'Europe' })
+    act(() => mount.querySelector<HTMLButtonElement>('[data-today-action="review"]')?.click())
+    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="today-review"]')?.click())
+    expect(renderLatestRails().textContent).toContain('Updating your progress')
+
+    await act(async () => {
+      root?.render(createElement(WorldCountriesToday, { answerMode: 'typing', onNavigate: vi.fn(), continent: 'Asia' }))
+    })
+    const currentPlanInput = buildPlanMock.mock.lastCall?.[0]
+    expect(currentPlanInput.activeCountries).toEqual([asia])
+    const rail = renderLatestRails()
+    await act(async () => rail.querySelector<HTMLButtonElement>('[data-progress-action]')?.click())
+    await act(async () => obsolete.resolve(new Map()))
+    expect(mount.querySelector('#world-countries-progress-heading')?.textContent).toBe('Asia progress')
+    await backFromTodayProgress('Asia')
+
+    expect(mount.querySelector('[data-testid="review-completion-dialog"]')).toBeNull()
+    expect(mount.querySelector('#world-countries-today-heading')?.textContent).toBe('Asia')
+    expect(mount.querySelector('[data-today-action="review"]')).not.toBeNull()
+    expect(renderLatestRails().textContent).not.toContain('Last review:')
+    expect(buildPlanMock.mock.lastCall?.[0]).toBe(currentPlanInput)
+  })
+
+  it('keeps a newer return refresh pending when an earlier same-scope refresh resolves', async () => {
+    const candidates = [{ country: activeCountries[0] }]
+    buildPlanMock.mockReturnValue(plan({ dueCount: 1, reviewOpportunity: { kind: 'review', candidates } }))
+    const older = deferRecallHistory()
+    const newer = deferRecallHistory()
+    loadHistoryMock
+      .mockResolvedValueOnce(new Map()).mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise)
+    const mount = await renderToday()
+    act(() => mount.querySelector<HTMLButtonElement>('[data-today-action="review"]')?.click())
+
+    // Deliver both child callbacks before the activity unmounts.
+    await act(async () => {
+      mount.querySelector<HTMLButtonElement>('[data-testid="today-review"]')?.click()
+      mount.querySelector<HTMLButtonElement>('[data-testid="today-review-exit"]')?.click()
+    })
+    expect(loadHistoryMock).toHaveBeenCalledTimes(3)
+    expect(renderLatestRails().textContent).toContain('Updating your progress')
+
+    await act(async () => older.resolve(new Map()))
+    expect(renderLatestRails().textContent).toContain('Updating your progress')
+    expect(mount.querySelector('[data-testid="review-completion-dialog"]')).toBeNull()
+
+    await act(async () => newer.resolve(new Map()))
+    expect(mount.querySelector('[data-testid="review-completion-dialog"]')).toBeNull()
+    const rail = renderLatestRails()
+    expect(rail.textContent).not.toContain('Updating your progress')
+    expect(rail.textContent).not.toContain('Last review:')
+    const reviewAction = mount.querySelector('[data-today-action="review"]')
+    expect(reviewAction).not.toBeNull()
+    expect(document.activeElement).toBe(reviewAction)
+  })
+
+  it('uses the latest committed population for a Review callback waiting for its final write', async () => {
+    const original = countries.find(country => country.id === 'NO')!
+    const added = countries.find(country => country.id === 'SE')!
+    activeCountries = [original]
+    const candidates = [{ country: original }]
+    buildPlanMock.mockReturnValue(plan({ dueCount: 1, reviewOpportunity: { kind: 'review', candidates } }))
+    let finishWrite!: () => void
+    pendingReviewWrite = new Promise<void>(resolve => { finishWrite = resolve })
+    const mount = await renderToday({ continent: 'Europe' })
+    act(() => mount.querySelector<HTMLButtonElement>('[data-today-action="review"]')?.click())
+    act(() => mount.querySelector<HTMLButtonElement>('[data-testid="today-review"]')?.click())
+
+    activeCountries = [original, added]
+    await act(async () => {
+      root?.render(createElement(WorldCountriesToday, { answerMode: 'typing', onNavigate: vi.fn(), continent: 'Europe' }))
+    })
+    expect(mount.querySelector('[data-review-candidate-count]')?.getAttribute('data-review-candidate-count')).toBe('1')
+
+    await act(async () => finishWrite())
+    expect(loadHistoryMock).toHaveBeenCalledTimes(3)
+    expect(loadHistoryMock).toHaveBeenLastCalledWith(expect.objectContaining({ countryIds: [original.id, added.id] }))
+    expect(mount.querySelector('[data-testid="review-completion-dialog"]')?.textContent).toContain('Review complete!')
   })
 
   it('continues with the freshly refreshed Review block and its bounded size', async () => {
@@ -769,7 +883,11 @@ describe('World Countries Today', () => {
 
     expect(mount.querySelector('[data-testid="review-completion-dialog"]')?.textContent).toContain('Review complete!')
     expect(mount.querySelector('[data-testid="review-completion-continue"]')).toBeNull()
-    expect(document.activeElement).toBe(mount.querySelector('[data-testid="review-completion-back"]'))
+    const back = mount.querySelector<HTMLButtonElement>('[data-testid="review-completion-back"]')
+    expect(document.activeElement).toBe(back)
+    await act(async () => back?.click())
+    expect(mount.querySelector('[data-testid="review-completion-dialog"]')).toBeNull()
+    expect(renderLatestRails().textContent).toContain("couldn't load your progress")
   })
 
   it('continues Strengthen with another refreshed Strengthen block', async () => {
@@ -839,17 +957,17 @@ describe('World Countries Today', () => {
       plannerFocusSubregionId: 'northern-europe',
       reviewOpportunity: { kind: 'review', candidates: [candidate] },
     }))
+    const refresh = deferRecallHistory()
+    loadHistoryMock.mockResolvedValueOnce(new Map()).mockReturnValueOnce(refresh.promise)
     const mount = await renderToday()
-    let railMount = renderLatestRails()
 
     act(() => mount.querySelector<HTMLButtonElement>('[data-today-action="review"]')?.click())
-    await act(async () => {
-      mount.querySelector<HTMLButtonElement>('[data-testid="today-review-exit"]')?.click()
-      await Promise.resolve()
-      await Promise.resolve()
-      await Promise.resolve()
-    })
-    railMount = renderLatestRails()
+    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="today-review-exit"]')?.click())
+    expect(renderLatestRails().textContent).toContain('Updating your progress')
+    expect(mount.querySelector('[data-today-action="review"]')).toBeNull()
+
+    await act(async () => refresh.resolve(new Map()))
+    const railMount = renderLatestRails()
 
     const reviewAction = mount.querySelector<HTMLButtonElement>('[data-today-action="review"]')
     expect(reviewAction).not.toBeNull()
@@ -1845,7 +1963,12 @@ describe('World Countries Today', () => {
     expect(mount.textContent).not.toContain('Add the capitals')
     expect(capitalLearningFlowMock).not.toHaveBeenCalled()
 
+    const completedRun = mount.querySelector('[data-testid="country-learning-flow"]')
+    expect(completedRun).not.toBeNull()
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="country-learning-handoff"]')?.click())
+    const nextRun = mount.querySelector('[data-testid="country-learning-flow"]')
+    expect(nextRun).not.toBeNull()
+    expect(nextRun).not.toBe(completedRun)
     expect(countryLearningFlowMock).toHaveBeenCalledWith(expect.objectContaining({
       subregion: western.subregionId,
       entries: [western],
@@ -2066,6 +2189,41 @@ describe('World Countries Today', () => {
     expect(dialog?.textContent).toContain('Strengthen Europe')
     expect(dialog?.textContent).not.toContain('Playground')
     expect(document.activeElement).toBe(dialog?.querySelector('[data-testid="continent-completion-continue"]'))
+  })
+
+  it('cancels a deferred World completion lookup when the active population changes', async () => {
+    const europe = countries.find(country => country.id === 'NO')!
+    const africa = countries.find(country => country.subregionId === 'east-africa')!
+    const asia = countries.find(country => country.id === 'JP')!
+    activeCountries = [europe, africa]
+    markSubregionCountriesLearned(europe.subregionId, Date.now(), activeCountries)
+    configureContinentCompletionPlans({
+      continentRecommendation: recommendation('learn-capitals', [europe.id], europe),
+      worldRecommendation: recommendation('learn-countries', [africa.id], africa),
+    })
+    const mount = await renderToday({ continent: 'Europe' })
+    await act(async () => mount.querySelector<HTMLButtonElement>('[data-today-action="journey"]')?.click())
+    const learning = mount.querySelector('[data-testid="capital-learning-flow"]')
+    expect(learning).not.toBeNull()
+
+    const obsolete = deferRecallHistory()
+    loadHistoryMock.mockReturnValueOnce(obsolete.promise)
+    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="complete-capital-learning"]')?.click())
+    expect(loadHistoryMock).toHaveBeenLastCalledWith(expect.objectContaining({ countryIds: [europe.id, africa.id] }))
+
+    activeCountries = [europe, asia]
+    await act(async () => {
+      root?.render(createElement(WorldCountriesToday, { answerMode: 'typing', onNavigate: vi.fn(), continent: 'Europe' }))
+    })
+    expect(mount.querySelector('[data-testid="capital-learning-flow"]')).toBe(learning)
+    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="capital-learning-done"]')?.click())
+    const currentPlanInput = buildPlanMock.mock.lastCall?.[0]
+
+    await act(async () => obsolete.resolve(new Map()))
+    expect(buildPlanMock.mock.lastCall?.[0]).toBe(currentPlanInput)
+    expect(loadHistoryMock).toHaveBeenCalledTimes(4)
+    expect(mount.querySelector('[data-continent-completion-dialog]')).toBeNull()
+    expect(mount.querySelector('[data-testid="capital-learning-flow"]')).toBeNull()
   })
 
   it('continues the Journey through the existing Continent navigation seam', async () => {

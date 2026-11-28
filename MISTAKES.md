@@ -270,3 +270,11 @@ Historical Learning milestones made first recall due in a Strengthen fixture,
 and a later same-day successful recall kept those targets out of consolidation.
 For a consolidation-only fixture, use recent milestones old enough to clear
 the eligibility cooldown and omit successful recall on the current date.
+
+# A late activity return published in a new Today scope
+
+A Review could finish refreshing after a scope change and publish its old
+completion in the new hub. The evidence request guard covered history only.
+Guard activity side effects by refresh identity and invalidate pending returns
+when the new scope commits. When a child waits for its final write, use the
+latest committed scope's loader for the return refresh.
