@@ -132,6 +132,8 @@ describe('Today scope data lifecycle', () => {
     const planner = vi.mocked(buildWorldCountriesTodayPlan)
     await renderScope()
     const initialSnapshot = planner.mock.lastCall![0].recallSnapshot
+    const initialReadiness = planner.mock.lastCall![0].establishedReadinessByCountry
+    expect(initialReadiness).toBe(current.learningReadinessByCountry)
     const initialLearningStates = current.learningStates
     expect(current.plan?.curriculumRecommendation?.continent).toBe('Europe')
 
@@ -142,16 +144,25 @@ describe('Today scope data lifecycle', () => {
     expect(current.plan?.curriculumRecommendation?.continent).toBe('Asia')
     expect(current.learningStates).toBe(initialLearningStates)
     expect(planner.mock.lastCall![0].recallSnapshot).toBe(initialSnapshot)
+    expect(current.learningReadinessByCountry).toBe(initialReadiness)
+    expect(planner.mock.lastCall![0].establishedReadinessByCountry).toBe(initialReadiness)
 
     act(() => { markSubregionCountriesLearned(japan.subregionId, 1, population) })
-    expect(current.learningReadinessByCountry.get(japan.id)).toBe('COUNTRIES_LEARNED')
+    const updatedReadiness = current.learningReadinessByCountry
+    expect(updatedReadiness).not.toBe(initialReadiness)
+    expect(updatedReadiness.get(japan.id)).toBe('COUNTRIES_LEARNED')
+    expect(updatedReadiness.get(norway.id)).toBe('NOT_LEARNED')
+    expect(planner.mock.lastCall![0].establishedReadinessByCountry).toBe(updatedReadiness)
     expect(current.plan?.curriculumRecommendation?.track).toBe('learn-capitals')
     expect(current.geographicOrder).toBe(reorderedGeography)
     expect(planner.mock.lastCall![0].recallSnapshot).toBe(initialSnapshot)
+    expect(current.learningReadinessByCountry).toBe(updatedReadiness)
 
     await renderScope({ preferredJourneyContinent: 'europe' })
     expect(current.plan?.curriculumRecommendation?.continent).toBe('Europe')
     expect(planner.mock.lastCall![0].recallSnapshot).toBe(initialSnapshot)
+    expect(current.learningReadinessByCountry).toBe(updatedReadiness)
+    expect(planner.mock.lastCall![0].establishedReadinessByCountry).toBe(updatedReadiness)
     expect(loadHistory).toHaveBeenCalledTimes(1)
   })
 

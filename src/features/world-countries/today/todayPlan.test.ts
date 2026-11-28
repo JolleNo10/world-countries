@@ -14,7 +14,7 @@ const TEST_TWO_DAYS_AGO_LOCAL_DATE = '2026-08-17'
 
 function planForHistory({
   history, ...input
-}: Omit<WorldCountriesTodayPlanInput, 'recallSnapshot'> & { history: RecallHistory }) {
+}: Omit<WorldCountriesTodayPlanInput, 'recallSnapshot' | 'establishedReadinessByCountry'> & { history: RecallHistory }) {
   const recallSnapshot = deriveRecallSnapshot({
     countryIds: input.activeCountries.map(country => country.id),
     skills: CORE_RECALL_SKILLS,

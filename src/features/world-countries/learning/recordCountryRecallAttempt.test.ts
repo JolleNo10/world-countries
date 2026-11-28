@@ -13,10 +13,10 @@ vi.mock('@/core/learning', () => ({
 import { recordCountryRecallAttempt, recordCountryRecallAttemptOrThrow } from './recallProgress'
 
 describe('World Countries attempt evidence adapter', () => {
-beforeEach(() => {
-  recordAttemptMock.mockClear()
-  recordAttemptOrThrowMock.mockClear()
-})
+  beforeEach(() => {
+    recordAttemptMock.mockClear()
+    recordAttemptOrThrowMock.mockClear()
+  })
 
   it('persists the cognitive evidence kind and answer-time local date', async () => {
     await recordCountryRecallAttempt('NO', 'country-to-capital', {

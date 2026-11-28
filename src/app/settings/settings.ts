@@ -11,10 +11,6 @@ export interface Settings {
   // When true, the app makes no proactive update checks (runs from the SW cache)
   // to conserve free-tier hosting usage. Manual "Check for updates" still works.
   offlineMode: boolean
-  // "Unmastered focus" (0..1): how much the round scheduler favours not-yet-mastered
-  // items over mastered ones, in any drill with a "mastered this session" bar. 0.5 =
-  // the tuned baseline need weights; 0 flattens them (even exposure); 1 sharpens the
-  // focus on weak items. Feeds roundScheduler.makeRoundConfig.
   /** World Countries Learning scheduler need-weight balance: 0 flattens weights, 0.5 keeps the tuned baseline, 1 focuses more on weaker items. */
   sessionUnmasteredShare: number
   // When enabled, World Countries typed answers may accept an unambiguous
