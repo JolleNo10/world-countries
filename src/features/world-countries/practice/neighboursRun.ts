@@ -4,7 +4,8 @@ import {
   hasEffectiveLandBorderNeighbours,
 } from '@/features/world-countries/data/landBorders'
 import type { PracticeQuestionCount } from './practiceRun'
-import { snapshotPracticeCountries, shufflePracticeItems } from './practiceRunUtils'
+import { shuffleItems } from '@/features/world-countries/learning/shuffleItems'
+import { snapshotPracticeCountries } from './practiceRunUtils'
 
 export interface NeighboursQuizQuestion {
   targetId: CountryId
@@ -116,7 +117,7 @@ export function createNeighboursQuizRun({
     : eligibleIds
   if (requestedIds.length === 0) return null
 
-  const selectedIds = shufflePracticeItems(requestedIds, random).slice(
+  const selectedIds = shuffleItems(requestedIds, random).slice(
     0,
     targetIds ? requestedIds.length : questionCount === 'all' ? requestedIds.length : Math.min(questionCount, requestedIds.length),
   )
@@ -141,7 +142,7 @@ export function createNeighboursRetryRun(
   random: () => number = Math.random,
 ): NeighboursQuizRun | null {
   const requested = new Set(targetIds)
-  const questions = shufflePracticeItems(
+  const questions = shuffleItems(
     run.questions.filter(question => requested.has(question.targetId)),
     random,
   )

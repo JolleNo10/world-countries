@@ -211,7 +211,7 @@ describe('World Countries recall progress', () => {
     expect(progress.mastered).toBe(false)
   })
 
-  it('keeps additional-skill legacy evidence on ordinary performance semantics', () => {
+  it('keeps supplementary-skill legacy evidence on ordinary performance semantics', () => {
     const progress = deriveAtomicRecallProgress(recallTargetIdFor('NO', 'capital-to-country'), [
       { at: 1, ok: true, ms: 500, localDate: '2026-08-10', attemptType: 'legacy' },
       { at: 2, ok: true, ms: 500, localDate: '2026-08-10', attemptType: 'legacy' },
@@ -538,7 +538,7 @@ describe('World Countries recall progress', () => {
     expect(progress.medianMs).toBe(1000)
   })
 
-  it('separates core Country completeness from additional skill progress', () => {
+  it('separates core Country completeness from supplementary skill progress', () => {
     const progress = deriveRecallProgress({
       countryIds: ['NO'],
       skills: [...RECALL_SKILLS],
@@ -555,12 +555,12 @@ describe('World Countries recall progress', () => {
     const country = deriveCountryProgress('NO', progress)
     expect(country.coreState).toBe('complete')
     expect(country.complete).toBe(true)
-    expect(country.additionalMasteredSkills).toBe(0)
-    expect(country.additionalSkillCount).toBe(2)
+    expect(country.supplementaryMasteredSkills).toBe(0)
+    expect(country.supplementarySkillCount).toBe(2)
     expect(country.skills.get('capital-to-country')?.proficiency).toBe('weak')
   })
 
-  it('reports additional mastery without changing core completion', () => {
+  it('reports supplementary mastery without changing core completion', () => {
     const progress = deriveRecallProgress({
       countryIds: ['NO'],
       skills: [...RECALL_SKILLS],
@@ -578,11 +578,26 @@ describe('World Countries recall progress', () => {
 
     const country = deriveCountryProgress('NO', progress)
     expect(country.coreState).toBe('complete')
-    expect(country.additionalMasteredSkills).toBe(2)
-    expect(country.additionalMasteryRatio).toBe(1)
+    expect(country.supplementaryMasteredSkills).toBe(2)
+    expect(country.supplementaryMasteryRatio).toBe(1)
   })
 
-  it('derives Country core bands independently from additional skills', () => {
+  it('exposes mastered Flag recall independently of both rollups', () => {
+    const progress = deriveRecallProgress({ countryIds: ['NO'], skills: RECALL_SKILLS }, [
+      attempt('NO', 'flag-to-country', 1, true, '2026-08-10'),
+      attempt('NO', 'flag-to-country', 2, true, '2026-08-11'),
+      attempt('NO', 'flag-to-country', 3, true, '2026-08-12'),
+    ])
+
+    const country = deriveCountryProgress('NO', progress)
+    expect(country.skills.get('flag-to-country')?.proficiency).toBe('mastered')
+    expect(country.coreMasteredSkills).toBe(0)
+    expect(country.coreSkillCount).toBe(2)
+    expect(country.supplementaryMasteredSkills).toBe(0)
+    expect([...country.supplementarySkills.keys()]).toEqual(['shape-to-country', 'capital-to-country'])
+  })
+
+  it('derives Country core bands independently from supplementary skills', () => {
     const progress = deriveRecallProgress({
       countryIds: ['NO'],
       skills: [...RECALL_SKILLS],

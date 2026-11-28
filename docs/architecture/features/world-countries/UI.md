@@ -105,6 +105,14 @@ disclosure. In Quiz, an unanswered flag prompt has a neutral image label
 and selection buttons have neutral numbered labels. Correction and results
 may identify the shown flags by Country.
 
+\`FlagSelectionQuestion\` renders the committed options as native buttons and
+owns prompt-local answer locking, correctness against the supplied target,
+reveal and the shared feedback dwell and cleanup. It reports the selected
+Country or reveal with correctness and elapsed time. The caller keys each
+prompt and owns advancement, scoring and evidence policy. Sharing the UI
+through a Quiz-specific answer type would couple other callers to Quiz
+scoring.
+
 ## Source anchors
 
 - `src/app/layout/PageLayoutContext.tsx`
@@ -114,6 +122,7 @@ may identify the shown flags by Country.
 - `src/features/world-countries/ui/WorldCountriesMapHeader.tsx`
 - `src/features/world-countries/ui/WorldCountriesTypedAnswer.tsx`
 - `src/features/world-countries/ui/CountryFlag.tsx`
+- `src/features/world-countries/ui/FlagSelectionQuestion.tsx`
 - `src/features/world-countries/ui/WorldCountriesAnswerFeedback.tsx`
 - `src/features/world-countries/ui/WorldCountriesAnswerSemantics.ts`
 - `src/features/world-countries/learning/flows/GuidedLearningRails.tsx`

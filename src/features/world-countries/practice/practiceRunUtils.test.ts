@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { countries } from '@/features/world-countries/data/countries'
-import { shufflePracticeItems, snapshotPracticeCountries } from './practiceRunUtils'
+import { shuffleItems } from '@/features/world-countries/learning/shuffleItems'
+import { snapshotPracticeCountries } from './practiceRunUtils'
 
 describe('World Countries Practice run utilities', () => {
   it('deduplicates by first Country occurrence and clones answer aliases', () => {
@@ -15,7 +16,7 @@ describe('World Countries Practice run utilities', () => {
   })
 
   it('preserves injected Fisher-Yates randomization semantics', () => {
-    expect(shufflePracticeItems(['A', 'B', 'C'], () => 0)).toEqual(['B', 'C', 'A'])
-    expect(shufflePracticeItems(['A', 'B', 'C'], () => 0.999999999)).toEqual(['A', 'B', 'C'])
+    expect(shuffleItems(['A', 'B', 'C'], () => 0)).toEqual(['B', 'C', 'A'])
+    expect(shuffleItems(['A', 'B', 'C'], () => 0.999999999)).toEqual(['A', 'B', 'C'])
   })
 })

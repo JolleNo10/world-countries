@@ -5,10 +5,10 @@ import { evaluateRecallAnswer } from '@/features/world-countries/learning/recall
 import { deriveRecallTaskPresentation } from '@/features/world-countries/learning/recallTaskPresentation'
 import { getCurrentRecallStep, getRecallSessionTotalSteps, type RecallSessionState } from '@/features/world-countries/learning/recallSession'
 import { CountryFlag } from '@/features/world-countries/ui/CountryFlag'
+import { FlagSelectionQuestion } from '@/features/world-countries/ui/FlagSelectionQuestion'
 import { WorldCountriesTypedAnswer } from '@/features/world-countries/ui/WorldCountriesTypedAnswer'
 import { WorldCountriesPanel } from '@/features/world-countries/ui/WorldCountriesPanel'
-import { FlagQuizChoices } from './FlagQuizChoices'
-import type { PracticeQuizDirection, PracticeRecallAnswer, PracticeQuizRun } from './practiceRun'
+import type { PracticeFlagSelectionAnswer, PracticeQuizDirection, PracticeRecallAnswer, PracticeQuizRun } from './practiceRun'
 
 const revealButtonClass = 'w-full rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-3 text-sm font-semibold text-zinc-300 hover:border-zinc-500 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:cursor-not-allowed disabled:opacity-40'
 
@@ -46,14 +46,21 @@ export function RecallQuizSession({ run, session, fuzzyMatching, correctCount, o
     if (!run.flagSelection || !options) return null
     question = `Select the flag of ${country.country}.`
     controls = (
-      <FlagQuizChoices
+      <FlagSelectionQuestion
         key={country.id}
         country={country}
         options={options}
         countriesById={run.flagSelection.activeCountriesById}
         revealButtonClass={revealButtonClass}
-        onAnswer={onAnswer}
-        onAdvance={advance}
+        cueId="world-countries-recall-quiz-question"
+        onAnswer={result => {
+          const target = { countryId: country.id, skill } as const
+          const answer: PracticeFlagSelectionAnswer = result.kind === 'revealed'
+            ? { ...target, outcome: 'revealed' }
+            : { ...target, outcome: result.correct ? 'exact' : 'incorrect', selectedCountryId: result.selectedCountryId }
+          onAnswer(answer)
+        }}
+        onFeedbackComplete={advance}
       />
     )
   } else {

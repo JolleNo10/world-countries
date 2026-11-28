@@ -17,22 +17,13 @@ export const CORE_RECALL_SKILLS = [
   'country-to-capital',
 ] as const satisfies readonly RecallSkill[]
 
-/** Useful Country knowledge that does not move the primary finish line. */
-export const ADDITIONAL_RECALL_SKILLS = [
-  'shape-to-country',
-  'capital-to-country',
-  'flag-to-country',
-] as const satisfies readonly RecallSkill[]
-
 /** Skills with guided acquisition evidence semantics. */
 export const CURRICULUM_RECALL_SKILLS = [
-  'location-to-country',
-  'country-to-capital',
+  ...CORE_RECALL_SKILLS,
   'flag-to-country',
 ] as const satisfies readonly RecallSkill[]
 
 export type CoreRecallSkill = typeof CORE_RECALL_SKILLS[number]
-export type AdditionalRecallSkill = typeof ADDITIONAL_RECALL_SKILLS[number]
 
 export type CurriculumRecallSkill = typeof CURRICULUM_RECALL_SKILLS[number]
 
@@ -40,15 +31,14 @@ export function isCurriculumRecallSkill(skill: RecallSkill): skill is Curriculum
   return (CURRICULUM_RECALL_SKILLS as readonly RecallSkill[]).includes(skill)
 }
 
-export type RecallSkillCategory = 'core' | 'additional'
+type NonCoreRecallSkill = Exclude<RecallSkill, CoreRecallSkill>
+export type SupplementaryRecallSkill = Exclude<NonCoreRecallSkill, CurriculumRecallSkill>
 
-export function getRecallSkillCategory(
-  skill: RecallSkill,
-): RecallSkillCategory {
-  return (CORE_RECALL_SKILLS as readonly string[]).includes(skill)
-    ? 'core'
-    : 'additional'
-}
+/** Non-core skills whose evidence is interpreted only as performance. */
+export const SUPPLEMENTARY_RECALL_SKILLS: readonly SupplementaryRecallSkill[] = RECALL_SKILLS.filter(
+  (skill): skill is SupplementaryRecallSkill =>
+    !(CORE_RECALL_SKILLS as readonly RecallSkill[]).includes(skill) && !isCurriculumRecallSkill(skill),
+)
 
 export interface RecallTarget {
   countryId: CountryId

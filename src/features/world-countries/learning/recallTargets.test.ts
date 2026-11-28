@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CORE_RECALL_SKILLS, CURRICULUM_RECALL_SKILLS, getRecallSkillCategory, parseRecallTargetId, recallTargetIdFor } from './recallTargets'
+import { CORE_RECALL_SKILLS, CURRICULUM_RECALL_SKILLS, SUPPLEMENTARY_RECALL_SKILLS, parseRecallTargetId, recallTargetIdFor } from './recallTargets'
 
 describe('World Countries recall targets', () => {
   it('centralizes stable Country + skill identities', () => {
@@ -17,11 +17,6 @@ describe('World Countries recall targets', () => {
     expect(parseRecallTargetId('world-countries:country-to-flag:XK')).toBeNull()
     expect(CORE_RECALL_SKILLS).toEqual(['location-to-country', 'country-to-capital'])
     expect(CURRICULUM_RECALL_SKILLS).toEqual([...CORE_RECALL_SKILLS, 'flag-to-country'])
-    expect(getRecallSkillCategory('flag-to-country')).toBe('additional')
-  })
-
-  it('keeps shape recall separate from the core finish line', () => {
-    expect(recallTargetIdFor('NO', 'shape-to-country')).toBe('world-countries:shape-to-country:NO')
-    expect(getRecallSkillCategory('shape-to-country')).toBe('additional')
+    expect(SUPPLEMENTARY_RECALL_SKILLS).toEqual(['shape-to-country', 'capital-to-country'])
   })
 })

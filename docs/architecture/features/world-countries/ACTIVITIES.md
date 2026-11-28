@@ -71,11 +71,12 @@ Change setup. Flag-to-Country uses its atomic recall skill. Country-to-Flag
 selection has no separate durable mastery identity.
 
 Flag targets come from active Countries in the selected launch scope
-independently of map applicability. Selection snapshots the eligible
-distractor pool at launch, prefers the full selected scope and fills
-remaining choices from the active population. Options are fixed per
-question. Retry missed preserves the pool and generates fresh target and
-option orders.
+independently of map applicability. Quiz owns target sampling, run snapshots,
+scoring, advancement and retry. It passes the full selected scope and active
+population fallback to the shared Learning flag recognition mechanics and
+commits the generated choices per question. Retry missed preserves that pool
+and generates fresh target and option orders. Quiz translates results from
+the shared flag selection UI into its own answer outcomes.
 
 Neighbours has a Practice-owned multi-answer session because one target
 accepts multiple Countries. The shared World-wide Subregion scope supplies

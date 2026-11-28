@@ -3,7 +3,9 @@ import { getCountryFlagUrl } from '@/features/world-countries/data/countryFlags'
 import { createRecallSession, type RecallSessionState } from '@/features/world-countries/learning/recallSession'
 import { summarizeRecallAnswers, type RecallResultSummary } from '@/features/world-countries/learning/recallSummary'
 import type { RecallSkill } from '@/features/world-countries/learning/recallTargets'
-import { snapshotPracticeCountries, shufflePracticeItems } from './practiceRunUtils'
+import { createFlagOptions, hasFlagDistractor } from '@/features/world-countries/learning/flagRecognition'
+import { shuffleItems } from '@/features/world-countries/learning/shuffleItems'
+import { snapshotPracticeCountries } from './practiceRunUtils'
 
 export type PracticeRecallOutcome = 'exact' | 'fuzzy' | 'incorrect' | 'revealed'
 
@@ -79,17 +81,6 @@ export function normalizePracticeQuestionCount(
     : getDefaultPracticeQuestionCount(countryCount)
 }
 
-// These pairs are difficult to distinguish reliably at option size.
-const INDISTINGUISHABLE_FLAG_PAIRS: readonly (readonly CountryId[])[] = [
-  ['TD', 'RO'],
-  ['ID', 'MC'],
-  ['NL', 'LU'],
-]
-
-function canPairFlags(left: CountryId, right: CountryId): boolean {
-  return left !== right && !INDISTINGUISHABLE_FLAG_PAIRS.some(pair => pair.includes(left) && pair.includes(right))
-}
-
 export function getEligiblePracticeFlagTargets(
   scopeCountries: readonly Country[],
   activeCountries: readonly Country[],
@@ -99,22 +90,8 @@ export function getEligiblePracticeFlagTargets(
   const eligibleIds = [...activeFlagIds]
   return scopeCountries.filter(country => (
     activeFlagIds.has(country.id)
-    && (skill === 'flag-to-country' || eligibleIds.some(id => canPairFlags(country.id, id)))
+    && (skill === 'flag-to-country' || hasFlagDistractor(country.id, eligibleIds))
   ))
-}
-
-function createFlagOptions(
-  targetId: CountryId,
-  scopeIds: readonly CountryId[],
-  fallbackIds: readonly CountryId[],
-  random: () => number,
-): CountryId[] {
-  const options = [targetId]
-  for (const id of [...shufflePracticeItems(scopeIds, random), ...shufflePracticeItems(fallbackIds, random)]) {
-    if (options.length === 4) break
-    if (options.every(option => canPairFlags(option, id))) options.push(id)
-  }
-  return shufflePracticeItems(options, random)
 }
 
 /** Create a randomized, snapshot-based single-direction Practice Quiz run. */
@@ -144,7 +121,7 @@ export function createPracticeQuizRun({
     : [...countriesById.keys()]
   if (eligibleIds.length === 0) return null
 
-  const randomizedIds = shufflePracticeItems(eligibleIds, random)
+  const randomizedIds = shuffleItems(eligibleIds, random)
   const selectedIds = countryIds
     ? randomizedIds
     : randomizedIds.slice(0, questionCount === 'all' ? randomizedIds.length : Math.min(questionCount, randomizedIds.length))
@@ -154,10 +131,16 @@ export function createPracticeQuizRun({
     const activeSnapshot = snapshotPracticeCountries(activeCountries.filter(country => getCountryFlagUrl(country.id)))
     const scopeIds = [...countriesById.keys()]
     const fallbackIds = activeSnapshot.filter(country => !countriesById.has(country.id)).map(country => country.id)
+    const optionsByTarget = new Map<CountryId, readonly CountryId[]>()
+    for (const id of selectedIds) {
+      const options = createFlagOptions(id, scopeIds, fallbackIds, random)
+      if (!options) return null
+      optionsByTarget.set(id, options)
+    }
     flagSelection = {
       scopeCountries: scopeSnapshot,
       activeCountriesById: new Map(activeSnapshot.map(country => [country.id, country])),
-      optionsByTarget: new Map(selectedIds.map(id => [id, createFlagOptions(id, scopeIds, fallbackIds, random)])),
+      optionsByTarget,
     }
   }
 

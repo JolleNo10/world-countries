@@ -6,16 +6,18 @@ owns stored identities, migration and compatibility.
 
 ## Atomic identity and evidence
 
-The primary World mastery goal counts two core recall skills,
-`location-to-country` and `country-to-capital`. Curriculum participation
-controls acquisition semantics and includes both core skills plus
-`flag-to-country`. Adding Flags to the primary goal was rejected because it
-would change established completion requirements. Treating Flag recall as
-performance-only supplementary knowledge would misclassify acquisition.
-The additional category includes `shape-to-country`, `capital-to-country`
-and `flag-to-country`. Flag progress is independently addressable by its
-atomic skill. The existing supplementary rollup covers shape and reverse
-Capital recall. Guided Learning currently offers Countries and Capitals.
+\`recallTargets.ts\` defines three skill relationships.
+
+- Primary mastery counts the two core skills, \`location-to-country\` and
+  \`country-to-capital\`. Adding Flag recall would change established completion
+  requirements.
+- Curriculum includes both primary skills plus \`flag-to-country\` and governs
+  acquisition evidence. Flag proficiency is available through its atomic
+  skill. Guided Learning currently offers Countries and Capitals.
+- Supplementary mastery aggregates performance-only skills outside primary
+  mastery and the curriculum, currently \`shape-to-country\` and
+  \`capital-to-country\`. Including Flag recall in this rollup would classify
+  a curriculum skill as performance-only.
 
 A stable Country and skill identify an atomic target. Mode labels, source SVG
 IDs and activity names do not identify targets. A multi-skill run records each
@@ -52,6 +54,16 @@ evaluator supplies optional diagnostic traces of classification and projected
 status. Independent derivations would repeat history processing and could
 disagree. Persisted proficiency caches would compete with retained evidence.
 Subregion milestones publish their own feature-local revision.
+
+## Flag recognition
+
+\`flagRecognition.ts\` owns indistinguishable-flag exclusions and option
+generation from caller-supplied populations with artwork. It tries preferred
+distractors before fallback, excludes conflicts across the whole option list
+and returns randomized choices only when at least one distractor is usable.
+Keeping these rules with each activity would let flag eligibility and option
+generation diverge. Callers own population, committed options and session
+policy.
 
 ## Performance projection and spacing
 
@@ -179,6 +191,7 @@ is a separate [storage compatibility contract](../../PERSISTENCE.md#migration-an
 ## Source anchors
 
 - `src/features/world-countries/learning/recallTargets.ts`
+- `src/features/world-countries/learning/flagRecognition.ts`
 - `src/features/world-countries/learning/recallHistory.ts`
 - `src/features/world-countries/learning/recallMastery.ts`
 - `src/features/world-countries/learning/recallProgress.ts`

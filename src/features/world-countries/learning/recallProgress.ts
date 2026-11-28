@@ -2,12 +2,11 @@ import type { Attempt, AttemptEntry, AttemptEvidenceKind } from '@/core/learning
 import { recordAttempt, recordAttemptOrThrow } from '@/core/learning'
 import type { CountryId } from '@/features/world-countries/data/countries'
 import {
-  ADDITIONAL_RECALL_SKILLS,
+  SUPPLEMENTARY_RECALL_SKILLS,
   CORE_RECALL_SKILLS,
   RECALL_SKILLS,
-  isCurriculumRecallSkill,
   recallTargetIdFor,
-  type AdditionalRecallSkill,
+  type SupplementaryRecallSkill,
   type CoreRecallSkill,
   type RecallSkill,
 } from './recallTargets'
@@ -138,7 +137,7 @@ export interface CountryProgress {
   countryId: CountryId
   skills: ReadonlyMap<RecallSkill, AtomicRecallProgress>
   coreSkills: ReadonlyMap<CoreRecallSkill, AtomicRecallProgress>
-  additionalSkills: ReadonlyMap<AdditionalRecallSkill, AtomicRecallProgress>
+  supplementarySkills: ReadonlyMap<SupplementaryRecallSkill, AtomicRecallProgress>
 
   attempts: number
   coreMasteredSkills: number
@@ -147,10 +146,10 @@ export interface CountryProgress {
   coreState: CountryCoreState
   complete: boolean
 
-  additionalMasteredSkills: number
-  additionalSkillCount: number
-  additionalMasteryRatio: number
-  additionalMastered: boolean
+  supplementaryMasteredSkills: number
+  supplementarySkillCount: number
+  supplementaryMasteryRatio: number
+  supplementaryMastered: boolean
 }
 
 function uniqueSkills(skills: readonly RecallSkill[]): RecallSkill[] {
@@ -182,7 +181,7 @@ function deriveCoreState(
 
 /**
  * Aggregate one Country. Core completeness always evaluates the canonical
- * core skill set; additional skills are reported independently.
+ * core skill set; supplementary skills are reported independently.
  */
 export function deriveCountryRecallProgress(
   countryId: CountryId,
@@ -199,16 +198,15 @@ export function deriveCountryRecallProgress(
   const coreSkills = new Map<CoreRecallSkill, AtomicRecallProgress>(
     CORE_RECALL_SKILLS.map(skill => [skill, skillProgress.get(skill)!]),
   )
-  const additionalSkills = new Map<AdditionalRecallSkill, AtomicRecallProgress>(
-    ADDITIONAL_RECALL_SKILLS
-      // Curriculum skills have separate atomic progress outside this supplementary rollup.
-      .filter(skill => !isCurriculumRecallSkill(skill) && skills.includes(skill))
+  const supplementarySkills = new Map<SupplementaryRecallSkill, AtomicRecallProgress>(
+    SUPPLEMENTARY_RECALL_SKILLS
+      .filter(skill => skills.includes(skill))
       .map(skill => [skill, skillProgress.get(skill)!]),
   )
   const coreValues = [...coreSkills.values()]
-  const additionalValues = [...additionalSkills.values()]
+  const supplementaryValues = [...supplementarySkills.values()]
   const coreMasteredSkills = coreValues.filter(skill => skill.mastered).length
-  const additionalMasteredSkills = additionalValues.filter(skill => skill.mastered).length
+  const supplementaryMasteredSkills = supplementaryValues.filter(skill => skill.mastered).length
   const coreState = deriveCoreState(coreValues)
   const complete = coreState === 'complete'
 
@@ -216,17 +214,17 @@ export function deriveCountryRecallProgress(
     countryId,
     skills: skillProgress,
     coreSkills,
-    additionalSkills,
+    supplementarySkills,
     attempts: [...skillProgress.values()].reduce((total, skill) => total + skill.attempts, 0),
     coreMasteredSkills,
     coreSkillCount: coreValues.length,
     coreMasteryRatio: coreValues.length ? coreMasteredSkills / coreValues.length : 0,
     coreState,
     complete,
-    additionalMasteredSkills,
-    additionalSkillCount: additionalValues.length,
-    additionalMasteryRatio: additionalValues.length ? additionalMasteredSkills / additionalValues.length : 0,
-    additionalMastered: additionalValues.length > 0 && additionalMasteredSkills === additionalValues.length,
+    supplementaryMasteredSkills,
+    supplementarySkillCount: supplementaryValues.length,
+    supplementaryMasteryRatio: supplementaryValues.length ? supplementaryMasteredSkills / supplementaryValues.length : 0,
+    supplementaryMastered: supplementaryValues.length > 0 && supplementaryMasteredSkills === supplementaryValues.length,
   }
 }
 

@@ -95,7 +95,7 @@ describe('World Countries scope progress', () => {
     })
   })
 
-  it('does not let additional skill weakness change core completion counts', () => {
+  it('does not let supplementary skill weakness change core completion counts', () => {
     const attempts = [
       attempt('NO', 'location-to-country', 1, true, '2026-08-10'),
       attempt('NO', 'location-to-country', 2, true, '2026-08-11'),
@@ -114,7 +114,7 @@ describe('World Countries scope progress', () => {
     ]))
 
     expect(progress.completeCountries).toBe(1)
-    expect(progress.additionalMasteredSkills).toBe(0)
+    expect(progress.supplementaryMasteredSkills).toBe(0)
   })
 
   it('does not let mastered Capital → Country evidence complete a Country', () => {

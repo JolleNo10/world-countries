@@ -109,9 +109,9 @@ function makeProgress(overrides: Partial<WorldCountriesScopeProgress> = {}): Wor
     countryToCapitalMasteryRatio: 0,
     locationToCountryStateCounts: countryCounts,
     countryToCapitalStateCounts: capitalCounts,
-    additionalMasteredSkills: 0,
-    additionalSkillCount: 0,
-    additionalMasteryRatio: 0,
+    supplementaryMasteredSkills: 0,
+    supplementarySkillCount: 0,
+    supplementaryMasteryRatio: 0,
     ...overrides,
   }
 }

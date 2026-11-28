@@ -1,48 +1,55 @@
 import { useMemo, useRef, useState } from 'react'
 import type { Country, CountryId } from '@/features/world-countries/data/countries'
-import { CountryFlag } from '@/features/world-countries/ui/CountryFlag'
-import { useWorldCountriesAnswerFeedback } from '@/features/world-countries/ui/WorldCountriesAnswerFeedback'
-import type { PracticeFlagSelectionAnswer } from './practiceRun'
+import { CountryFlag } from './CountryFlag'
+import { useWorldCountriesAnswerFeedback, type WorldCountriesAnswerFeedbackResult } from './WorldCountriesAnswerFeedback'
 
-export function FlagQuizChoices({ country, options, countriesById, revealButtonClass, onAnswer, onAdvance }: {
+export type FlagSelectionResult = { latencyMs: number } & (
+  | { kind: 'selected'; selectedCountryId: CountryId; correct: boolean }
+  | { kind: 'revealed'; selectedCountryId?: never; correct: false }
+)
+
+/** Mount with a distinct React key for each prompt. */
+export function FlagSelectionQuestion({ country, options, countriesById, cueId, revealButtonClass, onAnswer, onFeedbackComplete }: {
   country: Country
   options: readonly CountryId[]
   countriesById: ReadonlyMap<CountryId, Country>
+  cueId: string
   revealButtonClass: string
-  onAnswer: (answer: PracticeFlagSelectionAnswer) => void
-  onAdvance: () => void
+  onAnswer: (answer: FlagSelectionResult) => void
+  onFeedbackComplete: () => void
 }) {
+  const [startedAt] = useState(() => performance.now())
   const answered = useRef(false)
-  const [answer, setAnswer] = useState<PracticeFlagSelectionAnswer | null>(null)
-  const feedback = useMemo(() => {
+  const [answer, setAnswer] = useState<FlagSelectionResult | null>(null)
+  const feedback = useMemo<WorldCountriesAnswerFeedbackResult | null>(() => {
     if (!answer) return null
     return {
-      outcome: answer.outcome,
+      outcome: answer.kind === 'revealed' ? 'revealed' : answer.correct ? 'exact' : 'incorrect',
       canonicalAnswer: country.country,
-      message: answer.selectedCountryId !== undefined && answer.outcome === 'incorrect'
+      message: answer.kind === 'selected' && !answer.correct
         ? `You selected ${countriesById.get(answer.selectedCountryId)?.country}. The correct flag is ${country.country}’s.`
         : undefined,
     }
   }, [answer, countriesById, country.country])
-  const { feedbackOverlay } = useWorldCountriesAnswerFeedback({ result: feedback, onContinue: onAdvance })
+  const { feedbackOverlay } = useWorldCountriesAnswerFeedback({ result: feedback, onContinue: onFeedbackComplete })
 
   function resolve(selectedCountryId?: CountryId) {
     if (answered.current || (selectedCountryId !== undefined && !options.includes(selectedCountryId))) return
     answered.current = true
-    const target = { countryId: country.id, skill: 'country-to-flag' } as const
-    const nextAnswer: PracticeFlagSelectionAnswer = selectedCountryId === undefined
-      ? { ...target, outcome: 'revealed' }
-      : { ...target, outcome: selectedCountryId === country.id ? 'exact' : 'incorrect', selectedCountryId }
+    const latencyMs = performance.now() - startedAt
+    const nextAnswer: FlagSelectionResult = selectedCountryId === undefined
+      ? { kind: 'revealed', correct: false, latencyMs }
+      : { kind: 'selected', selectedCountryId, correct: selectedCountryId === country.id, latencyMs }
     setAnswer(nextAnswer)
     onAnswer(nextAnswer)
   }
 
   return (
     <>
-      <div role="group" aria-labelledby="world-countries-recall-quiz-question" className="grid grid-cols-2 gap-2 sm:gap-4">
+      <div role="group" aria-labelledby={cueId} className="grid grid-cols-2 gap-2 sm:gap-4">
         {options.map((id, index) => {
           const correct = answer !== null && id === country.id
-          const wrong = answer?.outcome === 'incorrect' && id === answer.selectedCountryId
+          const wrong = answer?.kind === 'selected' && !answer.correct && id === answer.selectedCountryId
           const optionLabel = `Flag option ${index + 1}`
           const caption = correct ? 'Correct flag' : wrong ? `You selected ${countriesById.get(id)?.country}` : null
           return (

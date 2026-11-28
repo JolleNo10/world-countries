@@ -34,9 +34,9 @@ export interface WorldCountriesScopeProgress {
   countryToCapitalMasteryRatio: number
   locationToCountryStateCounts: Readonly<Record<WorldCountriesSkillStatus, number>>
   countryToCapitalStateCounts: Readonly<Record<WorldCountriesSkillStatus, number>>
-  additionalMasteredSkills: number
-  additionalSkillCount: number
-  additionalMasteryRatio: number
+  supplementaryMasteredSkills: number
+  supplementarySkillCount: number
+  supplementaryMasteryRatio: number
 }
 
 function emptyStateCounts(): Record<CountryCoreState, number> {
@@ -76,8 +76,8 @@ export function deriveWorldCountriesScopeProgress(
   let coreSkillCount = 0
   let locationToCountryMasteredCountries = 0
   let countryToCapitalMasteredCountries = 0
-  let additionalMasteredSkills = 0
-  let additionalSkillCount = 0
+  let supplementaryMasteredSkills = 0
+  let supplementarySkillCount = 0
 
   for (const countryId of uniqueCountryIds) {
     const progress = countryProgress.get(countryId)
@@ -104,8 +104,8 @@ export function deriveWorldCountriesScopeProgress(
     if (progress.complete) completeCountries++
     coreMasteredSkills += progress.coreMasteredSkills
     coreSkillCount += progress.coreSkillCount
-    additionalMasteredSkills += progress.additionalMasteredSkills
-    additionalSkillCount += progress.additionalSkillCount
+    supplementaryMasteredSkills += progress.supplementaryMasteredSkills
+    supplementarySkillCount += progress.supplementarySkillCount
   }
 
   const totalCountries = uniqueCountryIds.length
@@ -130,10 +130,10 @@ export function deriveWorldCountriesScopeProgress(
       : 0,
     locationToCountryStateCounts: locationToCountryStates,
     countryToCapitalStateCounts: countryToCapitalStates,
-    additionalMasteredSkills,
-    additionalSkillCount,
-    additionalMasteryRatio: additionalSkillCount
-      ? additionalMasteredSkills / additionalSkillCount
+    supplementaryMasteredSkills,
+    supplementarySkillCount,
+    supplementaryMasteryRatio: supplementarySkillCount
+      ? supplementaryMasteredSkills / supplementarySkillCount
       : 0,
   }
 }
