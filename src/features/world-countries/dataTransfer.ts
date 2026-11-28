@@ -1,8 +1,8 @@
-import { getAllAttemptsOrThrow, type Attempt } from '@/core/learning'
+import { getAllAttemptsOrThrow, type AttemptEntry } from '@/core/learning'
 import {
   dataUrlToBlob, encodeMnemonicEntries, getMnemonicsOrThrow, parseMnemonicEntries, type MnemonicRecord,
 } from '@/core/mnemonics'
-import { replaceRecordsForRestore } from '@/core/scoring/attemptStore'
+import { replaceRecordsForRestore } from '@/core/persistence/restoreStore'
 import { isAnswerMode, type AnswerMode } from '@/core/types'
 import { DRILL_PREFERENCES_STORAGE_KEY } from './drill/drillPreferences'
 import { CONTINENT_METADATA_STORAGE_KEY } from './geography/continentMetadataStore'
@@ -103,7 +103,7 @@ export async function exportWorldCountriesData(
 export interface ParsedWorldCountriesData {
   exportedAt: string
   sourceDataModelVersion: 1
-  attempts: Array<Attempt & { itemId: string } & Record<string, unknown>>
+  attempts: AttemptEntry[]
   mnemonics: MnemonicRecord[]
   featureStorage: Record<typeof FEATURE_STORAGE_KEYS[number], string | null>
   settings: TransferSettings
@@ -137,7 +137,7 @@ function parseLatency(value: unknown): number {
   throw new Error('Invalid attempt latency.')
 }
 
-function parseAttempt(value: unknown, index: number): ParsedWorldCountriesData['attempts'][number] {
+function parseAttempt(value: unknown, index: number): AttemptEntry {
   if (!isObject(value)) throw new Error('Invalid attempt record.')
   const { itemId, at, ok, ms, evidenceKind, attemptType, localDate, id, key, ...metadata } = value
   if (typeof itemId !== 'string' || !ownsRecallTarget(itemId)) {

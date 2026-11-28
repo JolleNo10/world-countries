@@ -20,21 +20,30 @@ feature keys or record schemas. The module that defines a key owns that state.
 
 ## IndexedDB: one connection and version owner
 
-`src/core/scoring/attemptStore.ts` owns the independent `world-countries`
+`src/core/persistence/database.ts` owns the independent `world-countries`
 database and IndexedDB schema version `2`. Capabilities use its
-cached connection through `getDb()` and reuse its transaction helpers.
+cached connection through `getDb()` and reuse its transaction helpers. The
+module contains the schema and domain-neutral database primitives.
 
 ```mermaid
 flowchart TD
-    Owner["core/scoring/attemptStore.ts\nDB world-countries v2"] --> Attempts["attempts"]
+    Owner["core/persistence/database.ts\nDB world-countries v2"] --> Attempts["attempts"]
     Owner --> Mnemonics["mnemonics"]
     Owner --> RestoreJournal["restoreJournal"]
     Learning["core/learning/attempts.ts"] --> Owner
+    Restore["core/persistence/restoreStore.ts"] --> Owner
+    AppRestore["app/dataMigrations/fullDataRestore.ts"] --> Restore
     SharedMnemonic["core/mnemonics/mnemonicStore.ts"] --> Owner
 ```
 
 Schema version 2 adds `restoreJournal` and retains both version 1 data stores
 and their indexes.
+
+Learning persistence translates `AttemptEntry.itemId` to the persisted
+`key` and back. Attempts retain their evidence values and opaque metadata.
+The auto-incremented `id` stays database-local, and `id`, `key`, and
+`itemId` are reserved against metadata overrides. Mnemonic records are
+owned by `core/mnemonics/mnemonicStore.ts`.
 
 | Store | Schema and records |
 | --- | --- |
@@ -82,7 +91,7 @@ missing or malformed marker is version `0`. The registered idempotent World
 Countries provenance migration advances the model to the current version,
 `1`, and also succeeds on a fresh origin with no data. The logical model
 version evolves independently of the IndexedDB schema version owned by
-`src/core/scoring/attemptStore.ts` and the settings in
+`src/core/persistence/database.ts` and the settings in
 `world-countries-settings`.
 
 The app gate completes any pending full-data restore before it reads the logical
@@ -126,7 +135,7 @@ compatibility boundary before normal application composition.
   deliberately written by interactive activities. New recorded attempts also
   preserve whether the interaction was recall or recognition and the local
   calendar date at answer time.
-- World Countries Today reads retained raw attempts for active core targets
+- World Countries Today reads retained evidence for active core targets
   through `learning/recallHistory.ts`. Its temporal schedule, due queue,
   delayed retry state, and checkpoints are derived/transient; no Today key,
   schedule record, or IndexedDB version change exists. Learning milestones
@@ -184,8 +193,8 @@ compatibility boundary before normal application composition.
   backup and recovery rules below.
 - Best-effort telemetry/attempt writes may swallow storage failures. Authored
   mnemonic writes propagate failures so editors can report quota problems.
-- The attempt store also exposes a strict throwing append seam through
-  `core/learning` for durable migrations. Ordinary interactive attempt writes
+- Learning persistence provides a strict append API for durable migrations
+  and an atomic per-item rewrite that preserves record IDs. Interactive writes
   remain best-effort, but the World Countries provenance migration uses the
   strict writer for synthetic Learning rows and does not report completion when
   one of those required writes fails. Strict `OrThrow` reads and writes treat
@@ -252,9 +261,9 @@ compatibility boundary before normal application composition.
   Geography order and mnemonic backups remain separate for narrower restoration
   workflows.
 - Full-data import replaces feature-owned attempts, mnemonics, raw keys, and
-  the transferred preferences. The IndexedDB replacement transaction verifies
-  that the journal is empty, removes only records in the feature namespaces,
-  and inserts all supplied attempts in source order with fresh IDs. It commits
+  the transferred preferences. `core/persistence/restoreStore.ts` verifies
+  that the journal is empty, removes records matched by feature-owned
+  predicates, and inserts all supplied attempts in source order with fresh IDs. It commits
   the attempts, mnemonics, and pending journal together. Appends and merges
   were rejected because source attempts lack globally unique event IDs.
 - IndexedDB and localStorage offer separate transaction boundaries. Unprotected
@@ -273,7 +282,9 @@ compatibility boundary before normal application composition.
 
 ## Source anchors
 
-- `src/core/scoring/attemptStore.ts`
+- `src/core/persistence/database.ts`
+- `src/core/persistence/restoreStore.ts`
+- `src/core/learning/attempts.ts`
 - `src/app/dataMigrations/fullDataRestore.ts`
 - `src/features/world-countries/dataTransfer.ts`
 - `src/core/storage.ts`

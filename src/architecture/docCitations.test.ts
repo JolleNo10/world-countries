@@ -37,13 +37,13 @@ describe('current-state documentation citations', () => {
 
   it('reads file and directory citations out of prose', () => {
     const markdown = [
-      'The store lives in `src/core/scoring/attemptStore.ts` and the feature owns `src/features/pi/`.',
+      'The store lives in `src/core/persistence/database.ts` and the feature owns `src/features/pi/`.',
       'Prose mentioning src/core/storage.ts without backticks is not a citation.',
       'Neither is `useMnemonic` or `@/features/world-countries`.',
     ].join('\n')
 
     expect(extractDocCitations({ path: 'docs/architecture/CORE.md', markdown })).toEqual([
-      { doc: 'docs/architecture/CORE.md', target: 'src/core/scoring/attemptStore.ts', kind: 'file' },
+      { doc: 'docs/architecture/CORE.md', target: 'src/core/persistence/database.ts', kind: 'file' },
       { doc: 'docs/architecture/CORE.md', target: 'src/features/pi/', kind: 'directory' },
     ])
   })

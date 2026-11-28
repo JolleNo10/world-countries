@@ -1,3 +1,4 @@
+import type { Attempt } from '@/core/learning'
 import type { Country, CountryId } from '@/features/world-countries/data/countries'
 import type { SubregionLearningState } from './subregionLearningState'
 import {
@@ -6,7 +7,6 @@ import {
   type WorldCountriesCoreRecallSkill,
   type WorldCountriesRecallTarget,
 } from './recallTargets'
-import type { WorldCountriesRecallHistoryAttempt } from './recallHistory'
 
 export type WorldCountriesIntroductionSource = 'attempt' | 'milestone' | 'none'
 
@@ -32,7 +32,7 @@ function validMilestoneAt(
 /** Derive planner-only introduction for one core target. */
 export function deriveWorldCountriesTargetIntroduction(
   target: WorldCountriesRecallTarget,
-  history: readonly WorldCountriesRecallHistoryAttempt[],
+  history: readonly Attempt[],
   learningState?: SubregionLearningState,
 ): WorldCountriesTargetIntroduction {
   const successfulAttempt = history.some(attempt => attempt.ok === true)
@@ -51,7 +51,7 @@ export function deriveWorldCountriesTargetIntroduction(
 /** Derive introduction for every active core Country target. */
 export function deriveWorldCountriesIntroducedness(
   activeCountries: readonly Pick<Country, 'id' | 'subregionId'>[],
-  history: ReadonlyMap<string, readonly WorldCountriesRecallHistoryAttempt[]>,
+  history: ReadonlyMap<string, readonly Attempt[]>,
   learningStates: readonly SubregionLearningState[] = [],
 ): ReadonlyMap<string, WorldCountriesTargetIntroduction> {
   const states = new Map(learningStates.map(state => [state.subregionId, state]))

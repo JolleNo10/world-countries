@@ -1,18 +1,13 @@
-import { getAllAttemptsOrThrow } from '@/core/learning'
+import { getAllAttemptsOrThrow, type AttemptEntry } from '@/core/learning'
 import type { CountryId } from '@/features/world-countries/data/countries'
 import {
   recallTargetIdFor,
   type WorldCountriesRecallSkill,
 } from './recallTargets'
-import type { WorldCountriesAttempt } from './attemptTypes'
-
-export interface WorldCountriesRecallHistoryAttempt extends WorldCountriesAttempt {
-  itemId: string
-}
 
 export type WorldCountriesRecallHistory = ReadonlyMap<
   string,
-  readonly WorldCountriesRecallHistoryAttempt[]
+  readonly AttemptEntry[]
 >
 
 export interface RecallHistoryConfig {
@@ -31,10 +26,10 @@ function requestedItemIds(config: RecallHistoryConfig): Set<string> {
 /** Build deterministic per-target history from retained opaque evidence. */
 export function deriveWorldCountriesRecallHistory(
   config: RecallHistoryConfig,
-  attempts: readonly WorldCountriesRecallHistoryAttempt[],
+  attempts: readonly AttemptEntry[],
 ): WorldCountriesRecallHistory {
   const itemIds = requestedItemIds(config)
-  const grouped = new Map<string, Array<{ attempt: WorldCountriesRecallHistoryAttempt; index: number }>>()
+  const grouped = new Map<string, Array<{ attempt: AttemptEntry; index: number }>>()
 
   attempts.forEach((attempt, index) => {
     if (!itemIds.has(attempt.itemId)) return
@@ -60,7 +55,7 @@ export async function loadWorldCountriesRecallHistory(
   const attempts = await getAllAttemptsOrThrow()
   const storeReadMs = import.meta.env.DEV ? performance.now() - storeStartedAt : 0
   const groupingStartedAt = import.meta.env.DEV ? performance.now() : 0
-  const history = deriveWorldCountriesRecallHistory(config, attempts as unknown as WorldCountriesRecallHistoryAttempt[])
+  const history = deriveWorldCountriesRecallHistory(config, attempts)
   if (import.meta.env.DEV) {
     console.log('[WC perf] recall-history', {
       storeReadMs,
@@ -75,6 +70,6 @@ export async function loadWorldCountriesRecallHistory(
 
 export function flattenWorldCountriesRecallHistory(
   history: WorldCountriesRecallHistory,
-): WorldCountriesRecallHistoryAttempt[] {
+): AttemptEntry[] {
   return [...history.values()].flatMap(attempts => attempts.map(attempt => ({ ...attempt })))
 }

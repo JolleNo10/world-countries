@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { countries, type Country } from '@/features/world-countries/data/countries'
 import { deriveWorldCountriesRecallHistory } from '@/features/world-countries/learning/recallHistory'
-import type { WorldCountriesRecallHistoryAttempt } from '@/features/world-countries/learning/recallHistory'
+import type { AttemptEntry } from '@/core/learning'
 import { deriveWorldCountriesRecallProgress } from '@/features/world-countries/learning/recallProgress'
 import { recallTargetIdFor, type WorldCountriesCoreRecallSkill } from '@/features/world-countries/learning/recallTargets'
 import { buildWorldCountriesTodayPlan } from './todayPlan'
@@ -13,7 +13,7 @@ const TEST_TWO_DAYS_AGO_LOCAL_DATE = '2026-08-17'
 
 function deriveTestHistory(
   config: { countryIds: readonly string[]; skills: readonly WorldCountriesCoreRecallSkill[] },
-  attempts: readonly WorldCountriesRecallHistoryAttempt[],
+  attempts: readonly AttemptEntry[],
 ) {
   return deriveWorldCountriesRecallHistory(config, attempts.map(attempt => ({
     attemptType: 'review' as const,

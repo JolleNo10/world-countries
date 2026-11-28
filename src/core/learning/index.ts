@@ -1,5 +1,6 @@
 export type {
   Attempt,
+  AttemptEntry,
   AttemptEvidenceKind,
   LearningScope,
   LearningScopeId,
@@ -20,11 +21,9 @@ export {
 } from './mastery'
 export { deriveScopeProgress, type ScopeProgress } from './scopeProgress'
 export {
-  addAttempt,
   getAllAttempts,
   getAllAttemptsOrThrow,
   getAttempts,
-  getAttemptsForItem,
   recordAttempt,
   recordAttemptOrThrow,
   rewriteAttemptsForItem,

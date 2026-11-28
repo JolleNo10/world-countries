@@ -32,7 +32,7 @@ prevention.
   surfaces small.
 - Feature persistence must not modify unrelated feature state. The
   `world-countries` IndexedDB connection and schema version have one owner,
-  `src/core/scoring/attemptStore.ts`. Deploy on a dedicated browser origin and
+  `src/core/persistence/database.ts`. Deploy on a dedicated browser origin and
   transfer data from Memo explicitly.
 - Stable domain IDs are feature-owned; never infer them from labels, array
   positions, or asset IDs.

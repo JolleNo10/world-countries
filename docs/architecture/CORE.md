@@ -26,21 +26,23 @@ World Countries.
 
 ## Infrastructure used by World Countries
 
-- `learning/` models domain-neutral recall IDs/scopes, atomic attempts,
+- `learning/` owns domain-neutral recall IDs/scopes, evidence persistence,
   derived item/scope progress, mastery policy, and next-item selection.
-  Attempts may carry optional `evidenceKind` (`recall` or `recognition`),
-  learner-local `localDate`, and opaque activity provenance (`attemptType`).
-  Core preserves these values but does not interpret feature-specific values;
-  features own ID construction, provenance meanings, and the meaning of a
-  scope.
+  `Attempt` is atomic evidence and `AttemptEntry` associates that evidence
+  with an opaque recall item ID. Evidence may carry optional `evidenceKind`
+  (`recall` or `recognition`), learner-local `localDate`, and opaque activity
+  provenance (`attemptType`). Features own ID construction and interpret
+  historical provenance.
 - `mnemonics/` owns generic text-plus-image records, image processing, hooks,
   persistence access, and generic JSON encoding. Feature adapters own target
   namespaces, validation, feature metadata, and backup envelopes.
-- `scoring/` supplies timing adjustment, round scheduling, and evidence
-  persistence. `scoring/attemptStore` owns the standalone `world-countries`
-  IndexedDB connection and its schema version. Version 2 includes `attempts`,
-  `mnemonics`, and `restoreJournal`. The attempt store uses the canonical
-  learning `Attempt` type and retains complete evidence under opaque keys.
+- `scoring/` supplies timing adjustment, round scheduling, scoring constants,
+  and scoring presentation helpers.
+- `core/persistence/` provides the shared IndexedDB connection, schema, and
+  transaction primitives in `database.ts`, and atomic multi-store replacement
+  and journal operations in `restoreStore.ts`. This directory is scoped to
+  shared database infrastructure. Feature stores and restore policy stay
+  with their respective owners.
 - `storage.ts` provides guarded localStorage reads/writes; it does not assign
   ownership of keys or schemas.
 - `ui/` owns reusable answer controls and primitives. It must remain free of
@@ -53,28 +55,25 @@ World Countries.
   or `MnemonicTargetId`; core treats those strings as opaque.
 - Atomic learning evidence may be shared. Feature milestones, workflow phases,
   and instructional policy stay feature-local.
-- `core/learning` exposes both best-effort `getAllAttempts` and throwing
-  `getAllAttemptsOrThrow`; consumers that must distinguish storage failure from
-  an empty evidence set use the latter while the attempt store remains the
-  persistence owner.
+- `core/learning/attempts.ts` is the canonical evidence persistence API. It
+  translates opaque item IDs at the IndexedDB boundary, retains complete
+  history, and provides best-effort interactive APIs and strict operations for
+  durable work. A separate raw-attempt API was rejected because it duplicated
+  the learning interface and obscured responsibility for evidence persistence.
 - `getMnemonicsOrThrow` uses the shared IndexedDB connection and propagates
   unavailable storage and read failures. `getMnemonics` remains best-effort
   and returns an empty list on failure.
-- Bulk restore accepts validated records, predicates for the caller's opaque
-  identities, and app-supplied storage writes. It checks for a pending restore,
+- `core/persistence/restoreStore.ts` accepts validated records, predicates for
+  the caller's opaque identities, and app-supplied storage writes. It checks for a pending restore,
   replaces matching records, inserts the complete attempt history in input order,
   and commits the journal in the same transaction.
   Request errors and synchronous failures abort the replacement. Core exposes
-  strict journal read and deletion operations. The caller owns journal
-  validation, applies the strict localStorage writes, and clears the journal
-  after those writes succeed.
+  strict journal read and deletion operations. The app validates the journal,
+  applies strict localStorage writes, and clears the journal after the writes
+  succeed.
 - Feature-specific mastery may derive directly from retained raw attempts when
   aggregate `ItemProgress` cannot express the feature policy. The generic
   mastery policy remains available and unchanged for existing consumers.
-- `learning/` owns the domain-neutral evidence and progress API.
-  `scoring/` owns opaque attempt persistence, the IndexedDB connection, and
-  generic scoring and scheduling mechanisms. A change spanning both needs affected
-  consumer tests and [PERSISTENCE.md](PERSISTENCE.md).
 - Scheduling constants and algorithms used by existing drills stay in
   `scoring/`; feature-specific eligibility, batching, and completion rules stay
   in the feature caller.
@@ -96,14 +95,17 @@ flowchart TD
     Feature --> Mnemonics["core/mnemonics"]
     Feature --> Scoring["core/scoring"]
     Feature --> UI["core/ui"]
-    Learning --> AttemptStore["scoring/attemptStore"]
-    Mnemonics --> AttemptStore
+    Learning --> Database["core/persistence/database"]
+    Mnemonics --> Database
+    Feature --> Restore["core/persistence/restoreStore"]
+    Restore --> Database
+    Restore --> Learning
     Scoring --> Storage["core/storage"]
 ```
 
-The `learning` and `mnemonics` dependencies on `attemptStore` are persistence
-reuse, not ownership transfer: `attemptStore.ts` remains the database/version
-owner.
+The database module owns only domain-neutral connection and schema lifecycle.
+An evidence store owning the database, mnemonic schema, and recovery workflow
+was rejected because those responsibilities have independent consumers.
 
 ## Invariants
 
@@ -124,10 +126,13 @@ owner.
 
 - `src/core/learning/index.ts`
 - `src/core/learning/types.ts`
+- `src/core/learning/attempts.ts`
 - `src/core/mnemonics/index.ts`
 - `src/core/mnemonics/types.ts`
 - `src/core/scoring/roundScheduler.ts`
-- `src/core/scoring/attemptStore.ts`
+- `src/core/persistence/database.ts`
+- `src/core/persistence/restoreStore.ts`
+- `src/core/mnemonics/mnemonicStore.ts`
 - `src/core/storage.ts`
 - `src/core/ui/`
 

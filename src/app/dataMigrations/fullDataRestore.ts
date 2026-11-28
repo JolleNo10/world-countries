@@ -2,7 +2,7 @@ import {
   clearPendingRestoreJournal,
   PendingRestoreError,
   readPendingRestoreJournal,
-} from '@/core/scoring/attemptStore'
+} from '@/core/persistence/restoreStore'
 import { isAnswerMode } from '@/core/types'
 import { ANSWER_MODE_STORAGE_KEY } from '@/core/ui/useAnswerMode'
 import {

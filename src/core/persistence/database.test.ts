@@ -5,14 +5,7 @@ import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getAllAttemptsOrThrow, recordAttemptOrThrow, type Attempt } from '@/core/learning'
 import { getMnemonic, putMnemonic } from '@/core/mnemonics'
-import { addAttemptRaw, addAttemptRawOrThrow, getAttemptsForKey, getDb, reqToPromise, rewriteAttemptsForKey, txDone } from './attemptStore'
-
-let testKey = 0
-
-function uniqueKey(prefix: string): string {
-  testKey += 1
-  return `${prefix}:${testKey}`
-}
+import { getDb, reqToPromise, txDone } from './database'
 
 describe('standalone attempt and mnemonic storage', () => {
   it('upgrades a populated version 1 database in place', async () => {
@@ -33,7 +26,7 @@ describe('standalone attempt and mnemonic storage', () => {
       const original = await reqToPromise(request)
       original.close()
 
-      const upgraded = await import('./attemptStore')
+      const upgraded = await import('./database')
       const database = await upgraded.getDb()
       try {
         expect(database.version).toBe(2)
@@ -56,6 +49,24 @@ describe('standalone attempt and mnemonic storage', () => {
   afterEach(() => {
     vi.restoreAllMocks()
     localStorage.clear()
+  })
+
+  it('allows a new connection after an open failure', async () => {
+    vi.stubGlobal('indexedDB', new IDBFactory())
+    vi.resetModules()
+    try {
+      const failure = new Error('Open failed')
+      const open = vi.spyOn(indexedDB, 'open').mockImplementationOnce(() => { throw failure })
+      const database = await import('./database')
+
+      await expect(database.getDb()).rejects.toBe(failure)
+      const connection = await database.getDb()
+      expect(connection.version).toBe(2)
+      connection.close()
+      expect(open).toHaveBeenCalledTimes(2)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('initializes only the standalone database and round-trips evidence and mnemonics', async () => {
@@ -147,91 +158,5 @@ describe('standalone attempt and mnemonic storage', () => {
     } finally {
       memo.close()
     }
-  })
-})
-
-describe('attempt history retention', () => {
-  it.each([
-    ['best-effort', addAttemptRaw],
-    ['strict', addAttemptRawOrThrow],
-  ] as const)('retains complete history on the %s write path', async (_path, append) => {
-    const key = uniqueKey('retained')
-    const otherKey = uniqueKey('unrelated')
-    const currentAt = Date.UTC(2026, 10, 28)
-    const oldFailure = { at: Date.UTC(2026, 0, 1), ok: false, ms: 800 }
-    const oldSuccess = { at: Date.UTC(2026, 0, 2), ok: true, ms: 500 }
-    const otherAttempt = { at: oldFailure.at, ok: true, ms: 300 }
-
-    await append(otherKey, otherAttempt)
-    await append(key, oldFailure)
-    await append(key, oldSuccess)
-    for (let index = 0; index < 201; index += 1) {
-      await append(key, { at: currentAt + index, ok: true, ms: 100 })
-    }
-
-    const attempts = await getAttemptsForKey(key)
-    expect(attempts).toHaveLength(203)
-    expect(attempts.slice(0, 2)).toEqual([oldFailure, oldSuccess])
-    expect(attempts[attempts.length - 1]).toEqual({ at: currentAt + 200, ok: true, ms: 100 })
-    await expect(getAttemptsForKey(otherKey)).resolves.toEqual([otherAttempt])
-  })
-
-  it('strictly appends a record while preserving opaque metadata', async () => {
-    const key = uniqueKey('strict-append')
-    await addAttemptRawOrThrow(key, {
-      at: 10,
-      ok: true,
-      ms: 100,
-      attemptType: 'learning',
-      custom: { source: 'migration' },
-    } as Parameters<typeof addAttemptRawOrThrow>[1] & Record<string, unknown>)
-
-    await expect(getAttemptsForKey(key)).resolves.toEqual([expect.objectContaining({
-      at: 10,
-      ok: true,
-      ms: 100,
-      attemptType: 'learning',
-      custom: { source: 'migration' },
-    })])
-  })
-
-  it('propagates a write failure only through the strict append API', async () => {
-    const key = uniqueKey('write-failure')
-    const existing = { at: 1, ok: false, ms: 50 }
-    const uncloneable = { at: 2, ok: true, ms: 100, custom: () => undefined }
-
-    await addAttemptRawOrThrow(key, existing)
-    await expect(addAttemptRawOrThrow(key, uncloneable))
-      .rejects.toMatchObject({ name: 'DataCloneError' })
-    await expect(addAttemptRaw(key, uncloneable)).resolves.toBeUndefined()
-    await expect(getAttemptsForKey(key)).resolves.toEqual([existing])
-  })
-
-  it('rewrites only one key while preserving IDs, order, and arbitrary metadata', async () => {
-    const selectedKey = uniqueKey('rewrite-selected')
-    const otherKey = uniqueKey('rewrite-other')
-    await addAttemptRaw(selectedKey, { at: 1, ok: true, ms: 100, custom: { source: 'keep' } } as Parameters<typeof addAttemptRaw>[1] & Record<string, unknown>)
-    await addAttemptRaw(selectedKey, { at: 2, ok: false, ms: 200, evidenceKind: 'recognition' } as Parameters<typeof addAttemptRaw>[1] & Record<string, unknown>)
-    await addAttemptRaw(otherKey, { at: 3, ok: true, ms: 300, custom: 'untouched' } as Parameters<typeof addAttemptRaw>[1] & Record<string, unknown>)
-
-    const before = await reqToPromise(await getDb().then(db => db.transaction('attempts', 'readonly').objectStore('attempts').getAll()))
-    const selectedBefore = before.filter(record => record.key === selectedKey)
-    const otherBefore = before.filter(record => record.key === otherKey)
-
-    await rewriteAttemptsForKey(selectedKey, (attempt, index) => ({
-      attemptType: index === 0 ? 'learning' : 'legacy',
-      customRewrite: true,
-    }))
-
-    const after = await reqToPromise(await getDb().then(db => db.transaction('attempts', 'readonly').objectStore('attempts').getAll()))
-    const selectedAfter = after.filter(record => record.key === selectedKey)
-    const otherAfter = after.filter(record => record.key === otherKey)
-
-    expect(selectedAfter).toHaveLength(2)
-    expect(selectedAfter.map(record => record.id)).toEqual(selectedBefore.map(record => record.id))
-    expect(selectedAfter.map(record => record.at)).toEqual([1, 2])
-    expect(selectedAfter[0]).toMatchObject({ attemptType: 'learning', custom: { source: 'keep' }, customRewrite: true })
-    expect(selectedAfter[1]).toMatchObject({ attemptType: 'legacy', evidenceKind: 'recognition', customRewrite: true })
-    expect(otherAfter).toEqual(otherBefore)
   })
 })

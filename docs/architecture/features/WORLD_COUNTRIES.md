@@ -1115,16 +1115,16 @@ flowchart TD
 ## Persistence
 
 - World Countries uses the independent `world-countries` IndexedDB database
-  on a dedicated browser origin. `core/scoring/attemptStore.ts` owns the
+  on a dedicated browser origin. `core/persistence/database.ts` owns the
   connection and schema version 2, with `attempts`, `mnemonics`, and
   `restoreJournal`. The version 1 full-data envelope supports export and
   replacement from either Memo or the standalone app.
 - `dataTransfer.ts` validates the envelope and supplies the recall and
-  Geography mnemonic ownership predicates to core bulk restore. It retains
-  stable recall and mnemonic identities for inactive entities alongside
-  active ones, with original evidence order, images, timestamps, and authored
-  metadata. Raw feature storage retains hidden order and membership snapshots.
-  App composition owns its settings writes, journal recovery, and restart.
+  Geography mnemonic ownership predicates to `core/persistence/restoreStore.ts`.
+  Transfer retains stable recall and mnemonic identities for inactive entities
+  alongside active ones, with original evidence order, images, timestamps, and
+  authored metadata. Raw feature storage retains hidden order and membership snapshots.
+  App composition owns settings, strict localStorage recovery, and restart.
 - Feature-owned persistence keys, stable IDs, and the shapes of geography
   metadata, learning milestones, membership snapshots, and activity
   preferences and progress keep their existing contracts.
@@ -1170,8 +1170,9 @@ flowchart TD
   preference.
 - Atomic Drill, Today review, Strengthen, and guided Final recall evidence
   use the standalone `attempts` store and existing
-  `world-countries:<skill>:<CountryId>` IDs. The attempt store retains the
-  complete evidence history during ordinary recording. These attempts
+  `world-countries:<skill>:<CountryId>` IDs. The feature constructs these IDs
+  and supplies activity provenance to `core/learning/attempts.ts`, which
+  retains the full evidence history during ordinary recording. New attempts
   carry `attemptType: 'drill'`, `'review'`, `'strengthen'`, or `'learning'`;
   the feature-local migration uses `'legacy'` for uncertain historical
   provenance. Practice never writes it.
@@ -1182,10 +1183,14 @@ flowchart TD
   order, outcomes, results, and missed retries live only for the mounted Quiz
   area. Neighbours keeps its multi-answer target state separate from the
   single-answer Country/Capital records.
-- Today reads raw core evidence through `learning/recallHistory.ts` and writes
-  typed `recall` evidence through the existing feature adapter. It owns no
-  schedule, plan, queue, retry, or checkpoint persistence; its sole durable
-  Journey preference is the stable Continent ID described above.
+- Today reads retained `AttemptEntry` evidence through `learning/recallHistory.ts`
+  and writes typed `recall` evidence through the feature adapter. Schedules,
+  plans, queues, retries, and checkpoints are derived or transient. The
+  Journey preference is the sole durable Today state.
+- Historical activity provenance can be absent or unknown. The history adapter
+  preserves it, and `learning/recallMastery.ts` and `learning/reviewSchedule.ts`
+  interpret it. Narrowing historical reads to current recording inputs via
+  unchecked assertions was rejected because it misrepresents retained evidence.
 
 ## Invariants
 
@@ -1263,6 +1268,9 @@ flowchart TD
 - `src/features/world-countries/today/journeyPresentation.ts`
 - `src/features/world-countries/today/TodayReviewSession.tsx`
 - `src/features/world-countries/today/todayPlan.ts`
+- `src/core/persistence/database.ts`
+- `src/core/persistence/restoreStore.ts`
+- `src/features/world-countries/dataTransfer.ts`
 - `src/features/world-countries/learning/recallHistory.ts`
 - `src/features/world-countries/learning/todayIntroduction.ts`
 - `src/features/world-countries/learning/reviewSchedule.ts`

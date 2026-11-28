@@ -31,3 +31,8 @@ export interface Attempt {
   /** Learner-local calendar date captured when the attempt was answered. */
   localDate?: string
 }
+
+/** Atomic evidence associated with an opaque recall target. */
+export interface AttemptEntry extends Attempt {
+  itemId: RecallItemId
+}

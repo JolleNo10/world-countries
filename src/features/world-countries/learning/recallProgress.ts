@@ -1,4 +1,4 @@
-import type { Attempt, AttemptEvidenceKind } from '@/core/learning'
+import type { Attempt, AttemptEntry, AttemptEvidenceKind } from '@/core/learning'
 import { recordAttempt, recordAttemptOrThrow } from '@/core/learning'
 import type { CountryId } from '@/features/world-countries/data/countries'
 import {
@@ -10,7 +10,7 @@ import {
   type WorldCountriesCoreRecallSkill,
   type WorldCountriesRecallSkill,
 } from './recallTargets'
-import type { WorldCountriesAttempt, WorldCountriesAttemptType } from './attemptTypes'
+import type { WorldCountriesAttemptType } from './attemptTypes'
 import {
   flattenWorldCountriesRecallHistory,
   loadWorldCountriesRecallHistory,
@@ -20,10 +20,6 @@ import {
   type WorldCountriesAtomicProgress,
   type WorldCountriesProficiency,
 } from './recallMastery'
-
-export interface WorldCountriesAttemptRecord extends WorldCountriesAttempt {
-  itemId: string
-}
 
 export type RecallProgress = ReadonlyMap<string, WorldCountriesAtomicProgress>
 
@@ -35,7 +31,7 @@ export interface RecallProgressConfig {
 /** Derive requested World Countries progress from raw atomic attempts. */
 export function deriveWorldCountriesRecallProgress(
   config: RecallProgressConfig,
-  attempts: readonly WorldCountriesAttemptRecord[],
+  attempts: readonly AttemptEntry[],
 ): Map<string, WorldCountriesAtomicProgress> {
   const result = new Map<string, WorldCountriesAtomicProgress>()
   for (const countryId of [...new Set(config.countryIds)]) {

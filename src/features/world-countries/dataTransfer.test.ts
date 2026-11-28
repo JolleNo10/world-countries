@@ -3,9 +3,10 @@
 import 'fake-indexeddb/auto'
 import { Blob as NodeBlob } from 'node:buffer'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getAllAttemptsOrThrow } from '@/core/learning'
+import { getAllAttemptsOrThrow, recordAttemptOrThrow } from '@/core/learning'
 import { getMnemonics, getMnemonicsOrThrow, putMnemonic } from '@/core/mnemonics'
-import { clearPendingRestoreJournal, getDb, readPendingRestoreJournal, txDone } from '@/core/scoring/attemptStore'
+import { getDb, txDone } from '@/core/persistence/database'
+import { clearPendingRestoreJournal, readPendingRestoreJournal } from '@/core/persistence/restoreStore'
 import { commitWorldCountriesRestore, exportWorldCountriesData, parseWorldCountriesData } from './dataTransfer'
 import { getAllRetainedSubregionLearningSnapshots } from './learning/subregionLearningStore'
 import memoTransfer from './memoFullDataV1.fixture.json'
@@ -199,6 +200,20 @@ describe('World Countries complete data transfer', () => {
       const exported = await exportWorldCountriesData(1, data.settings, date)
       expect(JSON.parse(await exported.text())).toEqual(memoTransfer)
     }
+  })
+
+  it('round-trips opaque metadata from recording through a version 1 backup', async () => {
+    const itemId = 'world-countries:shape-to-country:IS'
+    const evidence = { at: 2, ok: true, ms: NaN, attemptType: 'historical-source', detail: { imported: [true, null] } }
+    await recordAttemptOrThrow(itemId, evidence)
+
+    const blob = await exportWorldCountriesData(1, applicableSettings, date)
+    const data = parseWorldCountriesData(await blob.text())
+    expect(data.attempts).toStrictEqual([{ ...evidence, itemId }])
+
+    await commitWorldCountriesRestore(data, {})
+    expect(await getAllAttemptsOrThrow()).toStrictEqual(data.attempts)
+    expect(await readPendingRestoreJournal()).toEqual({ id: 'pending', writes: data.featureStorage })
   })
 
   it('restores complete evidence across hundreds of days for one target', async () => {

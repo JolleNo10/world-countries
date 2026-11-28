@@ -1,4 +1,4 @@
-import { getDb, hasIdb, MNEMONIC_STORE, reqToPromise, txDone } from '@/core/scoring/attemptStore'
+import { getDb, hasIdb, MNEMONIC_STORE, reqToPromise, txDone } from '@/core/persistence/database'
 import type { Mnemonic, MnemonicRecord, MnemonicTargetId } from './types'
 
 export { MNEMONIC_STORE }

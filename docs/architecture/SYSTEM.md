@@ -48,7 +48,10 @@ because they add maintenance and dependency surface to the standalone app.
 `src/app/dataMigrations/` owns one application-wide logical user-data version,
 its ordered migration registry, and the startup gate. The gate opens IndexedDB
 and completes any pending full-data restore before checking the logical version.
-It blocks normal providers and learning workflows during recovery and exposes a
+`src/app/dataMigrations/fullDataRestore.ts` owns restore orchestration and
+strict localStorage recovery. Core commits the IndexedDB replacement and
+its recovery journal together.
+The startup gate blocks normal providers and learning workflows during recovery and exposes a
 retry when recovery fails. The app mounts normal providers after recovery and
 after the persisted logical model reaches `CURRENT_DATA_MODEL_VERSION`.
 During a live restore App unmounts World Countries and its layout before
@@ -61,7 +64,7 @@ Per-feature startup gates and version flags were rejected because they duplicate
 orchestration, allow mixed logical models in one running app, and repeat costly
 compatibility work during ordinary feature entry. This logical version is
 separate from IndexedDB schema initialization and upgrades, which remain owned
-by `core/scoring/attemptStore.ts`.
+by `core/persistence/database.ts`.
 
 `PageLayout` provides a standard fixed-center layout with optional side rails
 and one transient expanded-center presentation. In standard presentation the
@@ -148,10 +151,11 @@ imports.
 
 - `src/app/main.tsx`
 - `src/app/App.tsx`
+- `src/app/dataMigrations/fullDataRestore.ts`
 - `src/features/world-countries/WorldCountries.tsx`
 - `src/core/learning/index.ts`
 - `src/core/mnemonics/index.ts`
-- `src/core/scoring/attemptStore.ts`
+- `src/core/persistence/database.ts`
 - `src/features/*/index.ts`
 
 ## Historical rationale
