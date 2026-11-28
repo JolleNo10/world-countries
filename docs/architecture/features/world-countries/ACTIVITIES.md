@@ -31,8 +31,14 @@ or activity, after both Learning layers are complete. Proficiency selections
 and resolved membership are transient. Geography-backed Drill, Practice and
 guided Learning can span Continents. Ordered launches use effective World
 hierarchy order. Guided Learning delegates with the active Continent of each
-selected Subregion. Once launched, membership and queues are snapshots.
-Later settings, evidence, or geography changes apply only to subsequent runs.
+selected Subregion. Active Drill and Practice queues retain their launched
+membership and ordering. Compatible population changes do not rebuild the
+queue. If a population change removes a Country required by an active Drill
+or Practice session, the shared coordinator discards that incompatible
+session and returns to setup. This exception belongs to the shared
+Drill/Practice coordinator; Today Learning, Quiz, and Recite keep their own
+lifecycle contracts. Later settings and evidence changes apply only to
+subsequent runs.
 Random versus ordered Drill scheduling is separate from authored order.
 
 ## Drill and Practice
