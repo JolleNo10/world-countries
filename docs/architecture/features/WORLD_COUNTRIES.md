@@ -1050,7 +1050,11 @@ target-local and Country-fit cameras respectively.
   outline resources, visibility reconciliation, and structural invalidation
   against the controller's current geometry. Separate public rendering
   controllers were rejected because they would compete over SVG lifecycle,
-  render ordering, and source geometry ownership.
+  render ordering, and source geometry ownership. The internal Country inner-glow
+  runtime owns glow assignments, filter profiles, per-path bounds caching,
+  generated filters, and their invalidation. The controller coordinates filter
+  preparation before styling source Country paths. A separate public glow
+  controller would compete over source styling and the render lifecycle.
 - The generic `SvgMapGroupOutline` presentation seam supports outline, halo,
   and lightweight `outer-boundary` effects with underlay/overlay placement.
   World Continent hover uses `outer-boundary` so only the exterior Continent
@@ -1087,10 +1091,10 @@ target-local and Country-fit cameras respectively.
   multipart and wrapped copies carry the treatment without projected clones.
   Hidden and muted Countries omit the glow; transient hover, selection, task,
   and answer treatments retain precedence, and filter definitions are
-  reconciled only when assignments or the camera scale change. Because the
-  glow composites with each Country's own graphic it cannot be covered by that
-  Country's fill, so the Country keeps its semantic fill instead of being made
-  transparent behind a generated base-fill copy. Filter primitives are sized
+  rebuilt when assignments, hidden or muted membership, or camera bounds
+  change. Because the glow composites with each Country's own graphic it
+  cannot be covered by that Country's fill. The Country keeps its semantic fill
+  instead of being made transparent behind a generated base-fill copy. Filter primitives are sized
   in user space, so the profile divides by the live camera scale to keep the
   constant on-screen band the earlier `non-scaling-stroke` form had. The band
   is drawn inward from every edge, so it is also capped to a share of the

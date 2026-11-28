@@ -1,3 +1,4 @@
+import { SvgCountryInnerGlowRuntime, type SvgMapCountryInnerGlows } from './svgCountryInnerGlows'
 import {
   SvgTaskAssistanceRuntime,
   type SvgMapTaskAssistance,
@@ -6,7 +7,6 @@ import {
   countDrawnPathComponents,
   getBoundsUnion,
   getCountryBox,
-  readSvgGeometryBounds,
   readSvgPathGeometryComponents,
   transformSourcePointToLayer,
   type SvgPoint,
@@ -28,6 +28,17 @@ export type {
 
 export { toAbsoluteLeadingMoveTo } from './svgGroupOutlines'
 export type { SvgMapGroupOutline, SvgMapGroupOutlineEffect, SvgMapGroupOutlineResult } from './svgGroupOutlines'
+
+export {
+  SVG_MAP_COUNTRY_INNER_GLOW_MAX_BAND_RATIO,
+  calculateSvgMapCountryInnerGlowFilterProfile,
+  snapSvgMapCountryInnerGlowBandWidth,
+} from './svgCountryInnerGlows'
+export type {
+  SvgMapCountryInnerGlow,
+  SvgMapCountryInnerGlowFilterProfile,
+  SvgMapCountryInnerGlows,
+} from './svgCountryInnerGlows'
 
 export type SvgMapSource = { url: string } | { markup: string }
 export type SvgMapHighlightScope = 'listed' | 'all-except'
@@ -54,15 +65,6 @@ export interface SvgMapCountryPattern {
   lineOpacity?: number
   lineWidth?: number
   pitch?: number
-}
-
-/** Generic caller-owned inward edge treatment for one semantic Country. */
-export interface SvgMapCountryInnerGlow {
-  color: string
-  edgeIntensity: number
-  fadeLength: number
-  fadeBody: number
-  edgeConcentration: number
 }
 
 export interface SvgMapZoomArea {
@@ -138,87 +140,6 @@ export type SvgMapCountryColors =
 export type SvgMapCountryPatterns =
   | Readonly<Record<string, SvgMapCountryPattern | null>>
   | Iterable<readonly [string, SvgMapCountryPattern | null]>
-
-export type SvgMapCountryInnerGlows =
-  | Readonly<Record<string, SvgMapCountryInnerGlow | null>>
-  | Iterable<readonly [string, SvgMapCountryInnerGlow | null]>
-
-/**
- * Largest share of a geometry's short side the inward glow band may take.
- *
- * The band is drawn inward from every edge, so at 0.5 it would meet in the
- * middle and flood the shape. On the bundled World map 161 of 209 Countries
- * have a short side under twice the requested band, so without this cap the
- * treatment only reads correctly on the ten or so largest Countries.
- *
- * Only geometry with a short side of roughly 130 source units or more still
- * carries the full authored band, so the largest Countries are unaffected.
- */
-export const SVG_MAP_COUNTRY_INNER_GLOW_MAX_BAND_RATIO = 0.1
-
-/**
- * Band widths are snapped to this geometric ladder so a map needs a handful
- * of filters rather than one per Country. The ~1.5x steps are imperceptible
- * on a soft glow.
- */
-const SVG_MAP_COUNTRY_INNER_GLOW_BAND_STEPS = [0.3, 0.45, 0.7, 1, 1.5, 2.2, 3.3, 5, 7.5, 11, 16, 24] as const
-
-export function snapSvgMapCountryInnerGlowBandWidth(bandWidth: number): number {
-  if (!Number.isFinite(bandWidth) || bandWidth <= 0) return SVG_MAP_COUNTRY_INNER_GLOW_BAND_STEPS[0]
-  return SVG_MAP_COUNTRY_INNER_GLOW_BAND_STEPS.reduce((closest, step) => (
-    Math.abs(Math.log(step / bandWidth)) < Math.abs(Math.log(closest / bandWidth)) ? step : closest
-  ))
-}
-
-/** Filter-primitive form of one inward edge treatment, in source user units. */
-export interface SvgMapCountryInnerGlowFilterProfile {
-  /** Inward extent of the glow band. */
-  bandWidth: number
-  /** Gaussian softness applied to the inner edge of the band. */
-  blur: number
-  /** Peak alpha at the Country edge. */
-  edgeOpacity: number
-  /** Residual alpha carried across the Country body. */
-  bodyOpacity: number
-}
-
-/**
- * Express one inner glow as filter primitives instead of stacked strokes.
- *
- * The layered form this replaced drew 36 clipped stroke copies of every
- * Country path, so a fully learned World map materialized thousands of
- * clones. The alpha terms are carried over from that form unchanged; the
- * geometry terms are its equivalent band, since the widest layer was centred
- * on the edge and only its inner half was ever visible through the clip.
- *
- * `scale` is rendered source units per authored unit. The layered form used
- * `vector-effect: non-scaling-stroke`, so the band held a constant on-screen
- * width as the camera zoomed; dividing by the current camera scale keeps that
- * behaviour, because filter primitives are sized in user space.
- */
-export function calculateSvgMapCountryInnerGlowFilterProfile(
-  glow: Pick<SvgMapCountryInnerGlow, 'edgeIntensity' | 'fadeLength' | 'fadeBody' | 'edgeConcentration'>,
-  scale = 1,
-  maxBandWidth = Number.POSITIVE_INFINITY,
-): SvgMapCountryInnerGlowFilterProfile {
-  const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 1
-  const requested = (8 + glow.fadeLength * 1.8) / 2 / safeScale
-  // Only the cap is snapped. Geometry large enough to carry the full band
-  // keeps its exact width, so the largest Countries are left as authored.
-  const cap = Number.isFinite(maxBandWidth)
-    ? snapSvgMapCountryInnerGlowBandWidth(Math.max(0, maxBandWidth))
-    : Number.POSITIVE_INFINITY
-  const bandWidth = Math.min(requested, cap)
-  const edgeOpacity = 1 - Math.exp(-glow.edgeIntensity / 55)
-  const bodyOpacity = edgeOpacity * (glow.fadeBody / 100) * 0.72
-  const concentrationExponent = 0.45 + (glow.edgeConcentration / 100) * 4.2
-  return {
-    bandWidth,
-    blur: Math.max(0.05, bandWidth / (2 * concentrationExponent)),
-    edgeOpacity,
-    bodyOpacity,
-  }
-}
 
 export const DEFAULT_SVG_MAP_SETTINGS: Readonly<SvgMapSettings> = Object.freeze({
   backgroundFill: null,
@@ -400,17 +321,6 @@ function sameStringSet(left: ReadonlySet<string>, right: ReadonlySet<string>): b
   return left.size === right.size && [...left].every(value => right.has(value))
 }
 
-function sameSvgMapCountryInnerGlow(
-  left: SvgMapCountryInnerGlow | undefined,
-  right: SvgMapCountryInnerGlow | undefined,
-): boolean {
-  return left?.color === right?.color
-    && left?.edgeIntensity === right?.edgeIntensity
-    && left?.fadeLength === right?.fadeLength
-    && left?.fadeBody === right?.fadeBody
-    && left?.edgeConcentration === right?.edgeConcentration
-}
-
 export class SvgMapController {
   private readonly mount: HTMLElement
   private readonly viewportElement: HTMLElement
@@ -419,7 +329,6 @@ export class SvgMapController {
   private highlighted = new Set<string>()
   private countryColors = new Map<string, string>()
   private countryPatterns = new Map<string, SvgMapCountryPattern>()
-  private countryInnerGlows = new Map<string, SvgMapCountryInnerGlow>()
   private mutedCountries = new Set<string>()
   private hiddenCountries = new Set<string>()
   private hoverableCountries: Set<string> | null = null
@@ -427,10 +336,6 @@ export class SvgMapController {
   private named = new Set<string>()
   private countryLabelOverrides = new Map<string, string>()
   private hoverGroups: SvgMapHoverGroupInternal[] = []
-  private countryInnerGlowDirty = false
-  /** Source-space bounds never change while one SVG is loaded. */
-  private geometryBoundsCache = new Map<SVGPathElement, SvgViewBoxRect | null>()
-  private countryInnerGlowFilterIds = new Map<SVGPathElement, string>()
   private hoverPaintGeneration = 0
   private hoveredCountryId: string | null = null
   private hoveredNameOverride: boolean | null = null
@@ -439,6 +344,7 @@ export class SvgMapController {
   private keyboardListeners: KeyboardListener[] = []
   private readonly taskAssistance: SvgTaskAssistanceRuntime
   private readonly groupOutlineRuntime: SvgGroupOutlineRuntime
+  private readonly innerGlowRuntime: SvgCountryInnerGlowRuntime
   private renderBatchDepth = 0
   private renderPending = false
   private resizeObserver: ResizeObserver | null = null
@@ -486,6 +392,12 @@ export class SvgMapController {
       getCountries: () => this.countries,
       isHidden: countryId => this.hiddenCountries.has(countryId),
       isMuted: countryId => this.mutedCountries.has(countryId),
+      requestRender: () => this.render(),
+    })
+    this.innerGlowRuntime = new SvgCountryInnerGlowRuntime({
+      getSvg: () => this.svg,
+      getOriginalViewBox: () => this.originalViewBox,
+      getCountries: () => this.countries,
       requestRender: () => this.render(),
     })
   }
@@ -629,7 +541,7 @@ export class SvgMapController {
       this.setCountryColors(state.countryColors)
       this.clearPatterns()
       if (state.countryPatterns !== undefined) this.setCountryPatterns(state.countryPatterns)
-      this.replaceCountryInnerGlows(state.countryInnerGlows ?? [])
+      this.innerGlowRuntime.replaceCountryInnerGlows(state.countryInnerGlows ?? [])
       const previouslyNamed = this.getNamedIds()
       this.clearCountryLabels()
       if (Object.keys(state.countryLabels).length > 0) this.setCountryLabels(state.countryLabels)
@@ -796,7 +708,7 @@ export class SvgMapController {
     const changed = !sameStringSet(this.mutedCountries, next)
     if (changed) {
       this.groupOutlineRuntime.markCountriesDirty(this.mutedCountries, next)
-      this.countryInnerGlowDirty = true
+      this.innerGlowRuntime.markDirty()
     }
     this.mutedCountries = next
     this.render()
@@ -809,7 +721,7 @@ export class SvgMapController {
       const previous = new Set(this.mutedCountries)
       this.mutedCountries.clear()
       this.groupOutlineRuntime.markCountriesDirty(previous, this.mutedCountries)
-      this.countryInnerGlowDirty = true
+      this.innerGlowRuntime.markDirty()
     }
     this.render()
     return { activeIds: [], unknownIds: [] }
@@ -823,7 +735,7 @@ export class SvgMapController {
     const changed = !sameStringSet(this.hiddenCountries, next)
     if (changed) {
       this.groupOutlineRuntime.markCountriesDirty(this.hiddenCountries, next)
-      this.countryInnerGlowDirty = true
+      this.innerGlowRuntime.markDirty()
     }
     this.hiddenCountries = next
     if (this.hoveredCountryId !== null && !this.isHoverable(this.hoveredCountryId)) {
@@ -845,7 +757,7 @@ export class SvgMapController {
       const previous = new Set(this.hiddenCountries)
       this.hiddenCountries.clear()
       this.groupOutlineRuntime.markCountriesDirty(previous, this.hiddenCountries)
-      this.countryInnerGlowDirty = true
+      this.innerGlowRuntime.markDirty()
     }
     this.refreshHoveredIds()
     this.render()
@@ -888,38 +800,12 @@ export class SvgMapController {
 
   setCountryInnerGlows(glows: SvgMapCountryInnerGlows): SvgMapMutationResult {
     this.assertUsable()
-    const unknownIds: string[] = []
-    let changed = false
-    for (const [rawId, glow] of this.toInnerGlowEntries(glows)) {
-      const id = rawId.trim()
-      if (!id) continue
-      if (!this.countries.has(id)) {
-        unknownIds.push(id)
-        continue
-      }
-      if (glow === null) {
-        if (this.countryInnerGlows.delete(id)) changed = true
-      } else {
-        const nextGlow = { ...glow }
-        if (!sameSvgMapCountryInnerGlow(this.countryInnerGlows.get(id), nextGlow)) {
-          this.countryInnerGlows.set(id, nextGlow)
-          changed = true
-        }
-      }
-    }
-    if (changed) this.countryInnerGlowDirty = true
-    this.render()
-    return { activeIds: [...this.countryInnerGlows.keys()], unknownIds: uniqueStrings(unknownIds) }
+    return this.innerGlowRuntime.setCountryInnerGlows(glows)
   }
 
   clearCountryInnerGlows(): SvgMapMutationResult {
     this.assertUsable()
-    if (this.countryInnerGlows.size > 0) {
-      this.countryInnerGlows.clear()
-      this.countryInnerGlowDirty = true
-    }
-    this.render()
-    return { activeIds: [], unknownIds: [] }
+    return this.innerGlowRuntime.clearCountryInnerGlows()
   }
 
   clearHighlightsAndColors(): SvgMapMutationResult {
@@ -1448,13 +1334,7 @@ export class SvgMapController {
 
     // Country presentation references the glow filters by id, so the defs are
     // materialized first.
-    let innerGlowMs = 0
-    if (this.countryInnerGlowDirty) {
-      const innerGlowStartedAt = perfEnabled ? performance.now() : 0
-      this.renderCountryInnerGlows()
-      if (perfEnabled) innerGlowMs = performance.now() - innerGlowStartedAt
-      this.countryInnerGlowDirty = false
-    }
+    const innerGlowMs = this.innerGlowRuntime.prepare()
     const countryStylingStartedAt = perfEnabled ? performance.now() : 0
     for (const country of this.countries.values()) {
       this.renderCountryPresentation(country, reducedMotion, transition)
@@ -1531,9 +1411,9 @@ export class SvgMapController {
     const muted = this.mutedCountries.has(country.id)
     // The glow composites with the Country's own graphic, so it cannot be
     // covered by that Country's fill and needs no separate base-fill copy.
-    const glowing = !hidden && !muted && this.countryInnerGlows.has(country.id)
+    const glowEligible = !hidden && !muted
     for (const pathState of country.pathStates) {
-      const filterId = glowing ? this.countryInnerGlowFilterIds.get(pathState.path) : undefined
+      const filterId = glowEligible ? this.innerGlowRuntime.getFilterId(country.id, pathState.path) : undefined
       const innerGlowFilter = filterId ? `url(#${filterId})` : null
       setOverride(pathState.path, 'fill', fill, pathState.originalFill)
       setOverride(pathState.path, 'stroke', stroke, pathState.originalStroke)
@@ -1611,168 +1491,6 @@ export class SvgMapController {
     }
   }
 
-  private replaceCountryInnerGlows(glows: SvgMapCountryInnerGlows): void {
-    const next = new Map<string, SvgMapCountryInnerGlow>()
-    for (const [rawId, glow] of this.toInnerGlowEntries(glows)) {
-      const id = rawId.trim()
-      if (!id || glow === null || !this.countries.has(id)) continue
-      next.set(id, { ...glow })
-    }
-    if (next.size === this.countryInnerGlows.size
-      && [...next].every(([id, glow]) => sameSvgMapCountryInnerGlow(this.countryInnerGlows.get(id), glow))) {
-      return
-    }
-    this.countryInnerGlows = next
-    this.countryInnerGlowDirty = true
-  }
-
-  /** Rendered source units per authored unit for the live camera. */
-  private getCameraScale(): number {
-    const source = this.originalViewBox ? parseViewBox(this.originalViewBox) : null
-    const current = this.svg ? parseViewBox(this.svg.getAttribute('viewBox') ?? '') : null
-    if (!source || !current || !(current.width > 0) || !(source.width > 0)) return 1
-    return source.width / current.width
-  }
-
-  private getCountryInnerGlowFilterId(glow: SvgMapCountryInnerGlow, bandWidth: number): string {
-    const key = `${glow.color}|${glow.edgeIntensity}|${glow.fadeLength}|${glow.fadeBody}|${glow.edgeConcentration}|${bandWidth}`
-    const encoded = [...key].map(char => char.codePointAt(0)?.toString(16) ?? '').join('')
-    return `svg-map-country-inner-glow-${encoded}`
-  }
-
-  private getCachedGeometryBounds(path: SVGPathElement): SvgViewBoxRect | null {
-    const cached = this.geometryBoundsCache.get(path)
-    if (cached !== undefined) return cached
-    const bounds = readSvgGeometryBounds(path)
-    this.geometryBoundsCache.set(path, bounds)
-    return bounds
-  }
-
-  /**
-   * Fit the band to the geometry it sits inside.
-   *
-   * The cap is in source units and the requested width shrinks with the
-   * camera, so zooming into a small Country restores the full on-screen band
-   * once it is large enough on screen to carry one.
-   */
-  private getCountryInnerGlowProfile(
-    path: SVGPathElement,
-    glow: SvgMapCountryInnerGlow,
-    scale: number,
-  ): SvgMapCountryInnerGlowFilterProfile {
-    const bounds = this.getCachedGeometryBounds(path)
-    const shortSide = bounds ? Math.min(bounds.width, bounds.height) : Number.POSITIVE_INFINITY
-    return calculateSvgMapCountryInnerGlowFilterProfile(
-      glow,
-      scale,
-      shortSide * SVG_MAP_COUNTRY_INNER_GLOW_MAX_BAND_RATIO,
-    )
-  }
-
-  /**
-   * Materialize one filter per distinct glow and band width, rather than
-   * geometry per Country.
-   *
-   * Glow colors come from a small status palette and band widths are snapped
-   * to a short ladder, so a whole map needs a handful of filters no matter
-   * how many Countries carry a glow. The stacked-stroke form this replaced
-   * built a clipPath, a base fill copy and 36 stroked copies of every Country
-   * path, which grew with progress until a fully learned World map held
-   * thousands of cloned complex paths.
-   *
-   * The band is sized per authored path rather than per Country, so each part
-   * of a multipart Country is fitted to its own geometry instead of to the
-   * bounding box spanning all of them.
-   */
-  private renderCountryInnerGlows(): void {
-    const perfEnabled = import.meta.env.DEV
-    const startedAt = perfEnabled ? performance.now() : 0
-    this.removeCountryInnerGlowPresentation()
-    const mapSvg = this.svg
-    if (!mapSvg || this.countryInnerGlows.size === 0) return
-
-    const document = mapSvg.ownerDocument
-    const scale = this.getCameraScale()
-    const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs')
-    defs.setAttribute('data-svg-map-country-inner-glow-defs', '')
-
-    const created = new Set<string>()
-    for (const [countryId, glow] of this.countryInnerGlows) {
-      const country = this.countries.get(countryId)
-      if (!country) continue
-      for (const pathState of country.pathStates) {
-        const profile = this.getCountryInnerGlowProfile(pathState.path, glow, scale)
-        const id = this.getCountryInnerGlowFilterId(glow, profile.bandWidth)
-        this.countryInnerGlowFilterIds.set(pathState.path, id)
-        if (created.has(id)) continue
-        created.add(id)
-        defs.append(this.createCountryInnerGlowFilter(id, glow, profile, document))
-      }
-    }
-    if (defs.childElementCount === 0) return
-
-    mapSvg.insertBefore(defs, mapSvg.firstChild)
-    if (perfEnabled) {
-      const ms = performance.now() - startedAt
-      if (ms >= SLOW_MAP_OPERATION_THRESHOLD_MS) {
-        console.log('[WC perf] map-inner-glow', {
-          ms,
-          countriesWithGlow: this.countryInnerGlows.size,
-          filters: created.size,
-        })
-      }
-    }
-  }
-
-  private createCountryInnerGlowFilter(
-    id: string,
-    glow: SvgMapCountryInnerGlow,
-    profile: SvgMapCountryInnerGlowFilterProfile,
-    document: Document,
-  ): SVGFilterElement {
-    const create = (name: string, attributes: Record<string, string>): SVGElement => {
-      const element = document.createElementNS('http://www.w3.org/2000/svg', name)
-      for (const [attribute, value] of Object.entries(attributes)) element.setAttribute(attribute, value)
-      return element
-    }
-
-    const filter = document.createElementNS('http://www.w3.org/2000/svg', 'filter') as SVGFilterElement
-    filter.setAttribute('id', id)
-    filter.setAttribute('data-svg-map-country-inner-glow-filter', '')
-    filter.setAttribute('color-interpolation-filters', 'sRGB')
-    filter.append(
-      // Everything further inward than the band, softened so the band fades
-      // instead of ending on a hard step.
-      create('feMorphology', {
-        in: 'SourceAlpha', operator: 'erode', radius: String(profile.bandWidth), result: 'core',
-      }),
-      create('feGaussianBlur', { in: 'core', stdDeviation: String(profile.blur), result: 'soft-core' }),
-      // The inward band is the Country minus that softened core.
-      create('feComposite', { in: 'SourceAlpha', in2: 'soft-core', operator: 'out', result: 'band' }),
-      create('feFlood', {
-        'flood-color': glow.color, 'flood-opacity': String(profile.edgeOpacity), result: 'edge-tint',
-      }),
-      create('feComposite', { in: 'edge-tint', in2: 'band', operator: 'in', result: 'edge-glow' }),
-      // The body keeps a residual tint, which the layered form carried as its
-      // minimum per-layer alpha.
-      create('feFlood', {
-        'flood-color': glow.color, 'flood-opacity': String(profile.bodyOpacity), result: 'body-tint',
-      }),
-      create('feComposite', { in: 'body-tint', in2: 'SourceAlpha', operator: 'in', result: 'body-glow' }),
-    )
-    const merge = document.createElementNS('http://www.w3.org/2000/svg', 'feMerge')
-    for (const source of ['SourceGraphic', 'body-glow', 'edge-glow']) {
-      merge.append(create('feMergeNode', { in: source }))
-    }
-    filter.append(merge)
-    return filter
-  }
-
-  private removeCountryInnerGlowPresentation(): void {
-    this.countryInnerGlowFilterIds.clear()
-    this.svg?.querySelectorAll('defs[data-svg-map-country-inner-glow-defs]').forEach(defs => defs.remove())
-  }
-
   private getPatternUrl(pattern: SvgMapCountryPattern): string {
     const mapSvg = this.svg
     if (!mapSvg) return pattern.baseColor
@@ -1824,11 +1542,6 @@ export class SvgMapController {
   private toPatternEntries(patterns: SvgMapCountryPatterns): Iterable<readonly [string, SvgMapCountryPattern | null]> {
     if (Symbol.iterator in Object(patterns)) return patterns as Iterable<readonly [string, SvgMapCountryPattern | null]>
     return Object.entries(patterns)
-  }
-
-  private toInnerGlowEntries(glows: SvgMapCountryInnerGlows): Iterable<readonly [string, SvgMapCountryInnerGlow | null]> {
-    if (Symbol.iterator in Object(glows)) return glows as Iterable<readonly [string, SvgMapCountryInnerGlow | null]>
-    return Object.entries(glows)
   }
 
   private getPaddedCountryBounds(countryIds: readonly string[], padding: number): SvgViewBoxRect | null {
@@ -2208,9 +1921,7 @@ export class SvgMapController {
   private applyViewBox(value: string): void {
     if (!this.svg) return
     this.svg.setAttribute('viewBox', value)
-    // Inner glow filter primitives are sized in user space, so the camera
-    // scale has to be folded back in to keep a constant on-screen band.
-    if (this.countryInnerGlows.size > 0) this.countryInnerGlowDirty = true
+    this.innerGlowRuntime.cameraChanged()
     this.syncExpandedSlotAspect()
     this.render()
   }
@@ -2281,10 +1992,7 @@ export class SvgMapController {
     this.highlighted.clear()
     this.countryColors.clear()
     this.countryPatterns.clear()
-    this.countryInnerGlows.clear()
-    this.removeCountryInnerGlowPresentation()
-    this.geometryBoundsCache.clear()
-    this.countryInnerGlowDirty = false
+    this.innerGlowRuntime.reset()
     this.mutedCountries.clear()
     this.hiddenCountries.clear()
     this.hoverableCountries = null

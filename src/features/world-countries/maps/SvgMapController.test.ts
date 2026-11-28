@@ -485,14 +485,20 @@ describe('SvgMapController loading and discovery', () => {
 
     controller.setMutedCountries(['Multipart'])
     expect(path(mount, 'Multipart').style.getPropertyValue('filter')).toBe('')
+    expect(path(mount, 'Multipart_fragment').style.getPropertyValue('filter')).toBe('url(#shadow)')
     controller.clearMutedCountries()
     expect(path(mount, 'Multipart').style.getPropertyValue('filter')).toBe('url(#' + filterId + ')')
     controller.setHiddenCountries(['Multipart'])
     expect(path(mount, 'Multipart').style.getPropertyValue('filter')).toBe('')
+    expect(path(mount, 'Multipart_fragment').style.getPropertyValue('filter')).toBe('url(#shadow)')
     controller.clearHiddenCountries()
     expect(path(mount, 'Multipart').style.getPropertyValue('filter')).toBe('url(#' + filterId + ')')
 
+    const outlineFilter = mount.querySelector('[data-svg-map-group-outline-filter]')
+    expect(outlineFilter).not.toBeNull()
     expect(controller.clearCountryInnerGlows().activeIds).toEqual([])
+    expect(mount.querySelector('[data-svg-map-group-outline-filter]')).toBe(outlineFilter)
+    expect(path(mount, 'Multipart_fragment').style.getPropertyValue('filter')).toBe('url(#shadow)')
     expect(mount.querySelector('[data-svg-map-country-inner-glow-defs]')).toBeNull()
     expect(path(mount, 'Multipart').style.getPropertyValue('filter')).toBe('')
     expect(path(mount, 'Multipart').style.getPropertyValue('fill')).toBe('#B5A678')
@@ -502,6 +508,8 @@ describe('SvgMapController loading and discovery', () => {
     const previousSvg = mount.querySelector('svg')
     await controller.load({ markup: TEST_MAP })
     expect(mount.querySelector('svg')).not.toBe(previousSvg)
+    expect(previousSvg?.querySelector('[data-svg-map-country-inner-glow-defs]')).toBeNull()
+    expect(previousSvg?.querySelector<SVGPathElement>('#Multipart_fragment')?.style.getPropertyValue('filter')).toBe('url(#shadow)')
     expect(mount.querySelector('[data-svg-map-country-inner-glow-defs]')).toBeNull()
   })
 
@@ -511,7 +519,6 @@ describe('SvgMapController loading and discovery', () => {
     const glow = { color: '#769A70', edgeIntensity: 111, fadeLength: 10, fadeBody: 31, edgeConcentration: 79 }
     controller.setCountryColors({ Multipart: '#B5A678' })
     controller.setCountryInnerGlows({ Multipart: glow })
-    const renderGlows = vi.spyOn(controller as unknown as { renderCountryInnerGlows: () => void }, 'renderCountryInnerGlows')
     const filterNodes = [...mount.querySelectorAll('[data-svg-map-country-inner-glow-filter]')]
 
     controller.setCountryColors({ Multipart: '#769A70' })
@@ -519,8 +526,8 @@ describe('SvgMapController loading and discovery', () => {
     // The Country carries its own fill now, so a fill change is a plain style
     // write and never touches the glow definitions.
     expect(path(mount, 'Multipart').style.getPropertyValue('fill')).toBe('#769A70')
-    expect([...mount.querySelectorAll('[data-svg-map-country-inner-glow-filter]')]).toEqual(filterNodes)
-    expect(renderGlows).not.toHaveBeenCalled()
+    expect(filterNodes).toHaveLength(1)
+    expect(mount.querySelector('[data-svg-map-country-inner-glow-filter]')).toBe(filterNodes[0])
   })
 
   it('keeps hover and explicit highlight precedence while restoring the persistent base/glow', async () => {
@@ -587,6 +594,82 @@ describe('SvgMapController loading and discovery', () => {
 })
 
 describe('SvgMapController persistent state', () => {
+  it('updates glow assignments incrementally and replaces them through declarative presentation', async () => {
+    const { mount, controller } = makeController()
+    await controller.load({ markup: MULTIPART_MAP })
+    const glow = { color: '#769A70', edgeIntensity: 111, fadeLength: 10, fadeBody: 31, edgeConcentration: 79 }
+    const single = path(mount, 'Single')
+    const fragment = path(mount, 'Multipart_fragment')
+    controller.setCountryInnerGlows({ Multipart: glow })
+
+    expect(controller.setCountryInnerGlows([[' Single ', glow], ['Missing', glow], [' Missing ', null], [' ', glow]])).toEqual({
+      activeIds: ['Multipart', 'Single'],
+      unknownIds: ['Missing'],
+    })
+    const filter = mount.querySelector('[data-svg-map-country-inner-glow-filter]')
+    expect(filter).not.toBeNull()
+    expect(single.style.getPropertyValue('filter')).toBe(`url(#${filter?.id})`)
+    expect(fragment.style.getPropertyValue('filter')).toBe(`url(#${filter?.id})`)
+
+    expect(controller.setCountryInnerGlows({ Multipart: null }).activeIds).toEqual(['Single'])
+    expect(fragment.style.getPropertyValue('filter')).toBe('url(#shadow)')
+    expect(single.style.getPropertyValue('filter')).toBe(`url(#${filter?.id})`)
+
+    const retainedFilter = mount.querySelector('[data-svg-map-country-inner-glow-filter]')
+    const presentation = {
+      presentation: 'standard',
+      settings: {},
+      groupOutlines: [],
+      hiddenIds: [],
+      taskAssistance: null,
+      highlightedIds: [],
+      mutedIds: [],
+      countryColors: {},
+      countryLabels: {},
+      namedIds: [],
+    } as const
+    controller.updatePresentation({ ...presentation, countryInnerGlows: { Single: { ...glow } } })
+    expect(mount.querySelector('[data-svg-map-country-inner-glow-filter]')).toBe(retainedFilter)
+
+    controller.updatePresentation({ ...presentation, countryInnerGlows: { Multipart: glow } })
+    expect(single.style.getPropertyValue('filter')).toBe('')
+    expect(fragment.style.getPropertyValue('filter')).toBe(`url(#${filter?.id})`)
+  })
+
+  it('prepares camera-scaled glows with fresh geometry after reload and removes them on destroy', async () => {
+    const { mount, controller } = makeController()
+    const glow = { color: '#769A70', edgeIntensity: 111, fadeLength: 10, fadeBody: 31, edgeConcentration: 79 }
+    const getFilter = () => mount.querySelector('[data-svg-map-country-inner-glow-filter]')
+    const getBand = () => getFilter()?.querySelector('feMorphology')?.getAttribute('radius')
+    await controller.load({ markup: TEST_MAP })
+    setBBox(mount, 'Alpha', { x: 0, y: 0, width: 200, height: 200 })
+    controller.setCountryInnerGlows({ Alpha: glow })
+    const originalFilter = getFilter()
+    expect(getBand()).toBe('13')
+
+    controller.setViewBoxRect({ x: 0, y: 0, width: 25, height: 12.5 })
+    expect(getBand()).toBe('3.25')
+    expect(getFilter()).not.toBe(originalFilter)
+    expect(path(mount, 'Alpha').style.getPropertyValue('filter')).toBe(`url(#${getFilter()?.id})`)
+
+    controller.resetZoom()
+    expect(getBand()).toBe('13')
+    expect(getFilter()?.id).toBe(originalFilter?.id)
+
+    await controller.load({ markup: TEST_MAP })
+    setBBox(mount, 'Alpha', { x: 0, y: 0, width: 10, height: 10 })
+    controller.setCountryInnerGlows({ Alpha: glow })
+    expect(getBand()).toBe('1')
+    const finalSvg = mount.querySelector('svg')
+    const finalPath = path(mount, 'Alpha')
+    expect(finalPath.style.getPropertyValue('filter')).toBe(`url(#${getFilter()?.id})`)
+
+    controller.destroy()
+    expect(finalSvg?.querySelector('[data-svg-map-country-inner-glow-defs]')).toBeNull()
+    expect(finalPath.style.getPropertyValue('filter')).toBe('')
+    expect(mount.querySelector('svg')).toBeNull()
+  })
+
   it('batches a declarative presentation update into one full-map render', async () => {
     const { mount, controller } = makeController()
     await controller.load({ markup: TEST_MAP })
