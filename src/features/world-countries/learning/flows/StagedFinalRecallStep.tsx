@@ -58,10 +58,12 @@ export function StagedFinalRecallStep({
     progress: { label: 'Country', current: ordered.currentIndex + 1, total: ordered.order.length },
   }
 
+  const promptKey = `final-${ordered.promptSequence}`
   return (
     <StagedLearningTypedQuestion
+      key={promptKey}
       country={current}
-      promptKey={`${ordered.currentIndex}-${current.id}`}
+      promptKey={promptKey}
       answerKind={answerKind}
       allowIncorrectSpellingPractice={allowIncorrectSpellingPractice}
       evaluate={answer => {

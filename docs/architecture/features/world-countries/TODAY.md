@@ -20,6 +20,13 @@ feedback into another scope. A separate cancellable World-wide Continent
 completion lookup supplies World Journey context unavailable to the current
 Continent snapshot.
 
+A Learning run commits its track, launch purpose, Subregion, Continent and
+ordered Country entries together. Countries, Capitals and Flags share this
+activity and return path. Curriculum can grant the track's milestone for an
+eligible whole-Subregion launch. Relearn retains existing completion.
+Treating Flags as a separate activity kind would duplicate the launch and
+return lifecycle.
+
 ## Review and Strengthen
 
 - Only core skills with their corresponding established Learning layer are
@@ -99,9 +106,11 @@ path.
 Durable Learning completion writes first, then Today observes the Learning
 revision and reads the latest recommendation for an optional same-focus
 Country-to-Capital or later Journey handoff. Continuation requires an
-explicit action and there is always a return to the current hub. If no next
-Journey exists, return to that hub. Review and Strengthen remain distinct
-choices. Caller-owned Learning outside Today receives no fabricated handoff.
+explicit action and there is always a return to the current hub. Learning
+waits for its accepted Final recall writes before invoking either destination.
+If no next Journey exists, return to the current hub. Review and Strengthen
+remain distinct choices. Caller-owned Learning outside Today receives no
+fabricated handoff.
 
 Relearn keeps durable completion and can celebrate again without a next-region
 handoff. Continent celebration and badge derive from every active Country in

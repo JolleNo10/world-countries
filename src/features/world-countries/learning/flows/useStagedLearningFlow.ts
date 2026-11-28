@@ -107,6 +107,7 @@ export function useStagedLearningFlow({
   const [flagMilestoneGranted, setFlagMilestoneGranted] = useState(false)
   const pendingEvidence = useRef(new Set<Promise<void>>())
   const pendingReturn = useRef<object | null>(null)
+  const recordedPrompt = useRef<StagedLearningFlowState['ordered']>(null)
   const [skipConfirmation, setSkipConfirmation] = useState<object | null>(null)
   const pendingSkip = useRef<object | null>(null)
   const [orderDraft, setOrderDraft] = useState<readonly Country[] | null>(null)
@@ -152,8 +153,9 @@ export function useStagedLearningFlow({
     }
     setFlow(next)
   }
+  const isCurrent = () => currentFlow.current === flow && pendingReturn.current === null
   const run = (apply: (state: StagedLearningFlowState) => StagedLearningFlowState) => {
-    if (currentFlow.current === flow) transition(apply(flow))
+    if (isCurrent()) transition(apply(flow))
   }
 
   const finalRecallSkill = FINAL_RECALL_SKILL[flow.track]
@@ -173,30 +175,35 @@ export function useStagedLearningFlow({
     if (flow.track === 'flags') setFlagMilestoneGranted(true)
   }
 
-  // Wait for already accepted answers before the hub refreshes evidence.
-  const returnAfterEvidence = async (onReturn: () => void) => {
-    if (currentFlow.current !== flow || pendingReturn.current) return
+  // Lock the run before waiting. A replaced flow must never invoke the destination.
+  const afterEvidence = (onReturn: () => void) => () => {
+    if (!isCurrent()) return
     const request = {}
     pendingReturn.current = request
-    currentFlow.current = null
-    await Promise.allSettled(pendingEvidence.current)
-    if (pendingReturn.current === request) onReturn()
+    const finish = () => {
+      if (pendingReturn.current === request) onReturn()
+    }
+    if (pendingEvidence.current.size === 0) finish()
+    else void Promise.allSettled(pendingEvidence.current).then(finish)
   }
   const submitFinalAnswer = (correct: boolean) => {
-    if (currentFlow.current !== flow) return
+    if (!isCurrent()) return
     const { state, result } = submitStagedLearningFinalAnswer(flow, correct)
     transition(state)
     if (result.completedNow) reportCompletion()
   }
   const recordFinalAnswer = recordFinalRecallEvidence
     ? (country: Country, correct: boolean, latencyMs: number) => {
-        if (currentFlow.current !== flow || flow.phase !== 'final-recall') return
+        const prompt = flow.ordered
+        if (!isCurrent() || flow.phase !== 'final-recall' || !prompt || prompt.completed
+          || prompt.order[prompt.currentIndex] !== country.id || recordedPrompt.current === prompt) return
+        recordedPrompt.current = prompt
         trackEvidenceWrite(recordWorldCountriesFinalRecallAnswer(country.id, finalRecallSkill, correct, latencyMs))
       }
     : undefined
 
   const skip = () => {
-    if (currentFlow.current !== flow) return
+    if (!isCurrent()) return
     if (flow.phase !== 'final-gate') {
       transition(skipStagedLearning(flow))
       return
@@ -206,20 +213,20 @@ export function useStagedLearningFlow({
     setSkipConfirmation(confirmation)
   }
   const confirmFinalRecallSkip = () => {
-    if (!skipConfirmation || pendingSkip.current !== skipConfirmation || currentFlow.current !== flow || flow.phase !== 'final-gate') return
+    if (!skipConfirmation || pendingSkip.current !== skipConfirmation || !isCurrent() || flow.phase !== 'final-gate') return
     dismissFinalRecallSkip()
     transition(skipStagedLearningFinalRecall(flow))
     reportCompletion(flow.countryIds)
   }
   const restart = () => {
-    if (currentFlow.current !== flow || flow.phase !== 'complete') return
+    if (!isCurrent() || flow.phase !== 'complete') return
     completionReported.current = false
     transition(createStagedLearningFlow({
       track: flow.track, countryIds: flow.countryIds, maximum: newItemsPerSet, schedulerSettings, flagDistractorIds: launch.flagDistractorIds,
     }))
   }
   const onOrderSaved = (draft: readonly Country[]) => {
-    if (currentFlow.current !== flow || !inWalkthrough) return
+    if (!isCurrent() || !inWalkthrough) return
     const nextIds = draft.map(country => country.id)
     if (nextIds.length !== flow.countryIds.length || !flow.countryIds.every(id => nextIds.includes(id))) return
     setOrderDraft(null)
@@ -243,7 +250,7 @@ export function useStagedLearningFlow({
     canJumpToFinalRecall: Boolean(subregion && inWalkthrough && flow.stageIndex === 0 && flow.walkthroughIndex === 0),
     finalRecallSkipDialogOpen: skipConfirmation !== null,
     persistsSkipAsCompleted: mayWriteMilestone,
-    returnAfterEvidence,
+    afterEvidence,
     recognitionCountriesById: launch.recognitionCountriesById,
     recordFinalAnswer,
     editingOrder: inWalkthrough && editingOrder,

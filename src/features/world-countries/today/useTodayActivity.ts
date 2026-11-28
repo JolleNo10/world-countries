@@ -1,22 +1,17 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { Continent, Country } from '@/features/world-countries/data/countries'
+import type { LearningPresentationTrack } from '@/features/world-countries/learning/stagedLearningPlan'
 import type { SubregionId } from '@/features/world-countries/data/subregions'
 import type { WorldCountriesTodayReviewCheckpoint, WorldCountriesTodayReviewCompletion } from './TodayReviewSession'
 import type { WorldCountriesGuidedRecallMode } from './TodayRails'
-import type { WorldCountriesTodayLearningRecommendation, WorldCountriesTodayPlan, WorldCountriesTodayReviewOpportunity } from './todayPlan'
+import type { WorldCountriesTodayPlan, WorldCountriesTodayReviewOpportunity } from './todayPlan'
 
-export interface JourneyLearningRun {
-  kind: 'curriculum' | 'relearn'
-  recommendation: WorldCountriesTodayLearningRecommendation
-  countryEntries: readonly Country[]
-}
-
-type LearningRun = JourneyLearningRun | {
-  kind: 'flags'
+export interface LearningRun {
+  track: LearningPresentationTrack
+  purpose: 'curriculum' | 'relearn'
   subregionId: SubregionId
   continent: Continent
   countryEntries: readonly Country[]
-  recordCompletion: boolean
 }
 
 type TodayActivity =
@@ -27,7 +22,7 @@ type TodayActivity =
       mode: WorldCountriesGuidedRecallMode
       candidates: WorldCountriesTodayPlan['reviewQueue']
     }
-  | { kind: 'learning'; run: LearningRun }
+  | { kind: 'learning'; run: LearningRun; launchId: number }
 
 interface ReviewFeedback {
   completion: WorldCountriesTodayReviewCompletion
@@ -44,6 +39,7 @@ export function useTodayActivity({
   loadEvidence: () => Promise<void>
 }) {
   const [activity, setActivity] = useState<TodayActivity>({ kind: 'hub' })
+  const learningLaunchId = useRef(0)
   const [reviewFeedback, setReviewFeedback] = useState<ReviewFeedback | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [hubFocusRequest, setHubFocusRequest] = useState(0)
@@ -91,7 +87,7 @@ export function useTodayActivity({
 
   const launchLearning = (run: LearningRun) => {
     setReviewFeedback(null)
-    setActivity({ kind: 'learning', run })
+    setActivity({ kind: 'learning', run, launchId: ++learningLaunchId.current })
   }
 
   const openProgress = () => setActivity({ kind: 'progress' })

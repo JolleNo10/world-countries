@@ -102,9 +102,9 @@ describe.each(tracks)('staged Learning lifecycle for $name', ({ name, Component,
   function mountFlow(options: Partial<ComponentProps<typeof CountryLearningFlow>> = {}) {
     const center = mountRoot()
     const rails = mountRoot()
-    const render = (activeCountries: readonly Country[]) => act(() => center.root.render(
+    const render = (activeCountries: readonly Country[], key = 0) => act(() => center.root.render(
       <Component
-        continent={norway.continent} subregion={subregion} entries={entries} activeCountries={activeCountries}
+        key={key} continent={norway.continent} subregion={subregion} entries={entries} activeCountries={activeCountries}
         newItemsPerSet={3} schedulerSettings={{ sessionUnmasteredShare: 0.5 }} fuzzyMatching={false}
         onPhaseChange={() => undefined} onExit={() => undefined} {...options}
       />,
@@ -117,6 +117,115 @@ describe.each(tracks)('staged Learning lifecycle for $name', ({ name, Component,
     render(launchedPopulation)
     return { center: center.container, render, showRail }
   }
+
+  function startFinalRecall(flow: ReturnType<typeof mountFlow>) {
+    click(flow.showRail(), 'Jump to final recall')
+    act(() => flow.center.querySelector<HTMLButtonElement>('[data-primary-action]')!.click())
+  }
+
+  function holdEvidenceWrite() {
+    let resolve!: () => void
+    let reject!: (reason: Error) => void
+    recordAttemptMock.mockImplementationOnce(() => new Promise<void>((done, fail) => {
+      resolve = done
+      reject = fail
+    }))
+    return { resolve: () => resolve(), reject: () => reject(new Error('Best-effort write failed')) }
+  }
+
+  it('records repeated answers once each and rejects earlier callbacks at the same repair index', () => {
+    const flow = mountFlow()
+    startFinalRecall(flow)
+    const submitWrongAnswer = (prompt: ComponentProps<typeof StagedFinalRecallStep>) => {
+      prompt.onRecordAnswer?.(norway, false, 250)
+      prompt.onRecordAnswer?.(norway, false, 250)
+      prompt.onSubmit(false)
+      prompt.onSubmit(false)
+    }
+    const clean = finalStepMock.mock.lastCall![0]
+    act(() => submitWrongAnswer(clean))
+    const repair = finalStepMock.mock.lastCall![0]
+    act(() => {
+      submitWrongAnswer(clean)
+      submitWrongAnswer(repair)
+    })
+    const repeated = finalStepMock.mock.lastCall![0]
+    expect(repeated.ordered).toMatchObject({ currentIndex: 0, mode: 'repair', promptSequence: 2 })
+    expect(recordAttemptMock).toHaveBeenCalledTimes(2)
+    expect(recordAttemptMock).toHaveBeenLastCalledWith('NO', skill, expect.objectContaining({ ok: false }))
+    act(() => submitWrongAnswer(repair))
+    expect(finalStepMock.mock.lastCall![0].ordered).toBe(repeated.ordered)
+    expect(recordAttemptMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('locks the run during an exit and waits for accepted evidence even when a write fails', async () => {
+    const write = holdEvidenceWrite()
+    const onExit = vi.fn()
+    const flow = mountFlow({ onExit })
+    startFinalRecall(flow)
+    click(flow.center, 'Recall Norway')
+    const next = finalStepMock.mock.lastCall![0]
+    click(flow.showRail(), 'Exit')
+    click(flow.showRail(), 'Exit')
+    click(flow.showRail(), 'Back to Final recall')
+    act(() => {
+      next.onRecordAnswer?.(sweden, true, 250)
+      next.onSubmit(true)
+    })
+    expect(onExit).not.toHaveBeenCalled()
+    expect(finalStepMock.mock.lastCall![0].ordered).toBe(next.ordered)
+    expect(recordAttemptMock).toHaveBeenCalledTimes(1)
+    expect(getSubregionLearningState(subregion, launchedPopulation)).toBeNull()
+
+    await act(async () => write.reject())
+    expect(onExit).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['done', 'continue', 'stop', 'drill'] as const)('waits for every accepted write before %s', async destination => {
+    const first = holdEvidenceWrite()
+    const last = holdEvidenceWrite()
+    const onReturn = vi.fn()
+    const onDone = destination === 'done' ? onReturn : vi.fn()
+    const flow = mountFlow({
+      onDone,
+      completionHandoff: destination === 'done' ? undefined : {
+        description: 'Next learning',
+        label: 'Continue journey',
+        onContinue: destination === 'continue' ? onReturn : vi.fn(),
+        stopLabel: 'Stop journey',
+        onStop: destination === 'stop' ? onReturn : vi.fn(),
+      },
+      completedRegionAction: { label: 'Drill this region', onAction: onReturn },
+      regionCompletion: { masteryStatus: 'building' },
+    })
+    startFinalRecall(flow)
+    click(flow.center, 'Recall Norway')
+    click(flow.center, 'Recall Sweden')
+    const label = { done: 'Back to Learning↵', continue: 'Continue journey↵', stop: 'Stop journey', drill: 'Drill this region' }[destination]
+    click(flow.center, label)
+    click(flow.center, label)
+
+    await act(async () => last.resolve())
+    expect(onReturn).not.toHaveBeenCalled()
+    await act(async () => first.resolve())
+    expect(onReturn).toHaveBeenCalledTimes(1)
+    expect(recordAttemptMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('drops a pending return when another run replaces the workflow', async () => {
+    const write = holdEvidenceWrite()
+    const onExit = vi.fn()
+    const flow = mountFlow({ onExit })
+    startFinalRecall(flow)
+    click(flow.center, 'Recall Norway')
+    click(flow.showRail(), 'Exit')
+
+    flow.render(launchedPopulation, 1)
+    await act(async () => write.resolve())
+    expect(onExit).not.toHaveBeenCalled()
+    click(flow.showRail(), 'Exit')
+    expect(onExit).toHaveBeenCalledTimes(1)
+  })
 
   it('attributes a completed run to its launched membership after the active population grows', () => {
     markSubregionCountriesLearned(spain.subregionId, 1, launchedPopulation)

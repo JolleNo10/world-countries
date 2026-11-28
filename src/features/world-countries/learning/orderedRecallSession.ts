@@ -8,6 +8,7 @@ export interface OrderedRecallState<TId> {
   order: readonly TId[]
   rewindOnError: number
   currentIndex: number
+  promptSequence: number
   mode: OrderedRecallMode
   completed: boolean
 }
@@ -28,6 +29,7 @@ export function createOrderedRecallSession<TId>(
     order,
     rewindOnError: Math.max(0, Math.floor(config.rewindOnError)),
     currentIndex: 0,
+    promptSequence: 0,
     mode: 'clean',
     completed: order.length === 0,
   }
@@ -52,11 +54,12 @@ export function submitOrderedRecall<TId>(
     }
   }
 
+  const promptSequence = state.promptSequence + 1
   const correct = typeof answer === 'boolean' ? answer : Object.is(answer, expectedId)
   if (!correct) {
     const currentIndex = Math.max(0, state.currentIndex - state.rewindOnError)
     return {
-      state: { ...state, currentIndex, mode: 'repair', completed: false },
+      state: { ...state, currentIndex, promptSequence, mode: 'repair', completed: false },
       correct: false,
       expectedId,
       completedNow: false,
@@ -67,7 +70,7 @@ export function submitOrderedRecall<TId>(
   const atEnd = state.currentIndex === state.order.length - 1
   if (!atEnd) {
     return {
-      state: { ...state, currentIndex: state.currentIndex + 1 },
+      state: { ...state, currentIndex: state.currentIndex + 1, promptSequence },
       correct: true,
       expectedId,
       completedNow: false,
@@ -77,7 +80,7 @@ export function submitOrderedRecall<TId>(
 
   if (state.mode === 'repair') {
     return {
-      state: { ...state, currentIndex: 0, mode: 'clean', completed: false },
+      state: { ...state, currentIndex: 0, promptSequence, mode: 'clean', completed: false },
       correct: true,
       expectedId,
       completedNow: false,

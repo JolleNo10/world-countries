@@ -156,6 +156,14 @@ it('uses neutral non-map prompts, shared fuzzy feedback and ordered repair, and 
   expect(mount.textContent).toContain('Repair traversal')
   expect(getSubregionLearningState(norway.subregionId, [country])).toBeNull()
 
+  const repairInput = mount.querySelector('input')
+  clock.mockReturnValue(340)
+  answer(mount, 'Iceland')
+  act(() => vi.advanceTimersByTime(CORRECTION_FEEDBACK_DURATION_MS))
+  expect(recordAttempt).toHaveBeenNthCalledWith(2, 'NO', 'flag-to-country', expect.objectContaining({ ok: false, ms: 130 }))
+  expect(mount.textContent).toContain('Repair traversal')
+  expect(mount.querySelector('input')).not.toBe(repairInput)
+
   clock.mockReturnValue(460)
   answer(mount, 'Norge')
   act(() => vi.advanceTimersByTime(SUCCESS_FEEDBACK_DURATION_MS))
@@ -164,8 +172,8 @@ it('uses neutral non-map prompts, shared fuzzy feedback and ordered repair, and 
   answer(mount, 'Norway')
   act(() => vi.advanceTimersByTime(SUCCESS_FEEDBACK_DURATION_MS))
   expect(mount.textContent).toContain('Flag Learning complete')
-  expect(recordAttempt).toHaveBeenCalledTimes(3)
-  expect(recordAttempt).toHaveBeenNthCalledWith(2, 'NO', 'flag-to-country', expect.objectContaining({ ok: true, ms: 250 }))
+  expect(recordAttempt).toHaveBeenCalledTimes(4)
+  expect(recordAttempt).toHaveBeenNthCalledWith(3, 'NO', 'flag-to-country', expect.objectContaining({ ok: true, ms: 120 }))
   expect(getSubregionLearningState(norway.subregionId, [country])).toEqual({ subregionId: norway.subregionId, flagsLearnedAt: expect.any(Number) })
 })
 
@@ -196,4 +204,29 @@ it.each([
     expect(getSubregionLearningState(norway.subregionId, active)).toBeNull()
     expect(recordAttempt).not.toHaveBeenCalled()
   }
+})
+
+it('waits for accepted Flag evidence before completing the return to Today', async () => {
+  vi.useFakeTimers()
+  let finishWrite!: () => void
+  recordAttempt.mockImplementationOnce(() => new Promise<void>(resolve => { finishWrite = resolve }))
+  const onDone = vi.fn()
+  const onExit = vi.fn()
+  const { mount, rails } = renderFlow({ onDone, onExit })
+  click(rails(), 'Jump to final recall')
+  click(mount, 'Start final recall')
+  answer(mount, 'Norway')
+  act(() => vi.advanceTimersByTime(SUCCESS_FEEDBACK_DURATION_MS))
+
+  click(mount, 'Back to Learning')
+  click(rails(), 'Exit')
+  click(mount, 'Learn again')
+  expect(onDone).not.toHaveBeenCalled()
+  expect(onExit).not.toHaveBeenCalled()
+  expect(mount.textContent).toContain('Flag Learning complete')
+
+  await act(async () => finishWrite())
+  expect(onDone).toHaveBeenCalledTimes(1)
+  expect(onExit).not.toHaveBeenCalled()
+  expect(recordAttempt).toHaveBeenCalledTimes(1)
 })

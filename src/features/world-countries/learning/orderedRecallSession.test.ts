@@ -4,9 +4,9 @@ import { createOrderedRecallSession, submitOrderedRecall } from './orderedRecall
 describe('ordered recall session', () => {
   it('starts at the first item and advances on correct answers', () => {
     let state = createOrderedRecallSession({ order: ['A', 'B', 'C'], rewindOnError: 2 })
-    expect(state.currentIndex).toBe(0)
+    expect(state).toMatchObject({ currentIndex: 0, promptSequence: 0 })
     state = submitOrderedRecall(state, 'A').state
-    expect(state.currentIndex).toBe(1)
+    expect(state).toMatchObject({ currentIndex: 1, promptSequence: 1 })
   })
 
   it('rewinds two positions and enters repair mode on an error', () => {
@@ -21,6 +21,28 @@ describe('ordered recall session', () => {
     expect(error.state.mode).toBe('repair')
   })
 
+  it.each([
+    { rewindOnError: 2, repairIndex: 0 },
+    { rewindOnError: 0, repairIndex: 1 },
+  ])('creates distinct occurrences at an unchanged repair index $repairIndex', ({ rewindOnError, repairIndex }) => {
+    let state = createOrderedRecallSession({ order: ['A', 'B'], rewindOnError })
+    state = submitOrderedRecall(state, true).state
+    for (const promptSequence of [2, 3, 4]) {
+      const result = submitOrderedRecall(state, false)
+      expect(result.state).toMatchObject({ currentIndex: repairIndex, mode: 'repair', promptSequence })
+      state = result.state
+    }
+  })
+
+  it('keeps the same state for submissions against empty, invalid, or completed sessions', () => {
+    const state = createOrderedRecallSession({ order: ['A'], rewindOnError: 2 })
+    const completed = submitOrderedRecall(state, true).state
+    expect(completed).toMatchObject({ completed: true, promptSequence: 0 })
+    for (const ignored of [completed, { ...state, currentIndex: 1 }, createOrderedRecallSession({ order: [], rewindOnError: 2 })]) {
+      expect(submitOrderedRecall(ignored, true).state).toBe(ignored)
+    }
+  })
+
   it('requires a new clean pass after repair reaches the end', () => {
     let state = createOrderedRecallSession({ order: ['A', 'B'], rewindOnError: 2 })
     state = submitOrderedRecall(state, 'wrong').state
@@ -29,7 +51,7 @@ describe('ordered recall session', () => {
     expect(restart.restartedCleanPass).toBe(true)
     expect(restart.completedNow).toBe(false)
     expect(restart.state.currentIndex).toBe(0)
-    expect(restart.state.mode).toBe('clean')
+    expect(restart.state).toMatchObject({ mode: 'clean', promptSequence: 3 })
     const first = submitOrderedRecall(restart.state, 'A').state
     const complete = submitOrderedRecall(first, 'B')
     expect(complete.completedNow).toBe(true)

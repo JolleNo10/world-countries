@@ -91,6 +91,7 @@ describe('StagedFinalRecallStep', () => {
     vi.useFakeTimers()
     const mount = document.createElement('div')
     const submitted = vi.fn()
+    const recorded = vi.fn()
     document.body.append(mount)
 
     function OrderedRecallHarness() {
@@ -119,6 +120,7 @@ describe('StagedFinalRecallStep', () => {
             submitted(correct)
             setOrdered(current => submitOrderedRecall(current, correct).state)
           },
+          onRecordAnswer: recorded,
           onBack: vi.fn(),
           onExit: vi.fn(),
           surface: true,
@@ -153,10 +155,26 @@ describe('StagedFinalRecallStep', () => {
     expect(input.value).toBe('')
     expect(input.disabled).toBe(false)
 
+    for (let repeat = 0; repeat < 2; repeat += 1) {
+      const previousInput = input
+      act(() => typeInto(previousInput, 'Wrong'))
+      act(() => previousInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
+      act(() => vi.advanceTimersByTime(1800))
+      input = mount.querySelector<HTMLInputElement>('input')!
+      expect(mount.querySelector('[data-testid="ordered-state"]')?.textContent).toBe('0:repair')
+      expect(input).not.toBe(previousInput)
+      expect(input.value).toBe('')
+      expect(input.disabled).toBe(false)
+    }
+
     act(() => typeInto(input, 'Oslo'))
     act(() => input.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
     act(() => vi.advanceTimersByTime(500))
 
+    expect(submitted.mock.calls).toEqual([[false], [false], [false], [true]])
+    expect(recorded.mock.calls.map(([target, correct]) => [target.id, correct])).toEqual([
+      [country.id, false], [country.id, false], [country.id, false], [country.id, true],
+    ])
     expect(submitted).toHaveBeenLastCalledWith(true)
     expect(mount.querySelector('[data-testid="ordered-state"]')?.textContent).toBe('1:repair')
   })

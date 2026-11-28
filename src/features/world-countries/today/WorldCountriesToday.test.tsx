@@ -551,7 +551,7 @@ describe('World Countries Today', () => {
     const italy = countries.find(country => country.id === 'IT')!
     activeCountries = [iceland, norway, italy]
     buildPlanMock.mockReturnValue(plan({
-      curriculumRecommendation: recommendation('learn-countries', [iceland.id, norway.id], iceland),
+      curriculumRecommendation: recommendation('learn-countries', [italy.id], italy),
     }))
     const mount = await renderToday({ continent: 'Europe' })
     const flagsAction = () => mount.querySelector<HTMLButtonElement>('[data-today-action="flags"]')!
@@ -561,6 +561,7 @@ describe('World Countries Today', () => {
       await act(async () => button!.click())
     }
 
+    await clickLabel(renderLatestRails(), 'Northern Europe')
     expect(flagsAction().textContent).toContain('Learn flags')
     expect(flagsAction().textContent).toContain('Northern Europe')
     expect(flagsAction().hasAttribute('data-recommended')).toBe(false)
@@ -579,7 +580,10 @@ describe('World Countries Today', () => {
     await clickLabel(mount, 'Back to Europe')
 
     expect(flagsAction().textContent).toContain('Relearn flags')
-    expect(mount.querySelector('[data-today-action="journey"]')?.getAttribute('data-recommended')).toBe('true')
+    expect(flagsAction().textContent).toContain('Northern Europe')
+    const journey = mount.querySelector('[data-today-action="journey"]')
+    expect(journey?.getAttribute('data-recommended')).toBe('true')
+    expect(journey?.textContent).toContain('Southern Europe')
     expect(loadHistoryMock).toHaveBeenCalledTimes(2)
     await act(async () => flagsAction().click())
     await clickLabel(renderLatestRails(), 'Jump to final recall')
@@ -587,6 +591,7 @@ describe('World Countries Today', () => {
     await clickLabel(mount, 'Skip as completed')
     await clickLabel(mount, 'Back to Europe')
     expect(flagsAction().textContent).toContain('Relearn flags')
+    expect(flagsAction().textContent).toContain('Northern Europe')
     expect(getSubregionLearningState(norway.subregionId, activeCountries)).toEqual(milestone)
     expect(countryLearningFlowMock).not.toHaveBeenCalled()
     expect(capitalLearningFlowMock).not.toHaveBeenCalled()

@@ -179,10 +179,16 @@ is active. Sharing the legacy application latency factor would transfer
 acquisition timing policy away from the feature. Temporary stages never write
 evidence or milestones and are not persisted.
 
-Whole-scope ordered Final recall requires a clean pass with repair. Normal
-forward action after the final practice checkpoint starts it directly. Jump
-to Final recall from the initial walkthrough opens the same gate without
-asserting completion. The gate also offers explicitly confirmed
+Whole-scope ordered Final recall requires a clean pass with repair. Each
+session assigns a transient sequence to its prompt occurrences. Every
+accepted answer that leads to another prompt advances that sequence,
+including repeated errors at the same repair position. Typed answer state
+resets by occurrence. The Country ID continues to identify the evidence
+target.
+
+Normal forward action after the final practice checkpoint starts it
+directly. Jump to Final recall from the initial walkthrough opens the same
+gate without asserting completion. The gate also offers explicitly confirmed
 `Skip as completed`. Run completion is attributed to the launched membership,
 not live Settings. A proficiency launch freezes its scope and cannot grant a
 partial Subregion milestone.
@@ -203,6 +209,13 @@ Ordinary milestone writes do not synthesize answers. Repetition in
 Meet, Find, Select, Recall or Mix is evidence-free because it would make a single
 acquisition session drive performance proficiency. Historical reconstruction
 is a separate [storage compatibility contract](../../PERSISTENCE.md#migration-and-isolation-rules).
+
+The shared Learning lifecycle records at most one answer per permitted Final
+recall occurrence. Exit, completion navigation and continuation lock the
+run and wait for its accepted evidence writes to settle. This keeps the hub
+refresh and the next launch behind those writes while preserving best-effort
+attempt persistence and independent milestone writes. Replacing the run
+invalidates its pending navigation.
 
 ## Source anchors
 

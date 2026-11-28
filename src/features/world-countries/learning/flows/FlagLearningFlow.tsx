@@ -87,13 +87,13 @@ export function FlagLearningFlow({
     flow, learningScopeLabel, committedEntries, stageEntries, stagePresentation,
     walkthroughCountry, setContextLabel, practiceProgress, canGoBack, canSkip,
     canJumpToFinalRecall, finalRecallSkipDialogOpen, persistsSkipAsCompleted,
-    recordFinalAnswer, recognitionCountriesById, returnAfterEvidence, actions,
+    recordFinalAnswer, recognitionCountriesById, afterEvidence, actions,
   } = useStagedLearningFlow({
     track: 'flags', entries, activeCountries, subregion, newItemsPerSet, schedulerSettings,
     recordCompletion, recordFinalRecallEvidence, onPhaseChange,
   })
   const cueId = useId()
-  const exit = () => { void returnAfterEvidence(onExit) }
+  const exit = afterEvidence(onExit)
   const nextWalkthroughLabel = canRecognizeStagedLearningSet(flow) ? 'Select flags' : 'Recall flags'
   const backLabel = flow.finalRecallOrigin ? 'Back to learning'
     : flow.phase === 'final-recall' ? 'Back to Final recall' : 'Back'
@@ -158,7 +158,7 @@ export function FlagLearningFlow({
       const currentId = ordered ? ordered.order[ordered.currentIndex] : flow.practice?.currentKey
       const country = stageEntries.find(entry => entry.id === currentId)
       const promptKey = ordered
-        ? `final-${ordered.mode}-${ordered.currentIndex}`
+        ? `final-${ordered.promptSequence}`
         : `${flow.phase}-${flow.practice?.round.seq}`
       const phaseLabel = ordered ? (ordered.mode === 'repair' ? 'Final recall · Repair traversal' : 'Final recall')
         : flow.phase === 'combined-practice' ? "Mix what you've learned" : 'Recall the flags'
@@ -224,7 +224,7 @@ export function FlagLearningFlow({
       content = <FinalRecallGate ready={flow.finalScopeReady} onStart={actions.startFinalRecall} onKeepPractising={actions.keepPractising} onBack={actions.back} onExit={exit} surface />
       break
     case 'complete':
-      content = <LearningComplete eyebrow="Flag Learning complete" title={learningScopeLabel} summary={setContextLabel} onDone={() => { void returnAfterEvidence(onDone) }} doneLabel={doneLabel} onRestart={actions.restart} />
+      content = <LearningComplete eyebrow="Flag Learning complete" title={learningScopeLabel} summary={setContextLabel} onDone={afterEvidence(onDone)} doneLabel={doneLabel} onRestart={actions.restart} />
       break
   }
   return (

@@ -4,6 +4,7 @@ import { useSettings } from '@/app/settings/SettingsContext'
 import type { Continent, Country } from '@/features/world-countries/data/countries'
 import { continentIdFor, getSubregionDefinition, type ContinentId, type SubregionId } from '@/features/world-countries/data/subregions'
 import { useCountryPopulation } from '@/features/world-countries/CountryPopulationContext'
+import type { LearningPresentationTrack } from '@/features/world-countries/learning/stagedLearningPlan'
 import { isWorldCountriesCountryLayerEstablished, isWorldCountriesFlagLayerEstablished } from '@/features/world-countries/learning/learningReadiness'
 import { CountryLearningFlow } from '@/features/world-countries/learning/flows/CountryLearningFlow'
 import { FlagLearningFlow } from '@/features/world-countries/learning/flows/FlagLearningFlow'
@@ -25,7 +26,7 @@ import { deriveWorldCountriesJourneyPresentation, type WorldCountriesJourneyPres
 import type { WorldCountriesTodayLearningRecommendation } from './todayPlan'
 import { deriveTodayFocus, deriveTodayHubActions, getJourneyActionLabel, type TodayHubActionDescriptor } from './todayHubModel'
 import { useTodayScopeData } from './useTodayScopeData'
-import { useTodayActivity, type JourneyLearningRun } from './useTodayActivity'
+import { useTodayActivity, type LearningRun } from './useTodayActivity'
 import { useTodayContinentCompletion } from './useTodayContinentCompletion'
 
 export type WorldCountriesTodayNavigation =
@@ -38,34 +39,39 @@ export type WorldCountriesTodayNavigation =
   | { area: 'recite' }
   | { area: 'play' }
 
-function isSameLearningRecommendation(
-  current: WorldCountriesTodayLearningRecommendation,
-  next: WorldCountriesTodayLearningRecommendation,
+const JOURNEY_TRACK: Readonly<Record<WorldCountriesTodayLearningRecommendation['track'], Exclude<LearningPresentationTrack, 'flags'>>> = {
+  'learn-countries': 'countries',
+  'learn-capitals': 'capitals',
+}
+
+function isCurrentLearningRecommendation(
+  run: LearningRun,
+  recommendation: WorldCountriesTodayLearningRecommendation,
 ): boolean {
-  return current.track === next.track
-    && current.subregionId === next.subregionId
-    && current.countryIds.length === next.countryIds.length
-    && current.countryIds.every((countryId, index) => countryId === next.countryIds[index])
+  return run.track === JOURNEY_TRACK[recommendation.track]
+    && run.subregionId === recommendation.subregionId
+    && run.countryEntries.length === recommendation.countryIds.length
+    && run.countryEntries.every((entry, index) => entry.id === recommendation.countryIds[index])
 }
 
 function createCompletionHandoff({
-  currentRecommendation,
+  run,
   nextRecommendation,
   regionLearned,
   onContinue,
   onStop,
   originatingScopeLabel,
 }: {
-  currentRecommendation: WorldCountriesTodayLearningRecommendation
+  run: LearningRun
   nextRecommendation: WorldCountriesTodayLearningRecommendation | null
   regionLearned: boolean
   onContinue: () => void
   onStop: () => void
   originatingScopeLabel: string
 }): LearningCompletionHandoff | undefined {
-  if (!nextRecommendation || isSameLearningRecommendation(currentRecommendation, nextRecommendation)) return undefined
+  if (!nextRecommendation || isCurrentLearningRecommendation(run, nextRecommendation)) return undefined
   const nextLabel = getJourneyActionLabel(nextRecommendation)
-  if (regionLearned && nextRecommendation.subregionId !== currentRecommendation.subregionId) {
+  if (regionLearned && nextRecommendation.subregionId !== run.subregionId) {
     return {
       description: `Next region: ${nextRecommendation.subregionLabel}`,
       label: `Start ${nextRecommendation.subregionLabel}`,
@@ -74,9 +80,9 @@ function createCompletionHandoff({
       onStop,
     }
   }
-  const isCountryToCapital = currentRecommendation.track === 'learn-countries'
+  const isCountryToCapital = run.track === 'countries'
     && nextRecommendation.track === 'learn-capitals'
-    && nextRecommendation.subregionId === currentRecommendation.subregionId
+    && nextRecommendation.subregionId === run.subregionId
   return isCountryToCapital
     ? { description: 'Next: add the capitals to these countries.', label: 'Add the capitals', onContinue }
     : {
@@ -157,7 +163,8 @@ export function WorldCountriesToday({
     evidenceStatus,
     continentLearningComplete,
   })
-  const learningRun = activity.kind === 'learning' && activity.run.kind !== 'flags' ? activity.run : null
+  const learningRun = activity.kind === 'learning' ? activity.run : null
+  const journeyRun = learningRun && learningRun.track !== 'flags' ? learningRun : null
 
   useEffect(() => {
     setSelectedSubregionId(current => current && scopedCountries.some(country => country.subregionId === current) ? current : null)
@@ -206,21 +213,20 @@ export function WorldCountriesToday({
     ),
   } : undefined
 
+  const launchScopedLearning = (track: LearningPresentationTrack, subregionId: SubregionId, purpose: LearningRun['purpose']) => {
+    const countryEntries = geographicOrder.countries.filter(country => country.subregionId === subregionId)
+    if (!countryEntries[0]) return
+    launchLearning({ track, purpose, subregionId, continent: countryEntries[0].continent, countryEntries })
+  }
+
   const startFlagLearning = () => {
     if (!flagLearning || evidenceStatus !== 'ready') return
-    const { subregionId, established } = flagLearning
-    launchLearning({
-      kind: 'flags',
-      subregionId,
-      continent: flagEntries[0]!.continent,
-      countryEntries: flagEntries,
-      recordCompletion: !established,
-    })
+    launchScopedLearning('flags', flagLearning.subregionId, flagLearning.established ? 'relearn' : 'curriculum')
   }
 
   const launchLearningRecommendation = (
     recommendation: WorldCountriesTodayLearningRecommendation,
-    options: { focusSubregion?: boolean; kind?: JourneyLearningRun['kind'] } = {},
+    options: { focusSubregion?: boolean } = {},
   ) => {
     const countriesById = new Map(geographicOrder.countries.map(country => [country.id, country]))
     const countryEntries = recommendation.countryIds
@@ -228,7 +234,13 @@ export function WorldCountriesToday({
       .filter((country): country is Country => Boolean(country))
     if (countryEntries.length !== recommendation.countryIds.length) return
     if (options.focusSubregion && continent) setSelectedSubregionId(recommendation.subregionId)
-    launchLearning({ kind: options.kind ?? 'curriculum', recommendation, countryEntries })
+    launchLearning({
+      track: JOURNEY_TRACK[recommendation.track],
+      purpose: 'curriculum',
+      subregionId: recommendation.subregionId,
+      continent: recommendation.continent,
+      countryEntries,
+    })
   }
 
   const startReview = () => {
@@ -254,66 +266,53 @@ export function WorldCountriesToday({
     launchLearningRecommendation(hubJourneyRecommendation)
   }
 
-  const buildRelearnRecommendation = (track: WorldCountriesTodayLearningRecommendation['track']): WorldCountriesTodayLearningRecommendation | null => {
-    if (!selectedCompletedSubregionId) return null
-    const countryEntries = geographicOrder.countries.filter(country => country.subregionId === selectedCompletedSubregionId)
-    if (countryEntries.length === 0) return null
-    return {
-      track,
-      subregionId: selectedCompletedSubregionId,
-      continent: countryEntries[0]!.continent,
-      subregionLabel: getSubregionDefinition(selectedCompletedSubregionId).label,
-      countryIds: countryEntries.map(country => country.id),
-    }
-  }
-  const launchRelearn = (track: WorldCountriesTodayLearningRecommendation['track']) => {
-    const recommendation = buildRelearnRecommendation(track)
-    if (!recommendation) return
-    launchLearningRecommendation(recommendation, { kind: 'relearn' })
-  }
-  const onRelearnCountries = selectedCompletedSubregionId ? () => launchRelearn('learn-countries') : undefined
-  const onRelearnCapitals = selectedCompletedSubregionId ? () => launchRelearn('learn-capitals') : undefined
+  const onRelearnCountries = selectedCompletedSubregionId
+    ? () => launchScopedLearning('countries', selectedCompletedSubregionId, 'relearn')
+    : undefined
+  const onRelearnCapitals = selectedCompletedSubregionId
+    ? () => launchScopedLearning('capitals', selectedCompletedSubregionId, 'relearn')
+    : undefined
   const completedLearningJourney = useMemo<WorldCountriesJourneyPresentation | null>(() => {
-    if (!learningRun || evidenceStatus !== 'ready') return null
+    if (!journeyRun || evidenceStatus !== 'ready') return null
     return deriveWorldCountriesJourneyPresentation({
-      subregionId: learningRun.recommendation.subregionId,
+      subregionId: journeyRun.subregionId,
       entries: scopedCountries,
-      learningState: learningStates.find(state => state.subregionId === learningRun.recommendation.subregionId),
+      learningState: learningStates.find(state => state.subregionId === journeyRun.subregionId),
       recallProgress: recallProgress ?? new Map(),
     })
-  }, [evidenceStatus, learningRun, learningStates, recallProgress, scopedCountries])
+  }, [evidenceStatus, journeyRun, learningStates, recallProgress, scopedCountries])
   /**
    * Whether the completed run's Continent is fully learned. Continent celebration semantics derive
    * from learning completeness, never from the run's Subregion position in the Continent order.
    */
   const completedRunContinentFullyLearned = useMemo(() => {
-    if (!learningRun) return false
-    const continentCountries = activeCountries.filter(country => country.continent === learningRun.recommendation.continent)
+    if (!journeyRun) return false
+    const continentCountries = activeCountries.filter(country => country.continent === journeyRun.continent)
     if (continentCountries.length === 0) return false
     return continentCountries.every(country => (
       learningReadinessByCountry.get(country.id) === 'COUNTRIES_AND_CAPITALS_LEARNED'
     ))
-  }, [activeCountries, learningReadinessByCountry, learningRun])
+  }, [activeCountries, learningReadinessByCountry, journeyRun])
   const finishLearning = () => {
     const nextRecommendation = plan?.curriculumRecommendation
     if (
-      learningRun
-      && selectedSubregionId === learningRun.recommendation.subregionId
-      && learningRun.kind === 'curriculum'
+      journeyRun
+      && selectedSubregionId === journeyRun.subregionId
+      && journeyRun.purpose === 'curriculum'
       && completedLearningJourney?.regionLearned
       && nextRecommendation
-      && nextRecommendation.subregionId !== learningRun.recommendation.subregionId
+      && nextRecommendation.subregionId !== journeyRun.subregionId
     ) {
       setSelectedSubregionId(null)
     }
     void returnFromLearning()
   }
   const completeLearning = () => {
-    const completedRelearnContinent = learningRun?.kind === 'relearn'
+    const completedRelearnContinent = journeyRun?.purpose === 'relearn'
       && continent
-      && learningRun.recommendation.continent === continent
+      && journeyRun.continent === continent
       && completedRunContinentFullyLearned
-      ? learningRun.recommendation.continent
+      ? journeyRun.continent
       : null
     finishLearning()
     if (completedRelearnContinent) requestContinentCompletionHandoff(completedRelearnContinent)
@@ -369,14 +368,14 @@ export function WorldCountriesToday({
     launchReview(currentOpportunity)
   }
   const plannerNextRecommendation = plan?.curriculumRecommendation ?? null
-  const continuationRecommendation = learningRun
+  const continuationRecommendation = journeyRun
     && validSelectedSubregionId
-    && learningRun.recommendation.subregionId === validSelectedSubregionId
+    && journeyRun.subregionId === validSelectedSubregionId
     ? selectedLearningRecommendation ?? plannerNextRecommendation
     : plannerNextRecommendation
-  const completionHandoff = learningRun?.kind === 'curriculum' && evidenceStatus === 'ready' && continuationRecommendation
+  const completionHandoff = journeyRun?.purpose === 'curriculum' && evidenceStatus === 'ready' && continuationRecommendation
     ? createCompletionHandoff({
-        currentRecommendation: learningRun.recommendation,
+        run: journeyRun,
         nextRecommendation: continuationRecommendation,
         regionLearned: Boolean(completedLearningJourney?.regionLearned),
         onContinue: () => launchLearningRecommendation(continuationRecommendation, {
@@ -393,14 +392,13 @@ export function WorldCountriesToday({
   const regionCompletion: LearningRegionCompletion | undefined = completedLearningJourney?.regionLearned
     ? { masteryStatus: completedLearningJourney.masteryStatus }
     : undefined
-  const completionCelebration: LearningCompletionCelebration | undefined = useMemo(() => {
-    if (!learningRun || !regionCompletion) return undefined
-    return completedRunContinentFullyLearned ? 'continent' : 'subregion'
-  }, [completedRunContinentFullyLearned, learningRun, regionCompletion])
-  const completedRegionAction: LearningCompletedRegionAction | undefined = learningRun?.kind === 'curriculum' && regionCompletion
+  const completionCelebration: LearningCompletionCelebration | undefined = regionCompletion
+    ? completedRunContinentFullyLearned ? 'continent' : 'subregion'
+    : undefined
+  const completedRegionAction: LearningCompletedRegionAction | undefined = journeyRun?.purpose === 'curriculum' && regionCompletion
     ? {
-        label: `Drill ${learningRun.recommendation.subregionLabel}`,
-        onAction: () => onNavigate({ area: 'drill', scope: { kind: 'subregion', subregionId: learningRun.recommendation.subregionId } }),
+        label: `Drill ${getSubregionDefinition(journeyRun.subregionId).label}`,
+        onAction: () => onNavigate({ area: 'drill', scope: { kind: 'subregion', subregionId: journeyRun.subregionId } }),
       }
     : undefined
   const dismissJourneySwitchPrompt = () => setJourneySwitchPrompt(null)
@@ -435,55 +433,37 @@ export function WorldCountriesToday({
     />
   }
 
-  if (activity.kind === 'learning' && activity.run.kind === 'flags') {
-    const { subregionId, continent: runContinent, countryEntries, recordCompletion } = activity.run
-    return <FlagLearningFlow
-      key={subregionId}
-      continent={runContinent}
-      subregion={subregionId}
-      entries={countryEntries}
-      activeCountries={activeCountries}
-      newItemsPerSet={settings.worldCountriesNewItemsPerSet}
-      schedulerSettings={{ sessionUnmasteredShare: settings.sessionUnmasteredShare }}
-      fuzzyMatching={settings.worldCountriesFuzzyAnswerMatching}
-      onPhaseChange={() => undefined}
-      onExit={returnFromLearning}
-      onDone={returnFromLearning}
-      doneLabel={`Back to ${continent ?? 'World'}`}
-      recordCompletion={recordCompletion}
-      recordFinalRecallEvidence
-    />
-  }
-
-  if (learningRun) {
-    const { recommendation, countryEntries } = learningRun
-    const schedulerSettings = {
-      sessionUnmasteredShare: settings.sessionUnmasteredShare,
+  if (activity.kind === 'learning') {
+    const { track, subregionId, continent: runContinent, countryEntries, purpose } = activity.run
+    const flowProps = {
+      continent: runContinent,
+      subregion: subregionId,
+      entries: countryEntries,
+      activeCountries,
+      newItemsPerSet: settings.worldCountriesNewItemsPerSet,
+      schedulerSettings: { sessionUnmasteredShare: settings.sessionUnmasteredShare },
+      fuzzyMatching: settings.worldCountriesFuzzyAnswerMatching,
+      onPhaseChange: () => undefined,
+      onExit: finishLearning,
+      onDone: completeLearning,
+      doneLabel: `Back to ${continent ?? 'World'}`,
+      recordCompletion: purpose === 'curriculum',
+      recordFinalRecallEvidence: true,
     }
-    const learningState = learningStates.find(state => state.subregionId === recommendation.subregionId)
-    const countriesEstablished = isWorldCountriesCountryLayerEstablished(countryEntries, recommendation.subregionId, learningState, recallProgress ?? new Map())
-    const LearningFlow = recommendation.track === 'learn-countries' ? CountryLearningFlow : CapitalLearningFlow
+    if (track === 'flags') return <FlagLearningFlow key={activity.launchId} {...flowProps} />
+
+    const learningState = learningStates.find(state => state.subregionId === subregionId)
+    const countriesEstablished = isWorldCountriesCountryLayerEstablished(countryEntries, subregionId, learningState, recallProgress ?? new Map())
+    const LearningFlow = track === 'countries' ? CountryLearningFlow : CapitalLearningFlow
     return <LearningFlow
-      key={`${recommendation.track}:${recommendation.subregionId}`}
-      continent={recommendation.continent}
-      subregion={recommendation.subregionId}
-      entries={countryEntries}
-      activeCountries={activeCountries}
-      newItemsPerSet={settings.worldCountriesNewItemsPerSet}
-      schedulerSettings={schedulerSettings}
+      key={activity.launchId}
+      {...flowProps}
       countriesEstablished={countriesEstablished}
       capitalsEstablished={Boolean(learningState?.capitalsLearnedAt)}
       recallProgress={recallProgress ?? new Map()}
-      fuzzyMatching={settings.worldCountriesFuzzyAnswerMatching}
-      onPhaseChange={() => undefined}
-      onExit={finishLearning}
-      onDone={completeLearning}
-      doneLabel={`Back to ${continent ?? 'World'}`}
-      completionHandoff={learningRun.kind === 'curriculum' ? completionHandoff : undefined}
+      completionHandoff={completionHandoff}
       regionCompletion={regionCompletion}
-      completedRegionAction={learningRun.kind === 'curriculum' ? completedRegionAction : undefined}
-      recordCompletion={learningRun.kind === 'curriculum'}
-      recordFinalRecallEvidence={true}
+      completedRegionAction={completedRegionAction}
       completionCelebration={completionCelebration}
     />
   }
