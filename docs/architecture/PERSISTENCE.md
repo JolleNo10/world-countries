@@ -80,16 +80,17 @@ Architecturally significant groups are:
 | World Countries | `world-countries-world-metadata`, `world-countries-continent-metadata`, `world-countries-subregion-metadata`, `world-countries-subregion-learning`, `world-countries-subregion-learning-membership`, `world-countries-recite-progress`, `world-countries-drill-preferences`, and `world-countries-journey-preference`. |
 
 Other view preferences follow their defining module and feature namespace.
-Feature-owned keys and stored shapes keep their existing contracts. The app
-loads and saves only the canonical settings fields under its standalone key.
-`masteryLatencyFactor` remains a legacy serialized compatibility field while
-`sessionUnmasteredShare` remains the active World Countries Learning scheduler
-preference. The latency field stays serialized because a pending full-data
-restore journal is validated against the exact canonical settings string.
-Persisted entity-group values are structurally normalized as strings by app
-settings, preserving unknown IDs while discarding non-strings and duplicates;
-the World Countries country-set boundary semantically validates known IDs
-before resolving effective membership.
+Feature-owned keys and stored shapes keep their existing contracts.
+The standalone settings record serializes canonical fields in this order:
+`masteryLatencyFactor`, `offlineMode`, `sessionUnmasteredShare`,
+`worldCountriesFuzzyAnswerMatching`, `worldCountriesNewItemsPerSet`,
+`worldCountriesIncludedEntityGroups`. Pending restore journal validation
+depends on the exact canonical string. `masteryLatencyFactor` defaults to
+`1.4` and stays serialized for compatibility. The active
+`sessionUnmasteredShare` defaults to `0.5`; new items per Set defaults to
+`3`. Persisted entity-group strings retain unknown IDs while normalization
+discards non-strings and duplicates. [Geography](features/world-countries/GEOGRAPHY.md)
+resolves known groups into the active population without storing resolved IDs.
 
 ## App logical data-model version
 
@@ -102,8 +103,8 @@ version evolves independently of the IndexedDB schema version owned by
 `src/core/persistence/database.ts` and the settings in
 `world-countries-settings`.
 
-The app gate completes any pending full-data restore before it reads the logical
-version or offers a registered conversion. Normal providers mount after
+The app gate opens IndexedDB and completes any pending full-data restore
+before it reads the logical version or offers a registered conversion. Normal providers mount after
 recovery and logical compatibility checks succeed. The gate advances the marker
 only after the corresponding logical migration succeeds and the strict marker
 write completes. A failure leaves the
@@ -129,50 +130,37 @@ compatibility boundary before normal application composition.
   membership. Reads accept the legacy `{ continent, subregionIds, mode,
   order }` shape and retain every valid selected Subregion across Continents.
   Invalid or missing modes fall back to `countries-capitals`.
-- World Countries atomic Drill and Today review evidence uses the existing
-  shared `attempts` store through `core/learning`. The feature constructs opaque IDs in the
-  `world-countries:<skill>:<CountryId>` namespace, where the skill is one of
-  `location-to-country`, `shape-to-country`, `country-to-capital`, or
-  `capital-to-country`. `shape-to-country` is an additional skill and is not
-  part of the core World-mastery finish line.
-  Countries + Capitals writes two atomic records when both steps are answered;
-  its mode name is not part of either ID. Capitals Drill records
-  `country-to-capital` evidence. New World Countries attempts carry feature-owned
-  `attemptType` provenance: `learning`, `review`, `strengthen`, `drill`, or
-  `legacy`; `legacy` is migration/compatibility provenance and is never
-  deliberately written by interactive activities. New recorded attempts also
-  preserve whether the interaction was recall or recognition and the local
-  calendar date at answer time.
-- World Countries Today reads retained evidence for active core targets
-  through `learning/recallHistory.ts`. Its temporal schedule, due queue,
-  delayed retry state, and checkpoints are derived/transient; no Today key,
-  schedule record, or IndexedDB version change exists. Learning milestones
-  remain owned by the existing whole-Subregion Learning flows:
-  `countriesLearnedAt` / `capitalsLearnedAt` may be established by ordinary
-  Final recall completion or by the learner's explicitly confirmed `Skip as
-  completed` action at the Final recall gate. When the skip establishes the
-  milestone it also writes one asserted atomic Learning attempt per Country;
-  the asserted attempt uses recall evidence and non-finite latency.
+- World Countries constructs `world-countries:<skill>:<CountryId>`
+  IDs for the four [Learning skills](features/world-countries/LEARNING.md#atomic-identity-and-evidence).
+  `core/learning/attempts.ts` stores their atomic records, including
+  interaction kind, learner-local date and provenance when supplied.
+  Activity names and Drill modes do not enter the stored ID. Core
+  retains unknown provenance without interpreting it during ordinary reads
+  and writes.
+- Whole-Subregion Learning flows own independent `countriesLearnedAt` and
+  `capitalsLearnedAt` milestones. Completion writes against the canonical
+  membership supplied at launch, even if Settings changes during the run.
+  Final recall attempts are independently permissioned. The explicit,
+  confirmed `Skip as completed` exception writes one successful acquisition
+  recall with non-finite latency per Country in the launched run only when the
+  flow grants its milestone. Fabricated performance evidence is outside this
+  contract. See [Learning completion](features/world-countries/LEARNING.md#sets-staged-flows-and-completion).
 - World Countries Recite progress uses the localStorage key
   `world-countries-recite-progress`. Its versioned record stores the latest
   completed outcome and timestamp independently for each `(ReciteMode,
   CountryId)` pair. Setup preferences, prompt history, incomplete sessions,
   and flattened authored/session Country sequences remain transient; Recite
   does not write the shared Drill-attempt namespace.
-- World Countries Today uses `world-countries-journey-preference` for one
-  optional stable `ContinentId`. It biases only the World curriculum
-  recommendation while that Continent has unfinished Journey Learning. The
-  preference is cleared when that Journey work is exhausted; it never changes
-  authored order, Review scheduling, Learning milestones, or per-Subregion
-  readiness. Malformed or unknown IDs are ignored.
+- `world-countries-journey-preference` holds one optional stable
+  `ContinentId` and ignores malformed or unknown IDs. This is Today's only
+  durable state. Plans, schedules, queues, retries and checkpoints remain
+  derived or transient. [Today](features/world-countries/TODAY.md#journey-and-completion)
+  owns preference application and exhaustion.
 
 ## Migration and isolation rules
 
-- A feature migration may touch only its owned keys/records plus explicitly
-  delegated shared records. Never call `localStorage.clear()` in production.
-- World Countries structural work may reset World Countries state when its
-  feature architecture allows it. Resets must preserve unrelated stored data,
-  including legacy records.
+- Follow [global storage isolation](INVARIANTS.md#identity-and-persistence)
+  during migrations and resets, including preservation of unrelated legacy records.
 - World Countries country-set policy changes are routine scope changes: the
   existing settings record stores optional group IDs only, never resolved
   Country IDs. Attempts and atomic target identities remain untouched.
@@ -183,13 +171,8 @@ compatibility boundary before normal application composition.
   back can restore their applicability; both completion dimensions still
   describe the current Country set. User-authored Country order is not part of
   that fingerprint and therefore does not invalidate completion.
-- Recite progress is mode-specific and latest-completed-run based. A completed
-  Recite run may replace a prior outcome for the same mode and Country; backing
-  out of an incomplete run cannot replace it. Recite progress is not imported
-  into Drill proficiency or Learning Readiness.
-- User-authored Country order stores stable IDs for the canonical Subregion;
-  reads project that order over the active population, and saving an active
-  projection preserves hidden IDs for later re-enablement.
+- User-authored Country order stores stable IDs. Reads and writes use the
+  active projection contract in [Geography](features/world-countries/GEOGRAPHY.md#effective-order-and-scope).
 - IndexedDB upgrade work must preserve all existing stores. Store creation is
   idempotent because users can arrive from different historical versions.
 - Ordinary attempt recording retains complete evidence. Automatic age-based
@@ -212,20 +195,25 @@ compatibility boundary before normal application composition.
   migration and the strict marker write succeed. Partial feature conversion
   remains retry-safe so the same step can resume from its last committed app
   version.
-- The app-owned logical migration `0 -> 1` invokes the World Countries
-  feature-owned provenance converter once for the complete persisted World
-  Countries model, including the current membership snapshot and all retained
-  Subregion membership-history snapshots. It rewrites only recognized
-  `world-countries:<skill>:<CountryId>` attempts, preserves valid typed rows,
-  classifies other untyped history as `legacy`, and synthesizes a missing
-  Learning row only from a persisted completion milestone. The global logical
-  model marker records successful completion; later active Country-set changes
-  do not rerun this compatibility conversion. The migration uses the existing
-  attempt object store in place, so optional attempt metadata adds no object
-  store, index, or IndexedDB version bump.
-- The exported World Countries Capital evidence reconstruction uses the same
-  strict durable writer. It reports a row as written only after persistence
-  succeeds, and remains idempotent/resumable after a partial failure.
+- The app-owned logical migration `0 -> 1` invokes the feature provenance
+  converter for the current membership snapshot and all retained
+  `history[fingerprint]` snapshots. A valid fingerprint contains canonical
+  Country IDs belonging to its Subregion. The converter touches only
+  recognized World Countries targets and preserves valid typed rows. Without
+  an existing Learning row, it reclassifies the latest matching untyped or
+  unrecognized-provenance success, excluding recognition and requiring the
+  same effective local date as the milestone and an attempt timestamp at or
+  before completion. Other rows with absent or unrecognized provenance
+  become `legacy`. Without a recoverable row, it inserts a single
+  successful untimed Learning recall at the earliest valid milestone per
+  Country/skill. Later active-population changes do not rerun conversion.
+  Optional metadata uses the existing store and indexes without a schema bump.
+- The exported Capital evidence backfill retains a separate plan/apply
+  compatibility surface. It requires a successful same-day `recall` with
+  `learning` provenance to count as already reconstructed. Other activities
+  cannot substitute for that row. Strict writes report a row only after it
+  persists. Partial conversion is idempotent and retryable without overwriting
+  earned evidence.
 
 ## Backup, import, and export
 
@@ -236,7 +224,8 @@ compatibility boundary before normal application composition.
   the earlier version-2 (mnemonics plus Subregion metadata) and mnemonic-only
   formats. The complete payload is parsed before writes begin. Settings also
   exposes order-only export/import and a reset action in the same version-3
-  JSON family; order restore/reset replaces or clears the complete saved
+  JSON family. Export returns raw saved metadata without materializing
+  canonical rows. Order restore/reset replaces or clears the complete saved
   World/Continent/Subregion metadata collections and never writes mnemonics,
   progress, attempts, or app settings.
 - World Countries owns a portable transfer envelope identified by
@@ -265,14 +254,17 @@ compatibility boundary before normal application composition.
   The app supplies only included entity groups, fuzzy matching, new items per set,
   offline mode, answer mode, and the source logical data-model version. The
   feature continues to resolve active Country membership from the stored group
-  IDs at its normal runtime boundary.
+  IDs at its normal runtime boundary. Destination-local settings outside the
+  envelope, including the legacy latency factor and scheduler share, survive
+  replacement.
   Geography order and mnemonic backups remain separate for narrower restoration
   workflows.
 - Full-data import replaces feature-owned attempts, mnemonics, raw keys, and
   the transferred preferences. `core/persistence/restoreStore.ts` verifies
   that the journal is empty, removes records matched by feature-owned
-  predicates, and inserts all supplied attempts in source order with fresh IDs. It commits
-  the attempts, mnemonics, and pending journal together. Appends and merges
+  predicates, and inserts all supplied attempts in source order with fresh IDs.
+  It commits the attempts, mnemonics, and pending journal together. Request
+  errors or synchronous failures abort the transaction. Appends and merges
   were rejected because source attempts lack globally unique event IDs.
 - IndexedDB and localStorage offer separate transaction boundaries. Unprotected
   sequential writes were rejected because interruption could leave evidence,
@@ -305,17 +297,9 @@ compatibility boundary before normal application composition.
 - `src/features/world-countries/geography/countrySet.ts`
 - `src/features/world-countries/geography/worldMetadataStore.ts`
 - `src/features/world-countries/learning/subregionLearningStore.ts`
-- `src/features/world-countries/learning/recallHistory.ts`
-- `src/features/world-countries/learning/recallProgress.ts`
+- `src/features/world-countries/learning/attemptTypeMigration.ts`
+- `src/features/world-countries/learning/capitalEvidenceBackfill.ts`
+- `src/app/settings/settings.ts`
 - `src/features/world-countries/today/journeyPreferenceStore.ts`
-- `src/features/world-countries/today/todayPlan.ts`
 - `src/features/world-countries/drill/drillPreferences.ts`
 - `src/features/world-countries/recite/reciteProgress.ts`
-
-## Historical rationale
-
-The shared learning and mnemonic persistence boundaries were decided in
-ADR 0005 and ADR 0006, and exposing the single IndexedDB owner as mandatory
-agent context in ADR 0012. Those records are archived under
-`docs/archive/adr/` and explain how the rules above came about; they do not
-restate them.

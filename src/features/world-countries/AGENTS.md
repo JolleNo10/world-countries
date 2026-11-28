@@ -2,19 +2,14 @@
 
 ## Required context — load before inspecting implementation
 
-Before inspecting or modifying implementation files in this feature, you MUST
-read `docs/architecture/features/WORLD_COUNTRIES.md`.
-
-- Load `docs/architecture/CORE.md` only for a shared learning, mnemonic, UI, or
-  storage contract.
-- Load `docs/architecture/PERSISTENCE.md` for persistence, stable IDs,
-  migration/reset, or backup/import/export.
-- Load `docs/architecture/SYSTEM.md` for public exports, app integration,
-  ownership, or cross-feature work.
-
-`docs/archive/` is frozen history and never normal task context. Enduring
-World Countries rules and the alternatives they rejected are in the feature
-architecture document above.
+Before inspecting or modifying a feature implementation, read the
+[World Countries overview](../../../docs/architecture/features/WORLD_COUNTRIES.md)
+and load the relevant capability documents it routes to. For cross-capability
+work, load the additional contracts at the boundaries being changed.
+Follow [SYSTEM.md](../../../docs/architecture/SYSTEM.md) for shared core,
+system or app integration work and
+[PERSISTENCE.md](../../../docs/architecture/PERSISTENCE.md) for durable data
+work. Use only current-state documentation.
 
 ## Scope and starting points
 
@@ -29,31 +24,9 @@ generic `common/`, or compatibility wrappers for obsolete internal paths.
 
 ## Validation
 
-Follow the risk-proportionate verification policy in the root `AGENTS.md`.
-
-- Feature root: `src/features/world-countries/`.
-- Start with the nearest relevant capability or test files in the affected
-  subdirectory, such as `today/`, `drill/`, `learning/`, `maps/`,
-  `geography/`, or `setup/`.
-- Widen to a larger World Countries slice only when the change spans that
-  slice or focused evidence is insufficient.
-- Use feature-wide tests, typecheck, lint, or build only when the change's
-  risk or blast radius materially justifies them.
-- Localized UI, styling, keyboard, or interaction changes normally need
-  focused tests and code inspection only.
-- Follow the root browser/manual verification prohibition. Never start a dev
-  server or attempt browser verification unless the user explicitly requested
-  it for the current task.
-
-```text
-npx vitest run src/features/world-countries
-npm run typecheck
-```
-
-The commands above are examples for changes whose feature-wide risk justifies
-them, not an automatic near-completion gate. Use the equivalent scoped Docker
-command from the root policy when Node/npm are unavailable; widen to the full
-repository only when the broader integration scope justifies it.
+Follow the root `AGENTS.md` for risk-proportionate verification and browser or
+manual verification policy. Anchor discovery in the owning capability and
+avoid unrelated workflow, bundled SVG or generated-data inspection.
 
 ## Known traps
 

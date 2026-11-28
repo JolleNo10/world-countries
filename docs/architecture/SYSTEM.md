@@ -12,8 +12,8 @@ next document required by the task:
 | World Countries | [features/WORLD_COUNTRIES.md](features/WORLD_COUNTRIES.md) |
 | A global rule itself | [INVARIANTS.md](INVARIANTS.md) |
 
-Do not load every linked document. A feature-local change normally needs only
-that feature document and relevant source.
+Feature-local work follows the feature overview to the relevant capability
+and source. Load additional documents only for the boundaries in scope.
 
 This layer is the only current-state authority. `docs/archive/` holds retired
 decision records and delivery specs; it is frozen history, excluded from
@@ -45,26 +45,13 @@ because they add maintenance and dependency surface to the standalone app.
 - `src/features/` owns product-domain data, rules, workflows, and feature-local
   persistence adapters.
 
-`src/app/dataMigrations/` owns one application-wide logical user-data version,
-its ordered migration registry, and the startup gate. The gate opens IndexedDB
-and completes any pending full-data restore before checking the logical version.
-`src/app/dataMigrations/fullDataRestore.ts` owns restore orchestration and
-strict localStorage recovery. Core commits the IndexedDB replacement and
-its recovery journal together.
-The startup gate blocks normal providers and learning workflows during recovery and exposes a
-retry when recovery fails. The app mounts normal providers after recovery and
-after the persisted logical model reaches `CURRENT_DATA_MODEL_VERSION`.
-During a live restore App unmounts World Countries and its layout before
-replacement. A completed restore requires a reload so Home and all providers
-initialize from restored data.
-Registry entries may call feature-owned converters through feature root
-barrels. World Countries owns the semantics of its conversions. Future
-conversions extend the same application registry.
-Per-feature startup gates and version flags were rejected because they duplicate
-orchestration, allow mixed logical models in one running app, and repeat costly
-compatibility work during ordinary feature entry. This logical version is
-separate from IndexedDB schema initialization and upgrades, which remain owned
-by `core/persistence/database.ts`.
+`src/app/dataMigrations/` owns startup gating and the app migration registry.
+It completes pending restores before checking logical compatibility. Registry
+entries call feature-owned converters through feature root barrels. App
+composition blocks normal providers during recovery, offers retry, and
+unmounts World Countries and its layout during live replacement. Restart
+reinitializes providers from restored state. The recovery, version and
+transaction rules live in [Persistence](PERSISTENCE.md).
 
 `PageLayout` provides a standard fixed-center layout with optional side rails
 and one transient expanded-center presentation. In standard presentation the
@@ -115,8 +102,8 @@ flowchart LR
     Features --> Core
 ```
 
-`core/` must not import `app/` or feature modules. World Countries
-uses three narrow app-owned integration contracts, `SettingsContext`,
+The [global dependency rules](INVARIANTS.md#dependency-and-ownership) apply.
+World Countries uses three narrow app-owned integration contracts, `SettingsContext`,
 `PageLayoutContext`, and `Overlay`. Treat these as explicit exceptions to the
 primary direction. Do not add another feature-to-app edge without reviewing
 the ownership boundary here and in the affected feature document.
@@ -127,10 +114,7 @@ the ownership boundary here and in the affected feature document.
 | --- | --- | --- |
 | `world-countries/` | Geography data, maps, mnemonics, learning, and workflows | `@/features/world-countries` |
 
-External consumers import a feature through its barrel. Internal code imports
-directly from the owning module. Keep barrels small and add exports only for a
-demonstrated external consumer. Architecture checks prohibit sibling-feature
-imports.
+Inside the feature, import directly from the owning module.
 
 ## Decision and escalation rules
 
@@ -157,11 +141,3 @@ imports.
 - `src/core/mnemonics/index.ts`
 - `src/core/persistence/database.ts`
 - `src/features/*/index.ts`
-
-## Historical rationale
-
-The package-by-feature and composition boundaries were decided in ADR 0001 and
-ADR 0002; the documentation and context-loading model in ADR 0012, ADR 0021,
-and ADR 0034. Those records are archived under `docs/archive/adr/` and are
-history, not current authority. Read one only to understand how a rule came
-about, never to establish what is true now.

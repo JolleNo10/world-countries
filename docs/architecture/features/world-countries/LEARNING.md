@@ -1,0 +1,184 @@
+# World Countries Learning and recall
+
+Start with the [feature overview](../WORLD_COUNTRIES.md). [Today](TODAY.md)
+owns queue eligibility and hub planning. [Persistence](../../PERSISTENCE.md)
+owns stored identities, migration and compatibility.
+
+## Atomic identity and evidence
+
+The core recall skills are `location-to-country` and `country-to-capital`.
+`shape-to-country` and `capital-to-country` are additional skills outside
+the core World-mastery finish line. A stable Country and skill identify an
+atomic target. Mode labels, source SVG IDs and activity names do not identify
+targets. A multi-skill run records each answered atomic prompt independently.
+
+Learning constructs opaque recall IDs for core and interprets retained
+evidence. New feature evidence distinguishes `recall` from `recognition`
+and records the learner-local date at answer time. Histories may contain
+missing or unknown evidence kinds and provenance. Preserve those values
+until the evaluator interprets them. Casting old records to current writer
+types would misstate their provenance.
+
+- `learning` evidence is guided acquisition or reacquisition for the core
+  skills. It can establish the Learned floor, supplies no mastery dates and
+  cannot advance or lower performance-derived proficiency. Learning-only
+  failures are filtered out before calculating performance lapses.
+- `review`, `strengthen` and `drill` are performance evidence and can
+  advance a target independently of guided Learning.
+- Without explicit Learning provenance, the first legacy effective-local-day
+  cluster is acquisition-equivalent for core skills. Later clusters use
+  performance interpretation. Once explicit Learning exists, all Legacy,
+  untyped and unknown rows use performance interpretation. Consuming a
+  second acquisition cluster would suppress genuine retained performance.
+  Additional skills retain performance interpretation for legacy evidence.
+- `legacy` records migration uncertainty and is reserved for compatibility. Guessing whether historical
+  evidence was Review, Strengthen or Drill would invent distinctions with
+  identical proficiency effect.
+
+Grouped recall history and its atomic projections form a coherent
+`RecallSnapshot` for an active population and evidence revision. The same
+evaluator supplies optional diagnostic traces of classification and projected
+status. Independent derivations would repeat history processing and could
+disagree. Persisted proficiency caches would compete with retained evidence.
+Subregion milestones publish their own feature-local revision.
+
+## Performance projection and spacing
+
+Learned is the floor. Weak requires a performance failure. Developing and
+Strong reflect performance progression beyond Learned. The mastery finish
+line is successful, qualifying explicit performance recall on three distinct
+learner-local dates after the applicable failure boundary. Recognition and
+missing or unknown kinds cannot supply those dates. `hasEverMastered` tracks
+historical qualification even when current proficiency drops.
+
+An isolated failure drops one band from Mastered to Strong. A same-day
+retry remains Strong. The first later qualifying explicit recall date restores
+Mastered. Another processed failure before recovery cancels that acceleration
+and restores normal three-date post-failure progression. Later Learning does
+not alter that timeline. Deriving Weak from a milestone would treat newly
+taught items as failed recall and add a competing status authority.
+
+Review spacing derives from the same retained history. The interval ladder is
+`1, 3, 7, 14, 30, 60` days. Clean typed-recall days advance it. An isolated
+lapse regresses one level and repeated difficulty regresses two. Multiple
+attempts on one local date count as one event in the spacing projection.
+Two clean recall days clear difficulty. Persisting a schedule, difficulty
+flag or `nextReviewAt` would let the derived schedule drift from evidence.
+Today uses the schedule's reason in aggregate and per-prompt explanations.
+
+## Readiness, established layers and progress
+
+Durable readiness projects independent `countriesLearnedAt` and
+`capitalsLearnedAt` milestones for the applicable membership into
+`NOT_LEARNED`, `COUNTRIES_LEARNED` and
+`COUNTRIES_AND_CAPITALS_LEARNED`. An early Capitals fact survives without
+creating a Capitals-only readiness state. Countries are the foundation.
+Completing Capitals never clears or fabricates Countries evidence or
+completion. Standalone Capital Learning can still run at its intended
+non-Today entry points.
+
+The established-layer projection accepts a matching durable milestone or
+historical mastery of the corresponding core skill for **every** active
+Country of the scope. For Today, Countries establishment unlocks the Capital
+recommendation and a layer's establishment gates that layer's Review.
+Introduction, partial practice and incidental work on the other skill are
+insufficient. Historical qualification sets no milestone. Later failures
+change current proficiency and Review urgency while curriculum remains
+established. Drill setup has a separate display-only Countries readiness
+bridge when all active Countries have current Location → Country
+proficiency of Developing or better. That bridge writes neither milestone
+nor evidence and has no Today planning authority.
+
+One Country status model drives Home, Drill setup, Practice setup and Drill
+results. Per-activity ladders were rejected because the same status would
+mean different things across surfaces. The primary status gates recall
+health until both layers are established. The status map uses neutral
+Not learned and diagonal Countries learned presentation until the handoff,
+including during active Capital Learning. After handoff, Country recall
+drives polygon fill and Capital recall drives the inward edge on the same
+geometry. Both use Learned, Weak, Developing, Strong and Mastered. The
+internal two-layer milestone adds no third Learning pattern or display mode.
+See [UI](UI.md) for legend and accessible presentation.
+
+Per-skill distributions gate each track against its own layer when readiness
+is supplied. Below that layer the track reports `NOT_LEARNED`. Drill
+setup deliberately omits readiness gating for the distributions so that
+recorded progress remains visible. Complete-Country recall status is
+conjunctive across the two skills. The highest reached rung supplies scope
+status, in order: Not learned, Countries learned, Learned, Weak, Developing,
+Strong, Mastered. The first three are milestones without percentages or rung
+promotion. A fully reached recall rung below Mastered promotes to the next
+at 0%. A reached share never rounds down to 0%. Always headlining Mastered
+hid intermediate progress, while using the weaker of the atomic tracks for
+this rung described no actual set of Countries.
+
+The primary mastery percentage, where shown, is the strict minimum of the
+current Country and Capital mastered ratios over the active population.
+The fully mastered Country count is the strict overlap of the two mastered
+sets, which can be smaller. Separate atomic distributions may show Mastered
+segments even when no Country is Mastered on both tracks. A progress surface
+may pass the scope rung to the shared summary in place of its default mastery
+headline. Drill setup centers scope and launch rather than a mastery summary.
+
+## Sets, staged flows and completion
+
+Country and Capital Learning share the pure staged flow model and
+`useStagedLearningFlow` lifecycle. The track owns its presentation and
+determines whether the Country-only Find stage is available. Parallel models
+or lifecycle implementations would let common pedagogy and completion drift.
+
+The maximum new items per Set is captured at multi-Subregion launch and
+applied independently to each Subregion. Partition committed effective
+Country order into bounded Sets without a one-item tail. Country Learning
+uses Meet, Find and typed Recall. Capital Learning uses Meet and typed Recall.
+After the second and later Sets, cumulative Mix/Combined practice precedes
+the next Set. A multi-Set run requires full-scope Combined practice before
+Final recall. A one-Set scope has no duplicate Combined stage. An authoring
+draft can override the rail/map preview, but session scope and restart use
+committed run order.
+
+Every temporary Location, typed Practice or Combined scope starts a fresh
+scheduler session through the shared round scheduler. Learning passes actual
+latency and a non-limiting acquisition threshold. `sessionUnmasteredShare`
+is active. Sharing the legacy application latency factor would transfer
+acquisition timing policy away from the feature. Temporary stages never write
+evidence or milestones and are not persisted.
+
+Whole-scope ordered Final recall requires a clean pass with repair. Normal
+forward action after the final practice checkpoint starts it directly. Back
+and resume may reach the Final recall gate, which offers explicit confirmed
+`Skip as completed`. Run completion is attributed to the launched membership,
+not live Settings. A proficiency launch freezes its scope and cannot grant a
+partial Subregion milestone.
+
+| Run | Answered Final recall evidence | Milestone permission |
+| --- | --- | --- |
+| Curriculum | One `recall` attempt per answered prompt with `learning` provenance when enabled | Owning layer over launched Subregion membership |
+| Today Relearn | Same acquisition evidence from answered prompts | Keeps existing completion and writes no milestone |
+| Temporary proficiency scope | Uses the flow's evidence permission independently of completion | No Subregion milestone |
+
+Confirmed skip asserts one successful `learning`-provenance `recall`
+attempt per launched Country with non-finite latency only when it establishes
+a permitted milestone. A skip that writes no milestone asserts no evidence.
+Ordinary milestone writes do not synthesize answers. Repetition in
+Meet, Find, Recall or Mix is evidence-free because it would make a single
+acquisition session drive performance proficiency. Historical reconstruction
+is a separate [storage compatibility contract](../../PERSISTENCE.md#migration-and-isolation-rules).
+
+## Source anchors
+
+- `src/features/world-countries/learning/recallTargets.ts`
+- `src/features/world-countries/learning/recallHistory.ts`
+- `src/features/world-countries/learning/recallMastery.ts`
+- `src/features/world-countries/learning/recallProgress.ts`
+- `src/features/world-countries/learning/reviewSchedule.ts`
+- `src/features/world-countries/learning/learningReadiness.ts`
+- `src/features/world-countries/learning/scopeProgress.ts`
+- `src/features/world-countries/learning/scopeStatus.ts`
+- `src/features/world-countries/learning/countryStatusMap.ts`
+- `src/features/world-countries/learning/stagedLearningPlan.ts`
+- `src/features/world-countries/learning/stagedLearningFlow.ts`
+- `src/features/world-countries/learning/schedulerLearningSession.ts`
+- `src/features/world-countries/learning/orderedRecallSession.ts`
+- `src/features/world-countries/learning/finalRecallEvidence.ts`
+- `src/features/world-countries/learning/flows/useStagedLearningFlow.ts`

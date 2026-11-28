@@ -13,8 +13,8 @@ architecture document.
 - Feature-domain semantics such as Country and Subregion stay in the owning
   feature.
 - A feature may depend on `core/`. Sibling-feature imports are prohibited.
-  The documented settings and layout contracts are explicit app integration
-  seams. Feature rules stay in the feature.
+  The [app integration seams](SYSTEM.md#top-level-ownership) are explicit
+  exceptions. Changes to them require system and feature architecture review.
 - External consumers use a feature's root `index.ts` public boundary where one
   exists. Feature internals do not become public without a concrete external
   consumer.
@@ -52,16 +52,3 @@ architecture document.
   document; repository-wide invariants belong here. Ordinary implementation
   choices do not require architecture documentation. A durable rule that lives
   only in an issue, chat, or historical record will be lost to future agents.
-
-## Clarifications
-
-The current feature-to-app integration seams are settings, page-layout rail or
-header publication, and shared overlay presentation. Changes to those seams
-require [SYSTEM.md](SYSTEM.md) plus the affected feature architecture; they are
-not candidates for generic `core/` merely because several features use them.
-
-## Historical rationale
-
-This invariant set grew out of ADR 0012 and its refinements ADR 0021 and
-ADR 0034, archived under `docs/archive/adr/`. This document is canonical; the
-records are history.

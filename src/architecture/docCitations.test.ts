@@ -14,6 +14,15 @@ import {
 } from './docCitations'
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url))
+const worldCountriesOverview = 'docs/architecture/features/WORLD_COUNTRIES.md'
+const worldCountriesCapabilities = [
+  'docs/architecture/features/world-countries/GEOGRAPHY.md',
+  'docs/architecture/features/world-countries/LEARNING.md',
+  'docs/architecture/features/world-countries/TODAY.md',
+  'docs/architecture/features/world-countries/ACTIVITIES.md',
+  'docs/architecture/features/world-countries/MAPS.md',
+  'docs/architecture/features/world-countries/UI.md',
+]
 
 describe('current-state documentation citations', () => {
   it('keeps every source path cited by current-state docs pointing at real source', () => {
@@ -25,9 +34,20 @@ describe('current-state documentation citations', () => {
 
     expect(docs).toContain('docs/architecture/SYSTEM.md')
     expect(docs).toContain('docs/architecture/INVARIANTS.md')
-    expect(docs).toContain('docs/architecture/features/WORLD_COUNTRIES.md')
+    expect(docs).toContain('docs/architecture/CORE.md')
+    expect(docs).toContain('docs/architecture/PERSISTENCE.md')
+    expect(docs).toContain(worldCountriesOverview)
+    for (const capability of worldCountriesCapabilities) expect(docs).toContain(capability)
     expect(docs).toContain('src/features/world-countries/AGENTS.md')
     expect(docs.filter(doc => doc.startsWith(archiveRoot))).toEqual([])
+  })
+
+  it('routes the World Countries overview to every capability document', () => {
+    const overview = collectCurrentStateDocs(repoRoot).find(doc => doc.path === worldCountriesOverview)
+    if (!overview) throw new Error(`Missing feature overview: ${worldCountriesOverview}`)
+
+    const destinations = extractDocLinks(overview).map(link => link.target)
+    for (const capability of worldCountriesCapabilities) expect(destinations).toContain(capability)
   })
 
   it('cites enough source to be a meaningful guard', () => {

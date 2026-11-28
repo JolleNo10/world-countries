@@ -51,7 +51,7 @@ World Countries.
 ## Decision rules
 
 - Feature adapters translate domain IDs to `RecallItemId` or
-  `MnemonicTargetId`; core treats those strings as opaque.
+  `MnemonicTargetId`. Core treats those strings as opaque.
 - Atomic learning evidence may be shared. Feature milestones, workflow phases,
   and instructional policy stay feature-local.
 - `core/learning/attempts.ts` is the canonical evidence persistence API. It
@@ -62,14 +62,9 @@ World Countries.
 - `getMnemonicsOrThrow` uses the shared IndexedDB connection and propagates
   unavailable storage and read failures. `getMnemonics` remains best-effort
   and returns an empty list on failure.
-- `core/persistence/restoreStore.ts` accepts validated records, predicates for
-  the caller's opaque identities, and app-supplied storage writes. It checks for a pending restore,
-  replaces matching records, inserts the complete attempt history in input order,
-  and commits the journal in the same transaction.
-  Request errors and synchronous failures abort the replacement. Core exposes
-  strict journal read and deletion operations. The app validates the journal,
-  applies strict localStorage writes, and clears the journal after the writes
-  succeed.
+- `core/persistence/restoreStore.ts` uses validated records, opaque identity
+  predicates and app-supplied storage writes. The replacement and recovery
+  contract belongs to [Persistence](PERSISTENCE.md#backup-import-and-export).
 - World Countries owns its proficiency policy, progress models, geographic
   scope aggregation and long-term review scheduling. Core owns domain-neutral
   evidence contracts and persistence. Retaining generic mastery and scheduling
@@ -110,20 +105,10 @@ The database module owns only domain-neutral connection and schema lifecycle.
 An evidence store owning the database, mnemonic schema, and recovery workflow
 was rejected because those responsibilities have independent consumers.
 
-## Invariants
-
-- No `core/` import from `app/` or `features/`.
-- Core identities are opaque strings; feature meaning is not parsed in core.
-- Scope progress is derived from atomic item evidence rather than separate
-  scope attempts.
-- The shared learning layer preserves evidence metadata without interpreting
-  feature concepts such as Country, Capital, activity provenance, or
-  feature-specific mastery. The shared `Attempt` contract may carry optional
-  opaque `attemptType?: string` metadata; feature-specific attempt types stay
-  in the owning feature.
-- Shared mnemonic records have generic fields; feature-specific metadata may
-  pass through but is interpreted only by feature adapters.
-- Existing shared APIs are expanded only for a concrete cross-feature need.
+Scope progress derives from atomic evidence rather than separate scope
+attempts. Generic mnemonic records may carry feature metadata, which only
+feature adapters interpret. See [global invariants](INVARIANTS.md) for
+dependency and identity rules.
 
 ## Source anchors
 
@@ -138,9 +123,3 @@ was rejected because those responsibilities have independent consumers.
 - `src/core/mnemonics/mnemonicStore.ts`
 - `src/core/storage.ts`
 - `src/core/ui/`
-
-## Historical rationale
-
-The shared-learning boundary was decided in ADR 0005 and the shared mnemonic
-boundary in ADR 0006, both archived under `docs/archive/adr/`. The rules above
-are authoritative; the records only explain how they came about.

@@ -11,9 +11,8 @@ Follow the applicable nested `AGENTS.md` before modifying a feature.
 
 `docs/architecture/` is the authoritative description of the system as it
 exists now. Start at `docs/architecture/SYSTEM.md`: its **Agent loading**
-section routes each kind of task to the smallest relevant document, and every
-architecture document repeats that routing for its own area. The routing table
-is deliberately not copied here — one copy cannot drift.
+section routes each kind of task to the smallest relevant document, and the
+feature overview routes to the relevant capability documents.
 
 Load only what the task needs and stop once the change can be made safely. Do
 not scan sibling features unless the task crosses a feature boundary.
@@ -21,27 +20,7 @@ not scan sibling features unless the task crosses a feature boundary.
 Record mistakes in `MISTAKES.md`: what happened, the root cause, and the
 prevention.
 
-### Global invariants
-
-- `src/core/` contains feature-independent abstractions and must not import
-  `src/app/` or `src/features/`.
-- `src/app/` owns high-level composition. Feature-domain rules stay in their
-  feature; existing settings/layout integration seams do not transfer
-  ownership to `app/`.
-- External consumers use feature root barrels where defined. Keep public
-  surfaces small.
-- Feature persistence must not modify unrelated feature state. The
-  `world-countries` IndexedDB connection and schema version have one owner,
-  `src/core/persistence/database.ts`. Deploy on a dedicated browser origin and
-  transfer data from Memo explicitly.
-- Stable domain IDs are feature-owned; never infer them from labels, array
-  positions, or asset IDs.
-- Shared mnemonic infrastructure treats feature-defined target IDs as opaque.
-- When an architectural boundary or invariant changes, update the affected
-  current-state architecture document in the same change.
-
-`docs/architecture/INVARIANTS.md` is canonical and records the clarifications
-and current exceptions.
+Follow the global rules in `docs/architecture/INVARIANTS.md`.
 
 ## Runtime and verification
 

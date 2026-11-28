@@ -1,0 +1,110 @@
+# World Countries shared UI
+
+Start with the [feature overview](../WORLD_COUNTRIES.md). [System](../../SYSTEM.md#top-level-ownership)
+owns PageLayout geometry, [Maps](MAPS.md) owns the SVG and camera, and
+[Learning](LEARNING.md#readiness-established-layers-and-progress) owns status
+and proficiency meanings.
+
+## Rails and map activities
+
+App PageLayout owns layout geometry and responsive presentation. World
+Countries workflows own semantic rail slots. Standard map activity uses
+the left rail for geographic context and the right rail for workflow status
+and tools. The center carries the map, immediate cue and interaction. World
+Countries publishes no `useLayoutHeader` content. Local titles and
+navigation replace the duplicated app-level feature header, which repeated
+titles and navigation and shifted common map placement between screens.
+
+Active Drill, Practice, Recite, Today Review and map-backed Learning use
+one feature-local task/activity presentation seam. Workflows provide direction
+when useful, a single task cue, compact hidden-rail context and meaningful
+progress. Setup, overview, readiness and completion own their own
+presentation. One task and answer-kind treatment serve both the surface and
+dock. A repeated answer-kind badge duplicates the task. Country- and
+Capital-answer treatments stay consistent across workflows and distinct from
+setup, progress, status and result palettes.
+
+`MapSurface` owns the feature's expand/collapse control, lightweight task
+context, optional map metadata, relative feedback overlay and dock placement.
+It publishes transient expanded-center state through PageLayout and keeps
+the map and task interaction mounted. A workflow-local breakout would
+duplicate layout ownership. Expansion resets on unmount or below the desktop
+breakpoint. Expanded layout reserves the entire task row and contains the
+SVG in the remaining slot. It promotes essential task context and optional
+compact progress without rebuilding the rails or creating a second title.
+Drill promotes run position and step progress into that context. Neighbours
+keeps task progress, map and answer/checkpoint dock without a secondary
+workflow companion.
+
+The dock provides navigation, checkpoints, forms, hints and completion
+actions. Checkpoint and completion status and actions stay together. Typed
+Practice, Final recall and typed Drill keep answer entry below the map to
+avoid obscuring labels. Review traversal can overlay the map, and location
+click or multiple choice can attach below it. Desktop overlays fall back to
+normal flow on smaller screens. Activity owners decide which state and
+controls to supply.
+
+Learning keeps the context rail registered across walkthrough, practice and
+Final recall. Walkthrough gives authoring and mnemonic support, with full
+order and Set context. Active phases retain quiet, read-only orientation.
+Set-local phases emphasize the current Set, distinguish preceding and
+upcoming items, and retain the full sequence. The walkthrough map uses
+full-order labels while the active Set is the unmuted working scope. Combined phases show the
+cumulative population and Final recall shows the complete scope. Only
+multi-Set runs need Set numbering. Scheduler progress uses task context
+rather than duplicating the rail. The author's draft and committed sequence
+contract belongs to [Geography](GEOGRAPHY.md#contextual-authoring).
+
+## Status surfaces
+
+Home and Drill setup share one map surface/header, scope title, optional
+qualifier and status legend. The dock owns primary workflow actions. Drill
+settings stay in the rails. Separate setup composition was rejected because
+it displaced the map and relegated the primary action. Use the shared
+learning-complete predicate for legend composition and accessible Country
+descriptions. Learning shows Not learned, Countries learned with a real
+diagonal swatch, and Learned. Recall health shows Weak, Developing, Strong
+and Mastered. Progress may show separate Country and Capital tracks, in
+that order, alongside its conjunctive Country status.
+
+## Typed answers and accessibility
+
+`WorldCountriesTypedAnswer` owns prompt-scoped input and feedback. The
+provided prompt key clears stale value and feedback. An explicit accessible
+label describes the answer separately from visual placeholder text. Enter,
+Check and native submit share one deduplicated path and reject blank answers.
+
+Exact, fuzzy, incorrect and revealed feedback use the shared centered
+map-relative overlay. The dock owns answer entry and answerable-state
+actions, including workflow-owned Review delayed-retry Skip and Recite
+Reveal / Skip. Exact feedback lasts **500 ms**. Incorrect and revealed
+feedback lasts **1800 ms**. Resolved prompts advance after the relevant
+dwell without a generic Continue/Next action. [Recite](ACTIVITIES.md#recite)
+retains its incorrect-answer retry exception.
+
+By default, accepted fuzzy feedback enters inline spelling practice that
+requires two consecutive exact spellings. Focus moves to the spelling input
+and then to Continue when remediation completes. Remediation writes no
+evidence. Workflow owners provide classification, disclosure, evidence,
+advancement and repair. Multi-answer Practice reuses the feedback lifecycle
+while owning repeated-answer state.
+
+Learning Review arrows traverse only and stop at boundaries. Safe Enter
+targets the single visible primary action in non-editing states. Native
+controls keep their own key behavior. Workflow shortcuts are suppressed for
+modifiers, repeated keys, editable controls, overlays, unavailable or
+disabled actions and timer-owned feedback. Ready/gate status uses polite
+accessible semantics and focuses the primary action after transition.
+
+## Source anchors
+
+- `src/app/layout/PageLayoutContext.tsx`
+- `src/features/world-countries/ui/MapSurface.tsx`
+- `src/features/world-countries/ui/TaskDockMessage.tsx`
+- `src/features/world-countries/ui/GeographySelectionRail.tsx`
+- `src/features/world-countries/ui/WorldCountriesMapHeader.tsx`
+- `src/features/world-countries/ui/WorldCountriesTypedAnswer.tsx`
+- `src/features/world-countries/ui/WorldCountriesAnswerFeedback.tsx`
+- `src/features/world-countries/ui/WorldCountriesAnswerSemantics.ts`
+- `src/features/world-countries/learning/flows/GuidedLearningRails.tsx`
+- `src/features/world-countries/learning/flows/LearningMapSurface.tsx`

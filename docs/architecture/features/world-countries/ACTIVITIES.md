@@ -1,0 +1,110 @@
+# World Countries Playground activities
+
+Start with the [feature overview](../WORLD_COUNTRIES.md). See [Geography](GEOGRAPHY.md)
+for scope and order, [Learning](LEARNING.md) for skill and proficiency meanings,
+and [UI](UI.md) for shared answer handling.
+
+## Setup and launch
+
+Playground selects the activity before setup. `WorldCountriesDrill` coordinates
+recorded Drill and fixed non-recording Practice setup, active runs and results.
+Practice owns its execution. Drill setup and active recall are separate phases.
+
+The shared Geography selection rail uses stable World-wide Subregion IDs.
+The open Continent is transient navigation. World rows derive unchecked,
+mixed or checked state from selected Subregions. The World rail and summary
+own selection, and the World map navigates. Drill remembers its configured
+selection under the [persistence contract](../../PERSISTENCE.md#stable-identities).
+Recite setup remains transient.
+
+Geography and proficiency are mutually exclusive **launch sources**. One
+explicit Countries control selects the active source. Each source retains its
+own selection across source changes, and only the active source contributes
+membership. Clearing the inactive source would discard work and could write
+that loss to Drill preferences. The switch belongs alongside mode and order.
+Putting it in the geography rail would duplicate the picker or hide navigation.
+
+Proficiency searches the currently open setup breadth, World or Continent.
+A separate breadth picker would duplicate geography navigation. Weak and
+Developing scope uses the worst relevant skill health for the selected mode
+or activity, after both Learning layers are complete. Proficiency selections
+and resolved membership are transient. Geography-backed Drill, Practice and
+guided Learning can span Continents. Ordered launches use effective World
+hierarchy order. Guided Learning delegates with the active Continent of each
+selected Subregion. Once launched, membership and queues are snapshots.
+Later settings, evidence, or geography changes apply only to subsequent runs.
+Random versus ordered Drill scheduling is separate from authored order.
+
+## Drill and Practice
+
+Recorded Drill has exactly Countries + Capitals, Countries and Capitals.
+Only Location → Country and Country → Capital write Drill evidence. In
+Countries + Capitals, each answered step writes its own atomic skill record.
+Recording Shape → Country or Capital → Country as peer Drill modes would
+misrepresent progress toward the core finish line. Active Drill hides progress
+treatments during recall and restores them in feedback.
+
+Fixed non-recording Practice offers Locate Countries, Countries from
+Capitals, Capital Practice and Country from Shape, including the map-backed
+Learn & Practise path. Countries from Capitals supports typed and map-click
+answers to the same prompt. A separate Locate Capitals mode would duplicate
+the skill. Country from Shape fits isolated source geometry, then incorrect
+feedback reveals the active Subregion and highlights the target on the same map.
+Practice and Quiz keep answers, progress, accuracy, retries and results
+transient. They write no evidence, milestones, Drill progress or activity
+history.
+
+## Quiz
+
+Capitals randomizes Country → Capital. Countries from Capitals randomizes
+Capital → Country. Both use the finite purpose-neutral Country/skill recall
+cursor. Setup, membership/order, score, miss review, Retry missed, New quiz
+and Change setup belong to the mounted Quiz. The cursor owns no evidence,
+persistence, rails or maps.
+
+Neighbours has a Practice-owned multi-answer session because one target
+accepts multiple Countries. The shared World-wide Subregion scope supplies
+candidates. The canonical land-border graph filtered by active population
+supplies required answers. Launch snapshots unique targets, Country records
+and effective neighbours. Found progress, hints, reveal and secondary review
+belong to session tools. The checkpoint dock summarizes resolved neighbours
+and exposes the sole explicit advancement. No completion timer advances it.
+
+## Recite
+
+Recite has exactly three ordered typed modes: Countries, Countries + Capitals
+and Countries from Capitals. Launch snapshots effective Subregion and Country
+order, mode and map assistance. Only prompt controls advance the run.
+A multi-Continent run follows the current Country's Continent on the
+non-interactive map and read-only rail, preserving effective hierarchy order.
+
+- `recalled`: every required prompt correct on first submission.
+- `recovered`: a retry was needed, with no reveal.
+- `revealed`: any required prompt used Reveal / Skip.
+- `unrecited`: no persisted outcome.
+
+Multi-prompt Countries use the worst outcome. Current-run status supersedes
+history during a run. Only completed runs replace outcomes, independently per
+mode and Country. Countries setup projects the stronger of latest Countries
+and Countries + Capitals outcomes, while the other modes remain isolated.
+A latest-outcome record lets setup status survive restart without accumulating
+run history. Reusing Drill evidence would give ordered practice unintended
+proficiency and scheduling effects. Recite writes no Learning milestones,
+readiness, Drill or Maintenance evidence.
+
+An incorrect answer hides the expected answer and refocuses the same prompt
+after the correction dwell. Reveal / Skip resolves and advances after that
+dwell. The [shared UI contract](UI.md#typed-answers-and-accessibility) owns
+feedback timing and interaction guards.
+
+## Source anchors
+
+- `src/features/world-countries/drill/WorldCountriesDrill.tsx`
+- `src/features/world-countries/drill/DrillSetup.tsx`
+- `src/features/world-countries/drill/drillSessionLaunch.ts`
+- `src/features/world-countries/drill/drillProficiencyScope.ts`
+- `src/features/world-countries/practice/PracticeSession.tsx`
+- `src/features/world-countries/practice/WorldCountriesQuiz.tsx`
+- `src/features/world-countries/learning/recallSession.ts`
+- `src/features/world-countries/recite/WorldCountriesRecite.tsx`
+- `src/features/world-countries/recite/reciteSession.ts`
