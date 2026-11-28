@@ -5,6 +5,7 @@ import type { AttemptEntry } from '@/core/learning'
 import { deriveRecallProgress, deriveRecallSnapshot } from '@/features/world-countries/learning/recallProgress'
 import { recallTargetIdFor, CORE_RECALL_SKILLS, type CoreRecallSkill } from '@/features/world-countries/learning/recallTargets'
 import { buildWorldCountriesTodayPlan, type WorldCountriesTodayPlanInput } from './todayPlan'
+import { createWorldCountriesEstablishedLearningReadinessByCountry } from '@/features/world-countries/learning/learningReadiness'
 
 const TEST_NOW = Date.UTC(2026, 7, 19, 12)
 const TEST_LOCAL_DATE = '2026-08-19'
@@ -18,7 +19,8 @@ function planForHistory({
     countryIds: input.activeCountries.map(country => country.id),
     skills: CORE_RECALL_SKILLS,
   }, history)
-  return buildWorldCountriesTodayPlan({ ...input, recallSnapshot })
+  const establishedReadinessByCountry = createWorldCountriesEstablishedLearningReadinessByCountry(input.activeCountries, input.learningStates ?? [], recallSnapshot.progress)
+  return buildWorldCountriesTodayPlan({ ...input, recallSnapshot, establishedReadinessByCountry })
 }
 
 function deriveTestHistory(

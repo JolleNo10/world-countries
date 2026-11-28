@@ -1,5 +1,4 @@
-// Required architecture before modification:
-// docs/architecture/features/WORLD_COUNTRIES.md
+// Architecture entry point: docs/architecture/features/WORLD_COUNTRIES.md routes agents to the relevant capability documents.
 
 export { WorldCountries } from './WorldCountries'
 export {

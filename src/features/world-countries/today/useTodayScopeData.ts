@@ -108,6 +108,13 @@ export function useTodayScopeData({
     }
     return snapshot
   }, [continent, readyEvidence, recallConfig])
+  const recallProgress = recallSnapshot?.progress ?? null
+  const learningReadinessByCountry = useMemo(
+    () => createWorldCountriesEstablishedLearningReadinessByCountry(
+      scopedCountries, learningStates, recallProgress ?? new Map(),
+    ),
+    [learningStates, recallProgress, scopedCountries],
+  )
   const worldJourneyPreference = continent ? null : preferredJourneyContinent
   const plan = useMemo<WorldCountriesTodayPlan | null>(() => {
     if (!recallSnapshot) return null
@@ -115,6 +122,7 @@ export function useTodayScopeData({
     const todayPlan = buildWorldCountriesTodayPlan({
       activeCountries: scopedCountries,
       recallSnapshot,
+      establishedReadinessByCountry: learningReadinessByCountry,
       learningStates,
       effectiveCountries: geographicOrder.countries,
       effectiveSubregionIds: geographicOrder.subregionIds,
@@ -130,16 +138,7 @@ export function useTodayScopeData({
       })
     }
     return todayPlan
-  }, [continent, geographicOrder, learningStates, recallSnapshot, scopedCountries, worldJourneyPreference])
-  const recallProgress = recallSnapshot?.progress ?? null
-  const learningReadinessByCountry = useMemo(
-    () => createWorldCountriesEstablishedLearningReadinessByCountry(
-      scopedCountries,
-      learningStates,
-      recallProgress ?? new Map(),
-    ),
-    [learningStates, recallProgress, scopedCountries],
-  )
+  }, [continent, geographicOrder, learningReadinessByCountry, learningStates, recallSnapshot, scopedCountries, worldJourneyPreference])
   const scopeLearningComplete = evidenceStatus === 'ready'
     && isWorldCountriesLearningComplete(learningReadinessByCountry, scopedCountries.length)
   const continentLearningComplete = Boolean(continent && scopeLearningComplete)

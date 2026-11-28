@@ -4,6 +4,7 @@ import { countries, type Country } from '@/features/world-countries/data/countri
 import type { SubregionId } from '@/features/world-countries/data/subregions'
 import { deriveRecallHistory } from '@/features/world-countries/learning/recallHistory'
 import { deriveRecallSnapshot } from '@/features/world-countries/learning/recallProgress'
+import { createWorldCountriesEstablishedLearningReadinessByCountry } from '@/features/world-countries/learning/learningReadiness'
 import { CORE_RECALL_SKILLS, recallTargetIdFor } from '@/features/world-countries/learning/recallTargets'
 import { deriveTodayFocus, deriveTodayHubActions } from './todayHubModel'
 import { buildWorldCountriesTodayPlan, type WorldCountriesTodayPlan } from './todayPlan'
@@ -18,11 +19,14 @@ function planFor(
   attempts: readonly AttemptEntry[] = [],
 ) {
   const config = { countryIds: entries.map(country => country.id), skills: CORE_RECALL_SKILLS }
+  const recallSnapshot = deriveRecallSnapshot(config, deriveRecallHistory(config, attempts))
+  const establishedReadinessByCountry = createWorldCountriesEstablishedLearningReadinessByCountry(entries, learningStates, recallSnapshot.progress)
   return buildWorldCountriesTodayPlan({
     activeCountries: entries,
     effectiveCountries: entries,
     effectiveSubregionIds: [...new Set(entries.map(country => country.subregionId))],
-    recallSnapshot: deriveRecallSnapshot(config, deriveRecallHistory(config, attempts)),
+    recallSnapshot,
+    establishedReadinessByCountry,
     learningStates,
     now,
     localDate: '2026-08-19',

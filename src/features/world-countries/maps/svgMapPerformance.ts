@@ -1,0 +1,1 @@
+export const SLOW_MAP_OPERATION_THRESHOLD_MS = 16

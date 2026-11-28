@@ -7,7 +7,7 @@ semantics. Today owns how the hubs consume those contracts.
 ## Scope and orchestration
 
 World Home and the Continent hub share one scope-data lifecycle that loads
-retained evidence and derives the scope's recall snapshot, plan and Progress.
+retained evidence and derives the scope's recall snapshot, plan and Progress. Planning and presentation consume the same derived established Learning Readiness projection.
 A second persisted or globally cached model would need independent
 invalidation and duplicate evidence authority.
 

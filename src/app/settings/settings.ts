@@ -15,6 +15,7 @@ export interface Settings {
   // items over mastered ones, in any drill with a "mastered this session" bar. 0.5 =
   // the tuned baseline need weights; 0 flattens them (even exposure); 1 sharpens the
   // focus on weak items. Feeds roundScheduler.makeRoundConfig.
+  /** World Countries Learning scheduler need-weight balance: 0 flattens weights, 0.5 keeps the tuned baseline, 1 focuses more on weaker items. */
   sessionUnmasteredShare: number
   // When enabled, World Countries typed answers may accept an unambiguous
   // small spelling error after basic normalization has failed.
@@ -30,7 +31,7 @@ export const SETTINGS_STORAGE_KEY = 'world-countries-settings'
 export const DEFAULT_SETTINGS: Settings = {
   masteryLatencyFactor: 1.4, // Retained legacy default for serialized compatibility.
   offlineMode: false, // default: check for updates on launch
-  sessionUnmasteredShare: 0.5, // even split between unmastered and mastered pools
+  sessionUnmasteredShare: 0.5, // tuned baseline weighting; does not guarantee an even allocation
   worldCountriesFuzzyAnswerMatching: true,
   worldCountriesNewItemsPerSet: 3,
   worldCountriesIncludedEntityGroups: [],

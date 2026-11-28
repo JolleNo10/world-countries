@@ -1,3 +1,6 @@
+export type { SvgMapMutationResult } from './svgMapMutation'
+import { SLOW_MAP_OPERATION_THRESHOLD_MS } from './svgMapPerformance'
+import { normalizeSvgMapIds, type SvgMapMutationResult } from './svgMapMutation'
 import { SvgCountryInnerGlowRuntime, type SvgMapCountryInnerGlows } from './svgCountryInnerGlows'
 import {
   SvgTaskAssistanceRuntime,
@@ -15,7 +18,6 @@ import {
   type SvgMapGroupOutlineResult,
 } from './svgGroupOutlines'
 
-const SLOW_MAP_OPERATION_THRESHOLD_MS = 16
 
 export type {
   SvgMapLearningAnchor,
@@ -118,11 +120,6 @@ export interface SvgMapSettings {
   hoverShowName: boolean
   hoverScope: SvgMapHoverScope
   transitionMs: number
-}
-
-export interface SvgMapMutationResult {
-  activeIds: readonly string[]
-  unknownIds: readonly string[]
 }
 
 export interface SvgMapHoverGroupResult {
@@ -265,10 +262,6 @@ function collectTextNodes(element: Element): Text[] {
   }
   visit(element)
   return nodes
-}
-
-function uniqueStrings(values: Iterable<string>): string[] {
-  return [...new Set(Array.from(values, value => value.trim()).filter(Boolean))]
 }
 
 interface KeyboardListener {
@@ -583,8 +576,8 @@ export class SvgMapController {
     this.assertUsable()
     const target = this.resolveKnown(targetIds)
     const context = this.resolveKnown(contextIds)
-    const activeIds = uniqueStrings([...target.knownIds, ...context.knownIds])
-    const unknownIds = uniqueStrings([...target.unknownIds, ...context.unknownIds])
+    const activeIds = normalizeSvgMapIds([...target.knownIds, ...context.knownIds])
+    const unknownIds = normalizeSvgMapIds([...target.unknownIds, ...context.unknownIds])
     if (target.knownIds.length === 0 || !this.svg || !this.originalViewBox) {
       this.resetZoom()
       return { activeIds: [], unknownIds }
@@ -662,7 +655,7 @@ export class SvgMapController {
       }
     }
     this.render()
-    return { activeIds: [...this.countryColors.keys()], unknownIds: uniqueStrings(unknownIds) }
+    return { activeIds: [...this.countryColors.keys()], unknownIds: normalizeSvgMapIds(unknownIds) }
   }
 
   /** Restrict generic muted/de-emphasized rendering to known country IDs. */
@@ -753,7 +746,7 @@ export class SvgMapController {
       }
     }
     this.render()
-    return { activeIds: [...this.countryPatterns.keys()], unknownIds: uniqueStrings(unknownIds) }
+    return { activeIds: [...this.countryPatterns.keys()], unknownIds: normalizeSvgMapIds(unknownIds) }
   }
 
   clearPatterns(): SvgMapMutationResult {
@@ -807,7 +800,7 @@ export class SvgMapController {
       this.countryLabelOverrides.set(id, label)
     }
     this.render()
-    return { activeIds: [...this.countryLabelOverrides.keys()], unknownIds: uniqueStrings(unknownIds) }
+    return { activeIds: [...this.countryLabelOverrides.keys()], unknownIds: normalizeSvgMapIds(unknownIds) }
   }
 
   clearCountryLabels(): SvgMapMutationResult {
@@ -905,7 +898,7 @@ export class SvgMapController {
     for (const group of groups) {
       const groupId = group.id.trim()
       if (!groupId) continue
-      const countryIds = uniqueStrings(group.countryIds).filter(id => {
+      const countryIds = normalizeSvgMapIds(group.countryIds).filter(id => {
         const known = this.countries.has(id)
         if (!known) unknownIds.add(id)
         return known
@@ -1240,7 +1233,7 @@ export class SvgMapController {
   private resolveKnown(ids: Iterable<string>): { knownIds: string[]; unknownIds: string[] } {
     const knownIds: string[] = []
     const unknownIds: string[] = []
-    for (const id of uniqueStrings(ids)) {
+    for (const id of normalizeSvgMapIds(ids)) {
       if (this.countries.has(id)) knownIds.push(id)
       else unknownIds.push(id)
     }

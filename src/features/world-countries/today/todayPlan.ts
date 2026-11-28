@@ -4,7 +4,7 @@ import type { RecallHistory } from '@/features/world-countries/learning/recallHi
 import { deriveWorldCountriesIntroducedness, type WorldCountriesTargetIntroduction } from '@/features/world-countries/learning/todayIntroduction'
 import { getSubregionDefinition } from '@/features/world-countries/data/subregions'
 import type { SubregionLearningState } from '@/features/world-countries/learning/subregionLearningState'
-import { createWorldCountriesEstablishedLearningReadinessByCountry, isWorldCountriesCapitalLayerEstablished, isWorldCountriesCountryLayerEstablished, type WorldCountriesLearningReadiness } from '@/features/world-countries/learning/learningReadiness'
+import type { WorldCountriesLearningReadiness } from '@/features/world-countries/learning/learningReadiness'
 import {
   deriveWorldCountriesReviewSchedule,
   isValidWorldCountriesLocalDate,
@@ -87,6 +87,7 @@ export interface WorldCountriesTodayPlanInput {
   activeCountries: readonly Country[]
   recallSnapshot: RecallSnapshot
   learningStates?: readonly SubregionLearningState[]
+  establishedReadinessByCountry: ReadonlyMap<CountryId, WorldCountriesLearningReadiness>
   /** Effective World -> Continent -> Subregion -> Country order. */
   effectiveCountries?: readonly Country[]
   effectiveSubregionIds?: readonly SubregionId[]
@@ -277,23 +278,21 @@ function recommendationForSubregion({
   countriesBySubregion,
   introductions,
   subregionId,
-  learningStates,
-  progressByTarget,
+  establishedReadinessByCountry,
 }: {
   countriesBySubregion: ReadonlyMap<SubregionId, readonly Country[]>
   introductions: ReadonlyMap<string, WorldCountriesTargetIntroduction>
   subregionId: SubregionId
-  learningStates: readonly SubregionLearningState[]
-  progressByTarget: RecallProgress
+  establishedReadinessByCountry: ReadonlyMap<CountryId, WorldCountriesLearningReadiness>
 }): WorldCountriesTodayLearningRecommendation | null {
   const entries = countriesBySubregion.get(subregionId)
   if (!entries?.length) return null
   const hasUnintroducedCountries = entries.some(country => !introductions.get(
     recallTargetIdFor(country.id, 'location-to-country'),
   )?.introduced)
-  const learningState = learningStates.find(state => state.subregionId === subregionId)
-  const countriesEstablished = isWorldCountriesCountryLayerEstablished(entries, subregionId, learningState, progressByTarget)
-  const capitalsEstablished = isWorldCountriesCapitalLayerEstablished(entries, subregionId, learningState, progressByTarget)
+  const readiness = establishedReadinessByCountry.get(entries[0].id) ?? 'NOT_LEARNED'
+  const countriesEstablished = readiness !== 'NOT_LEARNED'
+  const capitalsEstablished = readiness === 'COUNTRIES_AND_CAPITALS_LEARNED'
   if (!hasUnintroducedCountries && countriesEstablished && capitalsEstablished) return null
 
   const track: WorldCountriesTodayLearningTrack = hasUnintroducedCountries || !countriesEstablished
@@ -312,16 +311,14 @@ function deriveCurriculumRecommendations({
   countriesInOrder,
   introductions,
   subregionIds,
-  learningStates,
-  progressByTarget,
+  establishedReadinessByCountry,
   incompleteCountries,
   preferredJourneyContinent,
 }: {
   countriesInOrder: readonly Country[]
   introductions: ReadonlyMap<string, WorldCountriesTargetIntroduction>
   subregionIds: readonly SubregionId[]
-  learningStates: readonly SubregionLearningState[]
-  progressByTarget: RecallProgress
+  establishedReadinessByCountry: ReadonlyMap<CountryId, WorldCountriesLearningReadiness>
   incompleteCountries: ReadonlySet<CountryId>
   preferredJourneyContinent?: ContinentId | null
 }): {
@@ -333,7 +330,7 @@ function deriveCurriculumRecommendations({
   const curriculumRecommendationsBySubregion = new Map(
     subregionIds.map(subregionId => [
       subregionId,
-      recommendationForSubregion({ countriesBySubregion, introductions, subregionId, learningStates, progressByTarget }),
+      recommendationForSubregion({ countriesBySubregion, introductions, subregionId, establishedReadinessByCountry }),
     ] as const),
   )
   const ordinaryCurriculumRecommendation = subregionIds
@@ -381,11 +378,7 @@ export function buildWorldCountriesTodayPlan(
     ))).map(country => country.id),
   )
 
-  const establishedReadinessByCountry = createWorldCountriesEstablishedLearningReadinessByCountry(
-    effectiveCountries,
-    input.learningStates ?? [],
-    progressByTarget,
-  )
+  const establishedReadinessByCountry = input.establishedReadinessByCountry
 
   for (const country of effectiveCountries) {
     for (const skill of CORE_RECALL_SKILLS) {
@@ -419,8 +412,7 @@ export function buildWorldCountriesTodayPlan(
     countriesInOrder: effectiveCountries,
     introductions,
     subregionIds,
-    learningStates: input.learningStates ?? [],
-    progressByTarget,
+    establishedReadinessByCountry,
     incompleteCountries,
     preferredJourneyContinent: input.preferredJourneyContinent,
   })

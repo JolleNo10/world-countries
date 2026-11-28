@@ -1,8 +1,8 @@
-import type { SvgMapMutationResult } from './SvgMapController'
+import { SLOW_MAP_OPERATION_THRESHOLD_MS } from './svgMapPerformance'
+import { normalizeSvgMapIds, type SvgMapMutationResult } from './svgMapMutation'
 import { readSvgGeometryBounds } from './svgGeometry'
 import { parseViewBox, type SvgViewBoxRect } from './viewBoxFit'
 
-const SLOW_MAP_OPERATION_THRESHOLD_MS = 16
 
 /** Generic caller-owned inward edge treatment for one semantic Country. */
 export interface SvgMapCountryInnerGlow {
@@ -116,10 +116,6 @@ function sameSvgMapCountryInnerGlow(
     && left?.edgeConcentration === right?.edgeConcentration
 }
 
-function uniqueStrings(values: Iterable<string>): string[] {
-  return [...new Set(Array.from(values, value => value.trim()).filter(Boolean))]
-}
-
 export class SvgCountryInnerGlowRuntime {
   private readonly options: SvgCountryInnerGlowRuntimeOptions
   private countryInnerGlows = new Map<string, SvgMapCountryInnerGlow>()
@@ -155,7 +151,7 @@ export class SvgCountryInnerGlowRuntime {
     }
     if (changed) this.countryInnerGlowDirty = true
     this.options.requestRender()
-    return { activeIds: [...this.countryInnerGlows.keys()], unknownIds: uniqueStrings(unknownIds) }
+    return { activeIds: [...this.countryInnerGlows.keys()], unknownIds: normalizeSvgMapIds(unknownIds) }
   }
 
   clearCountryInnerGlows(): SvgMapMutationResult {

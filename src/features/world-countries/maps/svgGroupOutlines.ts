@@ -1,4 +1,5 @@
-import type { SvgMapMutationResult } from './SvgMapController'
+import { SLOW_MAP_OPERATION_THRESHOLD_MS } from './svgMapPerformance'
+import { normalizeSvgMapIds, type SvgMapMutationResult } from './svgMapMutation'
 import {
   getBoundsUnion,
   getCountryBox,
@@ -7,7 +8,6 @@ import {
 } from './svgGeometry'
 import { parseViewBox, type SvgViewBoxRect } from './viewBoxFit'
 
-const SLOW_MAP_OPERATION_THRESHOLD_MS = 16
 
 export type SvgMapGroupOutlineEffect = 'outline' | 'halo' | 'outer-boundary'
 
@@ -134,10 +134,6 @@ export function toAbsoluteLeadingMoveTo(pathData: string): string {
     + trimmed.slice(consumed)
 }
 
-function uniqueStrings(values: Iterable<string>): string[] {
-  return [...new Set(Array.from(values, value => value.trim()).filter(Boolean))]
-}
-
 export class SvgGroupOutlineRuntime {
   private readonly options: SvgGroupOutlineRuntimeOptions
   private groupOutlines: SvgMapGroupOutline[] = []
@@ -162,7 +158,7 @@ export class SvgGroupOutlineRuntime {
     for (const outline of groups) {
       const groupId = outline.id.trim()
       if (!groupId) continue
-      const countryIds = uniqueStrings(outline.countryIds).filter(id => {
+      const countryIds = normalizeSvgMapIds(outline.countryIds).filter(id => {
         const known = countries.has(id)
         if (!known) unknownIds.add(id)
         return known
@@ -300,7 +296,7 @@ export class SvgGroupOutlineRuntime {
     const knownIds: string[] = []
     const unknownIds: string[] = []
     const outlineIds = new Set(this.groupOutlines.map(outline => outline.id))
-    for (const id of uniqueStrings(ids)) {
+    for (const id of normalizeSvgMapIds(ids)) {
       if (outlineIds.has(id)) knownIds.push(id)
       else unknownIds.push(id)
     }

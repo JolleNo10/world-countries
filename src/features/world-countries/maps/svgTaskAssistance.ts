@@ -1,3 +1,4 @@
+import { normalizeSvgMapIds, type SvgMapMutationResult } from './svgMapMutation'
 import { getSyntheticDotSourceFingerprint } from './syntheticDots'
 import {
   getLocalPointFromClient,
@@ -62,11 +63,6 @@ export interface SvgTaskAssistanceRuntimeOptions {
   dispatchCountryClick: (countryId: string) => void
   requestRender: () => void
   getSettings: () => SvgTaskAssistanceSettings
-}
-
-export interface SvgTaskAssistanceMutationResult {
-  activeIds: readonly string[]
-  unknownIds: readonly string[]
 }
 
 interface AutomaticTaskAnchor {
@@ -175,7 +171,7 @@ export class SvgTaskAssistanceRuntime {
     this.options = options
   }
 
-  configure(assistance: SvgMapTaskAssistance | null = null): SvgTaskAssistanceMutationResult {
+  configure(assistance: SvgMapTaskAssistance | null = null): SvgMapMutationResult {
     const countries = this.getCountryMap()
     const answerSelection = assistance?.answerSelectionIds ?? []
     const { knownIds, unknownIds } = this.resolveKnown(answerSelection, countries)
@@ -228,7 +224,7 @@ export class SvgTaskAssistanceRuntime {
     this.taskAnchorDefinitions = normalizedAnchors
     this.taskSyntheticDotDefinitions = normalizedSyntheticDots
     this.options.requestRender()
-    return { activeIds: [...this.taskAnswerSelection], unknownIds: uniqueStrings([...unknownIds, ...taskTargetUnknown]) }
+    return { activeIds: [...this.taskAnswerSelection], unknownIds: normalizeSvgMapIds([...unknownIds, ...taskTargetUnknown]) }
   }
 
   clearHover(): void {
@@ -395,7 +391,7 @@ export class SvgTaskAssistanceRuntime {
   ): { knownIds: string[]; unknownIds: string[] } {
     const knownIds: string[] = []
     const unknownIds: string[] = []
-    for (const id of uniqueStrings(ids)) {
+    for (const id of normalizeSvgMapIds(ids)) {
       if (countries.has(id)) knownIds.push(id)
       else unknownIds.push(id)
     }
@@ -833,8 +829,4 @@ export class SvgTaskAssistanceRuntime {
       : null
   }
 
-}
-
-function uniqueStrings(values: Iterable<string>): string[] {
-  return [...new Set(Array.from(values, value => value.trim()).filter(Boolean))]
 }
