@@ -100,7 +100,6 @@ export function recordWorldCountriesAttempt(
   return recordAttempt(
     recallTargetIdFor(countryId, skill),
     recordedAttempt,
-    { pruneHistory: false },
   )
 }
 
@@ -113,7 +112,6 @@ export function recordWorldCountriesAttemptOrThrow(
   return recordAttemptOrThrow(
     recallTargetIdFor(countryId, skill),
     buildWorldCountriesAttempt(attempt),
-    { pruneHistory: false },
   )
 }
 

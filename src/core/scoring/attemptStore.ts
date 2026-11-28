@@ -1,15 +1,7 @@
+import type { Attempt } from '@/core/learning/types'
 import type { MnemonicRecord } from '@/core/mnemonics/types'
-import type { Direction } from '@/core/types'
-import {
-  type Attempt, itemKey,
-  HISTORY_RETENTION_DAYS, HISTORY_MAX, DAY_MS,
-} from '@/core/scoring/itemStore'
 
-// Per-answer attempts log, stored in IndexedDB (not the localStorage item blob).
-// Appends are cheap and time/item-indexed; the localStorage store keeps only the
-// small hot metadata used for synchronous question selection.
-//
-// Record: { id (auto), key: "enc:42", at, ok, ms, ...opaque metadata }
+// IndexedDB stores complete learning evidence under opaque keys.
 
 const DB_NAME = 'world-countries'
 const DB_VERSION = 2
@@ -21,15 +13,6 @@ interface AttemptRecord extends Attempt {
   id?: number
   key: string
   [metadata: string]: unknown
-}
-
-/** Persistence policy for append-heavy attempt history. */
-export interface AttemptWriteOptions {
-  pruneHistory?: boolean
-}
-
-export function shouldPruneAttemptHistory(options: AttemptWriteOptions = {}): boolean {
-  return options.pruneHistory !== false
 }
 
 export const hasIdb = typeof indexedDB !== 'undefined'
@@ -186,71 +169,40 @@ export async function clearPendingRestoreJournal(): Promise<void> {
   await done
 }
 
-// Append one attempt under a raw key and prune that key's history
-// (time window + hard cap). Callers may disable pruning when their learning
-// semantics require complete retained evidence.
-async function appendAttemptRawOrThrow(
-  key: string,
-  attempt: Attempt,
-  options: AttemptWriteOptions = {},
-): Promise<void> {
-  if (!hasIdb) throw new Error('IndexedDB is unavailable')
+async function appendAttemptRawOrThrow(key: string, attempt: Attempt): Promise<void> {
   const db = await getDb()
   const tx = db.transaction(STORE, 'readwrite')
-  const os = tx.objectStore(STORE)
-  os.add({ key, ...attempt } as AttemptRecord)
-
-  if (!shouldPruneAttemptHistory(options)) {
-    await txDone(tx)
-    return
-  }
-
-  const idx = os.index('by_key_at')
-  const cutoff = attempt.at - HISTORY_RETENTION_DAYS * DAY_MS
-
-  // [key, []] is the standard prefix upper bound — [] sorts above any number,
-  // so this matches every [key, at] entry regardless of the timestamp.
-  const keyRange = IDBKeyRange.bound([key], [key, []])
-
-  // Drop entries older than the retention window for this key (at < cutoff).
-  const oldRange = IDBKeyRange.bound([key], [key, cutoff], false, true)
-  idx.openCursor(oldRange).onsuccess = e => {
-    const cur = (e.target as IDBRequest<IDBCursorWithValue>).result
-    if (cur) { cur.delete(); cur.continue() }
-  }
-
-  // Enforce the hard cap: delete oldest surplus beyond HISTORY_MAX.
-  const countReq = idx.count(keyRange)
-  countReq.onsuccess = () => {
-    let surplus = countReq.result - HISTORY_MAX
-    if (surplus > 0) {
-      idx.openCursor(keyRange).onsuccess = e => {
-        const cur = (e.target as IDBRequest<IDBCursorWithValue>).result
-        if (cur && surplus > 0) { cur.delete(); surplus--; cur.continue() }
-      }
+  const done = txDone(tx)
+  try {
+    const record: AttemptRecord = { key, ...attempt }
+    tx.objectStore(STORE).add(record)
+  } catch (error) {
+    try {
+      tx.abort()
+    } catch {
+      // The transaction may already have finished.
     }
+    await done.catch(() => undefined)
+    throw error
   }
-
-  await txDone(tx)
+  await done
 }
 
 /** Append an attempt and propagate IndexedDB failures to a durable caller. */
 export async function addAttemptRawOrThrow(
   key: string,
   attempt: Attempt,
-  options: AttemptWriteOptions = {},
 ): Promise<void> {
-  await appendAttemptRawOrThrow(key, attempt, options)
+  await appendAttemptRawOrThrow(key, attempt)
 }
 
 // Ordinary interactive attempt recording remains best-effort.
 export async function addAttemptRaw(
   key: string,
   attempt: Attempt,
-  options: AttemptWriteOptions = {},
 ): Promise<void> {
   try {
-    await appendAttemptRawOrThrow(key, attempt, options)
+    await appendAttemptRawOrThrow(key, attempt)
   } catch {
     /* non-critical */
   }
@@ -287,11 +239,6 @@ export async function rewriteAttemptsForKey(
   await txDone(tx)
 }
 
-// Item-keyed convenience wrapper (direction + number → "enc:07").
-export function addAttempt(dir: Direction, num: string, attempt: Attempt): Promise<void> {
-  return addAttemptRaw(itemKey(dir, num), attempt)
-}
-
 export async function getAttemptsForKey(key: string): Promise<Attempt[]> {
   if (!hasIdb) return []
   try {
@@ -303,10 +250,6 @@ export async function getAttemptsForKey(key: string): Promise<Attempt[]> {
   } catch {
     return []
   }
-}
-
-export function getAttempts(dir: Direction, num: string): Promise<Attempt[]> {
-  return getAttemptsForKey(itemKey(dir, num))
 }
 
 export async function getAllAttemptsOrThrow(): Promise<Array<{ key: string } & Attempt>> {
@@ -323,9 +266,4 @@ export async function getAllAttempts(): Promise<Array<{ key: string } & Attempt>
   } catch {
     return []
   }
-}
-
-// Eagerly open the standalone database at startup.
-export function initAttempts(): void {
-  if (hasIdb) void getDb()
 }

@@ -33,6 +33,16 @@
 
 - Synthetic SVG map fixtures must wrap each Country path and its label in a separate parent element. `SvgMapController` deliberately ignores a wrapper containing multiple paths, so that markup cannot exercise Country interaction.
 
+# Shared API regression tests
+
+- The attempt-write option removal missed a Final recall spy because the
+  expectation used a generic matcher for the third argument. When changing
+  shared API arity, search for mocks of the function as well as the removed
+  option name.
+- A retention assertion used `Array.at()`, which ran in Vitest but failed
+  TypeScript's configured library check. Use indexed access at this target
+  and run the build for changes to shared contracts.
+
 # Answer mode test fixtures
 
 - Use the canonical `AnswerMode` values from `src/core/types.ts` (`multiple-choice` or `typing`) in component tests. A Today test initially used the informal value `typed`, which passed at runtime because that prop is currently unused there but failed repository typechecking.

@@ -58,10 +58,6 @@ through the portable data contract. Reusing or automatically migrating the
 Memo database was rejected because the applications have independent
 lifecycles, browser origins, and data ownership.
 
-`itemStore.ts` still supplies the generic retention constants and legacy
-item-key helpers. Its per-item localStorage APIs and other dormant core
-utilities remain pending a separate cleanup.
-
 ## localStorage ownership
 
 Architecturally significant groups are:
@@ -104,8 +100,6 @@ compatibility boundary before normal application composition.
 
 ## Stable identities
 
-- Retained per-item scoring helpers use fixed-width `00` through `99`
-  number keys. World Countries uses separately owned recall and mnemonic IDs.
 - World Countries persists `CountryId`, `SubregionId`, and `ContinentId`. SVG IDs
   and display labels are not persistence identity.
 - Shared mnemonic target IDs are opaque to core. Feature adapters own namespace
@@ -182,9 +176,13 @@ compatibility boundary before normal application composition.
   projection preserves hidden IDs for later re-enablement.
 - IndexedDB upgrade work must preserve all existing stores. Store creation is
   idempotent because users can arrive from different historical versions.
-- `world-countries:<skill>:<CountryId>` attempts are currently exempt from both
-  age-based and per-target count pruning. The generic retention policy still
-  applies to other namespaces.
+- Ordinary attempt recording retains complete evidence. Automatic age-based
+  and per-target count pruning is unsupported because durable geography
+  proficiency and review spacing depend on historical recall evidence.
+  Configurable default pruning inherited from Memo was rejected because no
+  active consumer needs it and an accidental default could delete required
+  evidence. Explicit full-data import can replace owned evidence under the
+  backup and recovery rules below.
 - Best-effort telemetry/attempt writes may swallow storage failures. Authored
   mnemonic writes propagate failures so editors can report quota problems.
 - The attempt store also exposes a strict throwing append seam through
@@ -282,7 +280,6 @@ compatibility boundary before normal application composition.
 - `src/core/storage.ts`
 - `src/core/mnemonics/mnemonicStore.ts`
 - `src/core/mnemonics/backup.ts`
-- `src/core/scoring/itemStore.ts`
 - `src/features/world-countries/geography/subregionMetadataStore.ts`
 - `src/features/world-countries/geography/continentMetadataStore.ts`
 - `src/features/world-countries/geography/countrySet.ts`

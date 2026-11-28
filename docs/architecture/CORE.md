@@ -36,25 +36,16 @@ World Countries.
 - `mnemonics/` owns generic text-plus-image records, image processing, hooks,
   persistence access, and generic JSON encoding. Feature adapters own target
   namespaces, validation, feature metadata, and backup envelopes.
-- `scoring/` supplies attempt logging, timing adjustment, round scheduling,
-  and statistics helpers. `scoring/attemptStore` owns the standalone
-  `world-countries` IndexedDB connection and its schema version. Version 2
-  includes `attempts`, `mnemonics`, and `restoreJournal`. The attempt store also owns
-  attempt-history retention and the `AttemptWriteOptions` contract. Learning
-  callers may forward those options. Scoring owns their persistence policy.
+- `scoring/` supplies timing adjustment, round scheduling, and evidence
+  persistence. `scoring/attemptStore` owns the standalone `world-countries`
+  IndexedDB connection and its schema version. Version 2 includes `attempts`,
+  `mnemonics`, and `restoreJournal`. The attempt store uses the canonical
+  learning `Attempt` type and retains complete evidence under opaque keys.
 - `storage.ts` provides guarded localStorage reads/writes; it does not assign
   ownership of keys or schemas.
 - `ui/` owns reusable answer controls and primitives. It must remain free of
   feature concepts. `overlayGuard.ts` is domain-neutral coordination used to
   suppress global answer shortcuts while an app overlay is open.
-
-## Retained legacy infrastructure
-
-Dormant core modules and tests remain pending a separate cleanup. They
-include the card primitives, CSV helpers, layered word store, and legacy
-per-item scoring. The attempt store uses `itemStore.ts` for retention
-constants and item-key convenience APIs. Shared contracts in `types.ts` remain
-available to the application and core.
 
 ## Decision rules
 
@@ -71,8 +62,8 @@ available to the application and core.
   and returns an empty list on failure.
 - Bulk restore accepts validated records, predicates for the caller's opaque
   identities, and app-supplied storage writes. It checks for a pending restore,
-  replaces matching records, inserts the complete attempt history in input order
-  without retention pruning, and commits the journal in the same transaction.
+  replaces matching records, inserts the complete attempt history in input order,
+  and commits the journal in the same transaction.
   Request errors and synchronous failures abort the replacement. Core exposes
   strict journal read and deletion operations. The caller owns journal
   validation, applies the strict localStorage writes, and clears the journal
@@ -81,8 +72,8 @@ available to the application and core.
   aggregate `ItemProgress` cannot express the feature policy. The generic
   mastery policy remains available and unchanged for existing consumers.
 - `learning/` owns the domain-neutral evidence and progress API.
-  `scoring/` owns the IndexedDB connection, attempt retention, and generic
-  scoring and scheduling mechanisms. A change spanning both needs affected
+  `scoring/` owns opaque attempt persistence, the IndexedDB connection, and
+  generic scoring and scheduling mechanisms. A change spanning both needs affected
   consumer tests and [PERSISTENCE.md](PERSISTENCE.md).
 - Scheduling constants and algorithms used by existing drills stay in
   `scoring/`; feature-specific eligibility, batching, and completion rules stay
@@ -137,8 +128,6 @@ owner.
 - `src/core/mnemonics/types.ts`
 - `src/core/scoring/roundScheduler.ts`
 - `src/core/scoring/attemptStore.ts`
-- `src/core/scoring/itemStore.ts`
-- `src/core/createWordStore.tsx`
 - `src/core/storage.ts`
 - `src/core/ui/`
 

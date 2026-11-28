@@ -35,7 +35,6 @@ beforeEach(() => {
         attemptType: 'review',
         localDate: '2026-08-10',
       }),
-      { pruneHistory: false },
     )
   })
 
@@ -51,12 +50,10 @@ beforeEach(() => {
     expect(recordAttemptMock).toHaveBeenCalledWith(
       'world-countries:location-to-country:NO',
       expect.not.objectContaining({ evidenceKind: 'recall' }),
-      { pruneHistory: false },
     )
     expect(recordAttemptMock).toHaveBeenCalledWith(
       'world-countries:location-to-country:NO',
       expect.objectContaining({ localDate: '2026-08-10' }),
-      { pruneHistory: false },
     )
   })
 
@@ -77,7 +74,6 @@ beforeEach(() => {
         ...input,
         localDate: '2026-08-10',
       }),
-      { pruneHistory: false },
     )
     expect(recordAttemptMock).not.toHaveBeenCalled()
   })

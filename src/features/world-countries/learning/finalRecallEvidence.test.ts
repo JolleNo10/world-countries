@@ -8,7 +8,7 @@ import {
 } from './finalRecallEvidence'
 
 const recordAttemptMock = vi.hoisted(() => vi.fn(
-  (_itemId: string, _attempt: Record<string, unknown>, _options?: unknown) => Promise.resolve(),
+  (_itemId: string, _attempt: Record<string, unknown>) => Promise.resolve(),
 ))
 vi.mock('@/core/learning', async importOriginal => ({
   ...(await importOriginal<typeof import('@/core/learning')>()),
@@ -60,7 +60,6 @@ describe('World Countries Final recall evidence', () => {
     expect(recordAttemptMock).toHaveBeenCalledWith(
       recallTargetIdFor('NO', 'country-to-capital'),
       expect.objectContaining({ ok: false, ms: 4321, evidenceKind: 'recall', attemptType: 'learning' }),
-      expect.anything(),
     )
   })
 })

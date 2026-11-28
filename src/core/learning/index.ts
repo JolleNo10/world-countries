@@ -6,7 +6,6 @@ export type {
   RecallItem,
   RecallItemId,
 } from './types'
-export type { AttemptWriteOptions } from '@/core/scoring/attemptStore'
 export {
   DEFAULT_RECENT_ATTEMPTS,
   deriveItemProgress,

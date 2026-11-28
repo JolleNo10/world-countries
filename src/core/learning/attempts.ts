@@ -5,7 +5,6 @@ import {
   getAllAttemptsOrThrow as getStoredAttemptsOrThrow,
   getAttemptsForKey,
   rewriteAttemptsForKey as rewriteStoredAttemptsForKey,
-  type AttemptWriteOptions,
 } from '@/core/scoring/attemptStore'
 import type { Attempt, RecallItemId } from './types'
 
@@ -13,22 +12,16 @@ import type { Attempt, RecallItemId } from './types'
 export function recordAttempt(
   itemId: RecallItemId,
   attempt: Attempt,
-  options?: AttemptWriteOptions,
 ): Promise<void> {
-  return options === undefined
-    ? addAttemptRaw(itemId, attempt)
-    : addAttemptRaw(itemId, attempt, options)
+  return addAttemptRaw(itemId, attempt)
 }
 
 /** Record durable evidence while propagating storage failures to the caller. */
 export function recordAttemptOrThrow(
   itemId: RecallItemId,
   attempt: Attempt,
-  options?: AttemptWriteOptions,
 ): Promise<void> {
-  return options === undefined
-    ? addAttemptRawOrThrow(itemId, attempt)
-    : addAttemptRawOrThrow(itemId, attempt, options)
+  return addAttemptRawOrThrow(itemId, attempt)
 }
 
 export const addAttempt = recordAttempt

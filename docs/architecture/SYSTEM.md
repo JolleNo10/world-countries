@@ -41,7 +41,7 @@ because they add maintenance and dependency surface to the standalone app.
 - `src/app/` owns composition, application chrome, global settings, page layout,
   and overlays.
 - `src/core/` owns domain-neutral learning, mnemonics, scoring, storage helpers,
-  and reusable UI. It also houses retained legacy infrastructure.
+  and reusable UI.
 - `src/features/` owns product-domain data, rules, workflows, and feature-local
   persistence adapters.
 

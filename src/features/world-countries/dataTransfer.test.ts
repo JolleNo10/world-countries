@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getAllAttemptsOrThrow } from '@/core/learning'
 import { getMnemonics, getMnemonicsOrThrow, putMnemonic } from '@/core/mnemonics'
 import { clearPendingRestoreJournal, getDb, readPendingRestoreJournal, txDone } from '@/core/scoring/attemptStore'
-import { DAY_MS, HISTORY_MAX } from '@/core/scoring/itemStore'
 import { commitWorldCountriesRestore, exportWorldCountriesData, parseWorldCountriesData } from './dataTransfer'
 import { getAllRetainedSubregionLearningSnapshots } from './learning/subregionLearningStore'
 import memoTransfer from './memoFullDataV1.fixture.json'
@@ -202,11 +201,11 @@ describe('World Countries complete data transfer', () => {
     }
   })
 
-  it('restores older evidence and more than the ordinary per-key history limit', async () => {
+  it('restores complete evidence across hundreds of days for one target', async () => {
     const first = memoTransfer.attempts[0]
-    const attempts = Array.from({ length: HISTORY_MAX + 3 }, (_, index) => ({
+    const attempts = Array.from({ length: 203 }, (_, index) => ({
       ...first,
-      at: first.at - index * DAY_MS,
+      at: first.at - index * 86_400_000,
     }))
     await commitWorldCountriesRestore(parseWorldCountriesData(JSON.stringify({ ...memoTransfer, attempts })), {})
     expect((await getAllAttemptsOrThrow()).map(row => row.at)).toEqual(attempts.map(row => row.at))

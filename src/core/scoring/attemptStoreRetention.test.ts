@@ -5,20 +5,13 @@ import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getAllAttemptsOrThrow, recordAttemptOrThrow, type Attempt } from '@/core/learning'
 import { getMnemonic, putMnemonic } from '@/core/mnemonics'
-import { DAY_MS, HISTORY_MAX, HISTORY_RETENTION_DAYS } from './itemStore'
-import { addAttemptRaw, addAttemptRawOrThrow, getAttemptsForKey, getDb, initAttempts, reqToPromise, rewriteAttemptsForKey, shouldPruneAttemptHistory, txDone } from './attemptStore'
+import { addAttemptRaw, addAttemptRawOrThrow, getAttemptsForKey, getDb, reqToPromise, rewriteAttemptsForKey, txDone } from './attemptStore'
 
 let testKey = 0
 
 function uniqueKey(prefix: string): string {
   testKey += 1
   return `${prefix}:${testKey}`
-}
-
-async function addAttempts(key: string, count: number, at: number): Promise<void> {
-  for (let index = 0; index < count; index += 1) {
-    await addAttemptRaw(key, { at: at + index, ok: true, ms: 100 })
-  }
 }
 
 describe('standalone attempt and mnemonic storage', () => {
@@ -94,7 +87,6 @@ describe('standalone attempt and mnemonic storage', () => {
       const removeItem = vi.spyOn(Storage.prototype, 'removeItem')
       const clear = vi.spyOn(Storage.prototype, 'clear')
 
-      initAttempts()
       const connection = getDb()
       expect(getDb()).toBe(connection)
       const db = await connection
@@ -126,7 +118,7 @@ describe('standalone attempt and mnemonic storage', () => {
       }
       const second: Attempt = { at: 12, ok: false, ms: NaN, evidenceKind: 'recognition' }
       for (const attempt of [first, second, first]) {
-        await recordAttemptOrThrow(itemId, attempt, { pruneHistory: false })
+        await recordAttemptOrThrow(itemId, attempt)
       }
       await expect(getAllAttemptsOrThrow()).resolves.toEqual(
         [first, second, first].map(attempt => ({ itemId, ...attempt })),
@@ -158,14 +150,30 @@ describe('standalone attempt and mnemonic storage', () => {
   })
 })
 
-describe('attempt history retention policy', () => {
-  it('keeps generic history pruning enabled by default', () => {
-    expect(shouldPruneAttemptHistory()).toBe(true)
-    expect(shouldPruneAttemptHistory({ pruneHistory: true })).toBe(true)
-  })
+describe('attempt history retention', () => {
+  it.each([
+    ['best-effort', addAttemptRaw],
+    ['strict', addAttemptRawOrThrow],
+  ] as const)('retains complete history on the %s write path', async (_path, append) => {
+    const key = uniqueKey('retained')
+    const otherKey = uniqueKey('unrelated')
+    const currentAt = Date.UTC(2026, 10, 28)
+    const oldFailure = { at: Date.UTC(2026, 0, 1), ok: false, ms: 800 }
+    const oldSuccess = { at: Date.UTC(2026, 0, 2), ok: true, ms: 500 }
+    const otherAttempt = { at: oldFailure.at, ok: true, ms: 300 }
 
-  it('allows a caller with durable evidence semantics to retain full history', () => {
-    expect(shouldPruneAttemptHistory({ pruneHistory: false })).toBe(false)
+    await append(otherKey, otherAttempt)
+    await append(key, oldFailure)
+    await append(key, oldSuccess)
+    for (let index = 0; index < 201; index += 1) {
+      await append(key, { at: currentAt + index, ok: true, ms: 100 })
+    }
+
+    const attempts = await getAttemptsForKey(key)
+    expect(attempts).toHaveLength(203)
+    expect(attempts.slice(0, 2)).toEqual([oldFailure, oldSuccess])
+    expect(attempts[attempts.length - 1]).toEqual({ at: currentAt + 200, ok: true, ms: 100 })
+    await expect(getAttemptsForKey(otherKey)).resolves.toEqual([otherAttempt])
   })
 
   it('strictly appends a record while preserving opaque metadata', async () => {
@@ -176,7 +184,7 @@ describe('attempt history retention policy', () => {
       ms: 100,
       attemptType: 'learning',
       custom: { source: 'migration' },
-    } as Parameters<typeof addAttemptRawOrThrow>[1] & Record<string, unknown>, { pruneHistory: false })
+    } as Parameters<typeof addAttemptRawOrThrow>[1] & Record<string, unknown>)
 
     await expect(getAttemptsForKey(key)).resolves.toEqual([expect.objectContaining({
       at: 10,
@@ -188,38 +196,15 @@ describe('attempt history retention policy', () => {
   })
 
   it('propagates a write failure only through the strict append API', async () => {
-    const invalidAttempt = {
-      at: undefined,
-      ok: true,
-      ms: 100,
-    } as unknown as Parameters<typeof addAttemptRawOrThrow>[1]
+    const key = uniqueKey('write-failure')
+    const existing = { at: 1, ok: false, ms: 50 }
+    const uncloneable = { at: 2, ok: true, ms: 100, custom: () => undefined }
 
-    await expect(addAttemptRawOrThrow(uniqueKey('strict-failure'), invalidAttempt))
-      .rejects.toBeDefined()
-    await expect(addAttemptRaw(uniqueKey('best-effort-failure'), invalidAttempt)).resolves.toBeUndefined()
-  })
-
-  it('prunes an attempt older than the generic retention window', async () => {
-    const key = uniqueKey('generic-age')
-    const now = Date.now()
-    await addAttemptRaw(key, {
-      at: now - (HISTORY_RETENTION_DAYS + 1) * DAY_MS,
-      ok: true,
-      ms: 100,
-    }, { pruneHistory: false })
-    await addAttemptRaw(key, { at: now, ok: true, ms: 100 })
-
-    expect(await getAttemptsForKey(key)).toHaveLength(1)
-  })
-
-  it('removes the oldest generic attempt after the 201st write', async () => {
-    const key = uniqueKey('generic-cap')
-    const now = Date.now()
-    await addAttempts(key, HISTORY_MAX + 1, now)
-
-    const attempts = await getAttemptsForKey(key)
-    expect(attempts).toHaveLength(HISTORY_MAX)
-    expect(attempts.some(attempt => attempt.at === now)).toBe(false)
+    await addAttemptRawOrThrow(key, existing)
+    await expect(addAttemptRawOrThrow(key, uncloneable))
+      .rejects.toMatchObject({ name: 'DataCloneError' })
+    await expect(addAttemptRaw(key, uncloneable)).resolves.toBeUndefined()
+    await expect(getAttemptsForKey(key)).resolves.toEqual([existing])
   })
 
   it('rewrites only one key while preserving IDs, order, and arbitrary metadata', async () => {

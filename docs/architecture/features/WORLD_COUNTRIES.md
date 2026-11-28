@@ -1170,8 +1170,8 @@ flowchart TD
   preference.
 - Atomic Drill, Today review, Strengthen, and guided Final recall evidence
   use the standalone `attempts` store and existing
-  `world-countries:<skill>:<CountryId>` IDs. World Countries explicitly
-  retains its complete durable evidence history. Its attempts
+  `world-countries:<skill>:<CountryId>` IDs. The attempt store retains the
+  complete evidence history during ordinary recording. These attempts
   carry `attemptType: 'drill'`, `'review'`, `'strengthen'`, or `'learning'`;
   the feature-local migration uses `'legacy'` for uncertain historical
   provenance. Practice never writes it.
