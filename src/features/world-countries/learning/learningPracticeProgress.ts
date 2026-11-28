@@ -1,7 +1,7 @@
 import {
   schedulerLearningProgress,
   type SchedulerLearningSession,
-  type WorldCountriesSchedulerSettings,
+  type LearningSchedulerSettings,
 } from './schedulerLearningSession'
 
 export interface LearningPracticeProgress {
@@ -12,7 +12,7 @@ export interface LearningPracticeProgress {
 
 export function deriveLearningPracticeProgress(
   session: SchedulerLearningSession,
-  settings: WorldCountriesSchedulerSettings,
+  settings: LearningSchedulerSettings,
 ): LearningPracticeProgress | null {
   const progress = schedulerLearningProgress(session, settings)
   if (progress.total === 0) return null

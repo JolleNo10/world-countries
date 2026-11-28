@@ -16,7 +16,7 @@ import {
   submitSchedulerLearningAnswer,
   type SchedulerLearningResult,
   type SchedulerLearningSession,
-  type WorldCountriesSchedulerSettings,
+  type LearningSchedulerSettings,
 } from './schedulerLearningSession'
 
 export type StagedCapitalLearningPhase =
@@ -32,7 +32,7 @@ export type StagedCapitalLearningPhase =
 export interface StagedCapitalLearningConfig {
   countryIds: readonly CountryId[]
   maximum: LearningSetMaximum
-  schedulerSettings: WorldCountriesSchedulerSettings
+  schedulerSettings: LearningSchedulerSettings
   rewindOnError?: number
 }
 
@@ -47,7 +47,7 @@ export interface StagedCapitalLearningFlowState {
   finalScopeReady: boolean
   finalRecallOrigin: 'initial-walkthrough' | null
   rewindOnError: number
-  schedulerSettings: WorldCountriesSchedulerSettings
+  schedulerSettings: LearningSchedulerSettings
   maximum: LearningSetMaximum
 }
 

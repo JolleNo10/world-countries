@@ -5,7 +5,7 @@ import {
 } from './schedulerLearningSession'
 import { deriveLearningPracticeProgress } from './learningPracticeProgress'
 
-const settings = { masteryLatencyFactor: 1.4, sessionUnmasteredShare: 0.5 }
+const settings = { sessionUnmasteredShare: 0.5 }
 
 describe('learning practice progress', () => {
   it('exposes continuous progress and the count at target', () => {

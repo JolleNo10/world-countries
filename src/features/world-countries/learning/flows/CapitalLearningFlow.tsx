@@ -12,6 +12,7 @@ import {
   type LearningSetMaximum,
 } from '@/features/world-countries/learning/stagedLearningPlan'
 import { deriveLearningPracticeProgress } from '@/features/world-countries/learning/learningPracticeProgress'
+import type { LearningSchedulerSettings } from '@/features/world-countries/learning/schedulerLearningSession'
 import type { RecallProgress } from '@/features/world-countries/learning/recallProgress'
 import { createWorldCountriesRecallColorsByCountry } from '@/features/world-countries/learning/progressPresentation'
 import {
@@ -104,7 +105,7 @@ export function CapitalLearningFlow({
   entries: readonly Country[]
   activeCountries?: readonly Country[]
   newItemsPerSet: LearningSetMaximum
-  schedulerSettings: { masteryLatencyFactor: number; sessionUnmasteredShare: number }
+  schedulerSettings: LearningSchedulerSettings
   fuzzyMatching: boolean
   onPhaseChange: (phase: StagedCapitalLearningPhase) => void
   onExit: () => void

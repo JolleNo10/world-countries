@@ -118,7 +118,7 @@ function renderFlow(flowEntries: readonly Country[] = entries, countriesEstablis
         recordCompletion={recordCompletion}
         recordFinalRecallEvidence={recordFinalRecallEvidence}
         newItemsPerSet={3}
-        schedulerSettings={{ masteryLatencyFactor: 1.4, sessionUnmasteredShare: 0.5 }}
+        schedulerSettings={{ sessionUnmasteredShare: 0.5 }}
         fuzzyMatching={false}
         onPhaseChange={() => undefined}
         onExit={() => undefined}
@@ -321,7 +321,7 @@ describe('CountryLearningFlow scheduler progress wiring', () => {
           subregion="northern-europe"
           entries={entries}
           newItemsPerSet={3}
-          schedulerSettings={{ masteryLatencyFactor: 1.4, sessionUnmasteredShare: 0.5 }}
+          schedulerSettings={{ sessionUnmasteredShare: 0.5 }}
           fuzzyMatching={false}
           onPhaseChange={() => undefined}
           onExit={() => undefined}
@@ -349,7 +349,7 @@ describe('CountryLearningFlow scheduler progress wiring', () => {
           subregion="northern-europe"
           entries={entries}
           newItemsPerSet={3}
-          schedulerSettings={{ masteryLatencyFactor: 1.4, sessionUnmasteredShare: 0.5 }}
+          schedulerSettings={{ sessionUnmasteredShare: 0.5 }}
           fuzzyMatching={false}
           onPhaseChange={() => undefined}
           onExit={() => undefined}

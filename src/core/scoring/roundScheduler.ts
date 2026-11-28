@@ -1,5 +1,4 @@
 import {
-  RECALL_FAST_MS,
   MASTERY_MAX_LEVEL, MASTERED_LEVEL,
   ROUND_NEED_BASE, ROUND_NEED_UNSEEN,
   ROUND_INTERVAL_FACTORS, ROUND_INTERVAL_MIN, ROUND_INTERVAL_MAX,
@@ -7,9 +6,8 @@ import {
   ROUND_INCORRECT_INTERVAL_FACTOR,
 } from '@/core/scoring/scoring'
 
-// Per-session question scheduler — the shared "how do we learn a batch" engine
-// for every drill with a mastered-this-session bar (Major System, Cards, PAO).
-// Ephemeral round state (like roundStats), never persisted.
+// Within-session question scheduler. It consumes effective configuration from
+// its caller and keeps round state transient; it does not own feature policy.
 //
 // Design: constrained weighted randomness. Each question gets a selection weight
 // = need × spacing × balance, then we sample from that distribution:
@@ -37,7 +35,7 @@ export interface RoundConfig {
 }
 
 export interface RoundSettings {
-  masteryLatencyFactor: number  // × RECALL_FAST_MS → the fast-recall bar
+  fastMs: number // effective recall-latency threshold supplied by the caller
   sessionUnmasteredShare: number // 0..1 "unmastered focus"; 0.5 = spec baseline
 }
 
@@ -61,7 +59,7 @@ export function makeRoundConfig(
     minimumGap: clamp(Math.round(batchSize * ROUND_MIN_GAP_FACTOR), ROUND_MIN_GAP_MIN, ROUND_MIN_GAP_MAX),
     incorrectIntervalFactor: ROUND_INCORRECT_INTERVAL_FACTOR,
     masteredLevel: MASTERED_LEVEL,
-    fastMs: RECALL_FAST_MS * settings.masteryLatencyFactor,
+    fastMs: settings.fastMs,
     ...overrides,
   }
 }

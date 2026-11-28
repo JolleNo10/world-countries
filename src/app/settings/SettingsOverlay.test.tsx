@@ -107,6 +107,24 @@ describe('Settings World Countries full-data transfer', () => {
     expect(getButton('Export complete data').disabled).toBe(false)
   })
 
+  it('preserves unknown stored group IDs while editing a known group', () => {
+    localStorage.setItem('world-countries-settings', JSON.stringify({
+      worldCountriesIncludedEntityGroups: ['unknown-group'],
+    }))
+    renderSettings()
+    const territories = mount.querySelector<HTMLButtonElement>('[role="switch"][aria-label="Include Territories & dependencies"]')!
+
+    act(() => territories.click())
+
+    expect(JSON.parse(localStorage.getItem('world-countries-settings')!).worldCountriesIncludedEntityGroups)
+      .toEqual(['unknown-group', 'territories'])
+
+    const fuzzyMatching = mount.querySelector<HTMLButtonElement>('[role="switch"][aria-label="World Countries fuzzy answer matching"]')!
+    act(() => fuzzyMatching.click())
+    expect(JSON.parse(localStorage.getItem('world-countries-settings')!).worldCountriesIncludedEntityGroups)
+      .toEqual(['unknown-group', 'territories'])
+  })
+
   it('shows an export failure without starting a download', async () => {
     const createObjectURL = vi.fn()
     vi.stubGlobal('URL', { createObjectURL, revokeObjectURL: vi.fn() })

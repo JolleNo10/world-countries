@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { findRuntimeWorldCountriesImports } from '@/architecture/dependencyRules'
-import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './settings'
+import { DEFAULT_SETTINGS, deserializeSettings, loadSettings, saveSettings, serializeSettings, SETTINGS_STORAGE_KEY } from './settings'
 
 describe('default settings', () => {
   afterEach(() => {
@@ -71,6 +71,18 @@ describe('default settings', () => {
     expect(JSON.parse(localStorage.getItem('world-countries-settings')!)).toEqual(settings)
   })
 
+  it('round-trips the pre-change canonical settings representation exactly', () => {
+    const legacySettings = '{"masteryLatencyFactor":2.25,"offlineMode":true,"sessionUnmasteredShare":0.7,"worldCountriesFuzzyAnswerMatching":false,"worldCountriesNewItemsPerSet":5,"worldCountriesIncludedEntityGroups":["legacy-entity-group"]}'
+    localStorage.setItem(SETTINGS_STORAGE_KEY, legacySettings)
+
+    const settings = loadSettings()
+    expect(settings.masteryLatencyFactor).toBe(2.25)
+    expect(settings.worldCountriesIncludedEntityGroups).toEqual(['legacy-entity-group'])
+    expect(serializeSettings(deserializeSettings(legacySettings))).toBe(legacySettings)
+    saveSettings(settings)
+    expect(localStorage.getItem(SETTINGS_STORAGE_KEY)).toBe(legacySettings)
+  })
+
   it.each(['null', '{', '{"offlineMode":"false","worldCountriesFuzzyAnswerMatching":0,"masteryLatencyFactor":1e999,"sessionUnmasteredShare":null}'])(
     'uses defaults for malformed saved settings (%s)',
     raw => {
@@ -85,7 +97,7 @@ describe('default settings', () => {
 
   it('normalizes persisted country-set structure without validating feature-owned IDs', () => {
     localStorage.setItem('world-countries-settings', JSON.stringify({
-      worldCountriesIncludedEntityGroups: ['territories', 'territories', 'unknown'],
+      worldCountriesIncludedEntityGroups: ['territories', 4, 'unknown', 'territories'],
     }))
     expect(loadSettings().worldCountriesIncludedEntityGroups).toEqual(['territories', 'unknown'])
 

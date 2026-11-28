@@ -28,6 +28,11 @@ describe('World Countries country-set resolver', () => {
     expect(ids(['territories'])).toEqual(expect.arrayContaining(['GL']))
   })
 
+  it('ignores unknown raw group IDs when resolving effective membership', () => {
+    const normalized = normalizeWorldCountriesIncludedEntityGroups(['observer-states', 'unknown-group'])
+    expect(ids(normalized)).toEqual(ids(['observer-states']))
+  })
+
   it('does not duplicate entities that match more than one selected rule', () => {
     const resolved = resolveCountrySet(countries, countryClassifications, [
       'observer-states',

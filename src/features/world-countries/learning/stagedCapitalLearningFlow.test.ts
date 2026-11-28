@@ -10,7 +10,7 @@ import {
   submitStagedCapitalFinalAnswer,
 } from './stagedCapitalLearningFlow'
 
-const settings = { masteryLatencyFactor: 1.4, sessionUnmasteredShare: 0.5 }
+const settings = { sessionUnmasteredShare: 0.5 }
 
 describe('staged capital learning flow', () => {
   it('uses typed Capital Practice before ordered Country-to-Capital Final recall', () => {

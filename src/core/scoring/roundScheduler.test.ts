@@ -4,7 +4,7 @@ import {
   type RoundState,
 } from '@/core/scoring/roundScheduler'
 
-const SETTINGS = { masteryLatencyFactor: 1.4, sessionUnmasteredShare: 0.5 }
+const SETTINGS = { fastMs: 1680, sessionUnmasteredShare: 0.5 }
 const FAST = 100  // well under fastMs
 const SLOW = 999_999
 const cfg20 = makeRoundConfig(20, SETTINGS)
@@ -30,6 +30,19 @@ describe('makeRoundConfig', () => {
     const c = makeRoundConfig(20, { ...SETTINGS, sessionUnmasteredShare: 0 })
     expect(c.needByLevel).toEqual([1, 1, 1, 1])
     expect(c.needUnseen).toBeCloseTo(1)
+  })
+  it('scales the existing need-weight spread at higher unmastered focus', () => {
+    const c = makeRoundConfig(20, { ...SETTINGS, sessionUnmasteredShare: 1 })
+    expect(c.needByLevel.slice(0, 3)).toEqual([3, 2, 1])
+    expect(c.needByLevel[3]).toBeCloseTo(0.4)
+    expect(c.needUnseen).toBeCloseTo(3.4)
+  })
+  it('uses the explicitly supplied finite fast threshold', () => {
+    expect(makeRoundConfig(20, SETTINGS).fastMs).toBe(1680)
+    const atThreshold = recordAnswer(initRoundState(), 'A', { correct: true, recallMs: 1680, hinted: false }, cfg20)
+    const overThreshold = recordAnswer(initRoundState(), 'A', { correct: true, recallMs: 1681, hinted: false }, cfg20)
+    expect(atThreshold.q.A.masteryLevel).toBe(1)
+    expect(overThreshold.q.A.masteryLevel).toBe(0)
   })
   it('derives a batch-relative minimum gap (clamped 1..5)', () => {
     expect(makeRoundConfig(10, SETTINGS).minimumGap).toBe(2) // round(1.5)=2

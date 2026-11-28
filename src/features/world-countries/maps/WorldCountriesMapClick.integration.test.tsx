@@ -30,7 +30,7 @@ const micronesia = countries.find(country => country.id === 'FM') as Country
 const samoa = countries.find(country => country.id === 'WS') as Country
 const solomonIslands = countries.find(country => country.id === 'SB') as Country
 const vanuatu = countries.find(country => country.id === 'VU') as Country
-const schedulerSettings = { masteryLatencyFactor: 1.4, sessionUnmasteredShare: 0.5 }
+const schedulerSettings = { sessionUnmasteredShare: 0.5 }
 let root: Root | null = null
 let pathBBoxDescriptor: PropertyDescriptor | undefined
 let svgRectDescriptor: PropertyDescriptor | undefined

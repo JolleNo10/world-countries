@@ -4,11 +4,12 @@ import {
   recordAnswer,
   roundProgress,
   selectNext,
-  type RoundSettings,
   type RoundState,
 } from '@/core/scoring/roundScheduler'
 
-export type WorldCountriesSchedulerSettings = RoundSettings
+export interface LearningSchedulerSettings {
+  sessionUnmasteredShare: number
+}
 
 export interface SchedulerLearningSession {
   keys: readonly string[]
@@ -31,13 +32,16 @@ export interface SchedulerLearningResult {
 
 const NON_LIMITING_FAST_MS = Number.POSITIVE_INFINITY
 
-function createSchedulerConfig(keys: readonly string[], settings: WorldCountriesSchedulerSettings) {
-  return makeRoundConfig(keys.length, settings, { fastMs: NON_LIMITING_FAST_MS })
+function createSchedulerConfig(keys: readonly string[], settings: LearningSchedulerSettings) {
+  return makeRoundConfig(keys.length, {
+    fastMs: NON_LIMITING_FAST_MS,
+    sessionUnmasteredShare: settings.sessionUnmasteredShare,
+  })
 }
 
 export function createSchedulerLearningSession(
   keys: readonly string[],
-  settings: WorldCountriesSchedulerSettings,
+  settings: LearningSchedulerSettings,
   random: () => number = Math.random,
 ): SchedulerLearningSession {
   const uniqueKeys = [...new Set(keys)]
@@ -54,7 +58,7 @@ export function createSchedulerLearningSession(
 export function submitSchedulerLearningAnswer(
   session: SchedulerLearningSession,
   answer: SchedulerLearningAnswer,
-  settings: WorldCountriesSchedulerSettings,
+  settings: LearningSchedulerSettings,
   random: () => number = Math.random,
 ): SchedulerLearningResult {
   if (session.keys.length === 0 || session.currentKey === null) {
@@ -77,7 +81,7 @@ export function submitSchedulerLearningAnswer(
 
 export function resumeSchedulerLearningSession(
   session: SchedulerLearningSession,
-  settings: WorldCountriesSchedulerSettings,
+  settings: LearningSchedulerSettings,
   random: () => number = Math.random,
 ): SchedulerLearningSession {
   if (session.keys.length === 0) return session
@@ -91,7 +95,7 @@ export function resumeSchedulerLearningSession(
 
 export function schedulerLearningProgress(
   session: SchedulerLearningSession,
-  settings: WorldCountriesSchedulerSettings,
+  settings: LearningSchedulerSettings,
 ) {
   return roundProgress(
     session.round,

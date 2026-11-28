@@ -75,13 +75,21 @@ Architecturally significant groups are:
 | --- | --- |
 | `core/scoring` | `world-countries-typing-speed` and `world-countries-typing-speed-digit` hold the independent word and digit tracks. |
 | `core/ui` | `world-countries-answer-mode` and `world-countries-hide-options` hold answer preferences. |
-| `app/settings` | `world-countries-settings` holds offline mode, fuzzy matching, included entity-group IDs, the maximum new items per Set (`3`, `4`, `5`, or `all`), and the internal scheduler defaults and values. |
+| `app/settings` | `world-countries-settings` holds offline mode, fuzzy matching, raw included entity-group strings, the maximum new items per Set (`3`, `4`, `5`, or `all`), active `sessionUnmasteredShare`, and legacy `masteryLatencyFactor`. |
 | `app/dataMigrations` | `world-countries-data-model-version` holds the application-wide logical user-data version. |
 | World Countries | `world-countries-world-metadata`, `world-countries-continent-metadata`, `world-countries-subregion-metadata`, `world-countries-subregion-learning`, `world-countries-subregion-learning-membership`, `world-countries-recite-progress`, `world-countries-drill-preferences`, and `world-countries-journey-preference`. |
 
 Other view preferences follow their defining module and feature namespace.
 Feature-owned keys and stored shapes keep their existing contracts. The app
 loads and saves only the canonical settings fields under its standalone key.
+`masteryLatencyFactor` remains a legacy serialized compatibility field while
+`sessionUnmasteredShare` remains the active World Countries Learning scheduler
+preference. The latency field stays serialized because a pending full-data
+restore journal is validated against the exact canonical settings string.
+Persisted entity-group values are structurally normalized as strings by app
+settings, preserving unknown IDs while discarding non-strings and duplicates;
+the World Countries country-set boundary semantically validates known IDs
+before resolving effective membership.
 
 ## App logical data-model version
 
@@ -271,7 +279,9 @@ compatibility boundary before normal application composition.
   milestones, and settings from different backups. After the IndexedDB commit,
   the app validates the journal and uses strict localStorage writes. Removals
   and shrinking replacements run before growing replacements to free space. A
-  failed write leaves the journal available for idempotent retry. Completion requires
+  failed write leaves the journal available for idempotent retry. The settings
+  write retains canonical field order and legacy `masteryLatencyFactor`; changing
+  that serialization could strand an existing pending journal. Completion requires
   committing the journal deletion. Startup recovers remaining writes before
   normal application use. Live restore suspends current learning workflows and
   requires a restart after completion. Close other World Countries tabs before

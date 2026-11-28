@@ -619,7 +619,10 @@ membership.
 
 All temporary Learning Practice scopes use the shared
 `core/scoring/roundScheduler.ts` through a feature-local adapter with a
-non-limiting speed threshold and actual answer latency. Location, Country-name,
+feature-owned non-limiting acquisition threshold and actual answer latency.
+`sessionUnmasteredShare` remains the active Learning scheduler preference.
+Forwarding the application `masteryLatencyFactor` was rejected because Learning
+owns its effective acquisition timing policy. Location, Country-name,
 Capital, and Combined scopes each start fresh scheduler state. Only the
 whole-Subregion ordered Final recall or an explicitly confirmed `Skip as
 completed` action at the Final recall gate writes the owning Learning milestone;
@@ -1170,9 +1173,11 @@ flowchart TD
   transient Drill setup/session state; no resolved Country list or new
   persistence key is stored.
 - `world-countries-settings` owns the persisted `New items per set`
-  preference (`3`, `4`, `5`, or `all`), defaulting to `3`, and the
-  internal scheduler settings `masteryLatencyFactor` (default `1.4`) and
-  `sessionUnmasteredShare` (default `0.5`). The app-owned logical
+  preference (`3`, `4`, `5`, or `all`), defaulting to `3`, and the active
+  Learning scheduler preference `sessionUnmasteredShare` (default `0.5`).
+  `masteryLatencyFactor` (default `1.4`) remains serialized as a legacy
+  settings compatibility field; Learning supplies its own non-limiting
+  acquisition threshold. The app-owned logical
   marker `world-countries-data-model-version` remains at version `1`
   after the provenance migration. Intermediate Learning plans, scheduler
   progress, and resume records remain transient.

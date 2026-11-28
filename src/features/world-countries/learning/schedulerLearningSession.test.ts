@@ -6,7 +6,7 @@ import {
   submitSchedulerLearningAnswer,
 } from './schedulerLearningSession'
 
-const settings = { masteryLatencyFactor: 1.4, sessionUnmasteredShare: 0.5 }
+const settings = { sessionUnmasteredShare: 0.5 }
 
 describe('schedulerLearningSession', () => {
   it('uses a fresh scope and advances only on spaced correct answers', () => {
@@ -26,6 +26,11 @@ describe('schedulerLearningSession', () => {
     expect(session.ready).toBe(true)
   })
 
+  it('allows slow but otherwise qualifying Learning answers', () => {
+    let session = createSchedulerLearningSession(['A'], settings)
+    session = submitSchedulerLearningAnswer(session, { correct: true, latencyMs: 100_000 }, settings).session
+    expect(schedulerLearningProgress(session, settings).levelOf('A')).toBe(1)
+  })
   it('does not let a hinted answer advance the scheduler', () => {
     let session = createSchedulerLearningSession(['A'], settings)
     session = submitSchedulerLearningAnswer(session, { correct: true, latencyMs: 10, hinted: true }, settings).session

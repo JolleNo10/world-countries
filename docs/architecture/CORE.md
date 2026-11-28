@@ -75,9 +75,11 @@ World Countries.
   evidence contracts and persistence. Retaining generic mastery and scheduling
   algorithms was rejected because they have no demonstrated production consumer
   and create competing learning semantics.
-- Scheduling constants and algorithms used by existing drills stay in
-  `scoring/`; feature-specific eligibility, batching, and completion rules stay
-  in the feature caller.
+- The within-session scheduler in `scoring/` consumes effective configuration
+  supplied by its caller, including the effective latency threshold. Each
+  feature owns its scheduling policy and supplies that threshold; core does not
+  derive it from application preferences. Feature-specific eligibility,
+  batching, and completion rules stay in the feature caller.
 - No generic spaced-repetition abstraction is added to `scoring/` until a
   concrete cross-feature contract exists. World Countries derives its review
   spacing from retained raw attempts inside the feature on purpose; one

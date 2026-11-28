@@ -1,14 +1,12 @@
 // User-adjustable settings (localStorage).
 
 import { readString, safeSet } from '@/core/storage'
-import type {
-  LearningSetMaximum,
-  WorldCountriesEntityGroupId,
-} from '@/features/world-countries'
+import type { LearningSetMaximum } from '@/features/world-countries'
 
 export interface Settings {
-  // Multiplier on RECALL_FAST_MS for the mastery "fast enough" bar. 1 = strict
-  // (must be green/fast); higher lets slower answers still count as mastered.
+  // Legacy settings compatibility field. World Countries Learning uses a
+  // feature-owned non-limiting acquisition threshold. Keep this serialized to
+  // preserve existing settings and pending full-data restore journal compatibility.
   masteryLatencyFactor: number
   // When true, the app makes no proactive update checks (runs from the SW cache)
   // to conserve free-tier hosting usage. Manual "Check for updates" still works.
@@ -24,31 +22,19 @@ export interface Settings {
   // Maximum number of new items introduced in each World Countries Learning Set.
   worldCountriesNewItemsPerSet: LearningSetMaximum
   // Optional canonical geopolitical groups added to the default UN Member State set.
-  worldCountriesIncludedEntityGroups: WorldCountriesEntityGroupId[]
-}
-
-type SettingsForSerialization = Omit<Settings, 'worldCountriesIncludedEntityGroups'> & {
   worldCountriesIncludedEntityGroups: readonly string[]
 }
 
 export const SETTINGS_STORAGE_KEY = 'world-countries-settings'
 
 export const DEFAULT_SETTINGS: Settings = {
-  masteryLatencyFactor: 1.4, // ~1.7s recall — lenient enough that "not slow" counts
+  masteryLatencyFactor: 1.4, // Retained legacy default for serialized compatibility.
   offlineMode: false, // default: check for updates on launch
   sessionUnmasteredShare: 0.5, // even split between unmastered and mastered pools
   worldCountriesFuzzyAnswerMatching: true,
   worldCountriesNewItemsPerSet: 3,
   worldCountriesIncludedEntityGroups: [],
 }
-
-export const UNMASTERED_SHARE_MIN = 0
-export const UNMASTERED_SHARE_MAX = 1
-export const UNMASTERED_SHARE_STEP = 0.05
-
-export const MASTERY_FACTOR_MIN = 1
-export const MASTERY_FACTOR_MAX = 2.5
-export const MASTERY_FACTOR_STEP = 0.1
 
 export const WORLD_COUNTRIES_NEW_ITEMS_PER_SET_OPTIONS: LearningSetMaximum[] = [3, 4, 5, 'all']
 
@@ -59,12 +45,12 @@ function normalizeWorldCountriesNewItemsPerSet(value: unknown): LearningSetMaxim
 }
 
 // Keep persistence normalization structural; World Countries validates these IDs at its domain boundary.
-function normalizePersistedEntityGroupIds(value: unknown): WorldCountriesEntityGroupId[] {
+function normalizePersistedEntityGroupIds(value: unknown): string[] {
   if (!Array.isArray(value)) return []
-  return [...new Set(value.filter((candidate): candidate is WorldCountriesEntityGroupId => typeof candidate === 'string'))]
+  return [...new Set(value.filter((candidate): candidate is string => typeof candidate === 'string'))]
 }
 
-function canonicalSettings(stored: Partial<SettingsForSerialization> | null): Settings {
+function canonicalSettings(stored: Partial<Settings> | null): Settings {
   const {
     masteryLatencyFactor,
     offlineMode,
@@ -91,7 +77,7 @@ function canonicalSettings(stored: Partial<SettingsForSerialization> | null): Se
 }
 
 export function deserializeSettings(raw: string | null): Settings {
-  let stored: Partial<SettingsForSerialization> | null = null
+  let stored: Partial<Settings> | null = null
   try {
     if (raw !== null) stored = JSON.parse(raw)
   } catch {
@@ -104,7 +90,7 @@ export function loadSettings(): Settings {
   return deserializeSettings(readString(SETTINGS_STORAGE_KEY))
 }
 
-export function serializeSettings(settings: SettingsForSerialization): string {
+export function serializeSettings(settings: Settings): string {
   return JSON.stringify(canonicalSettings(settings))
 }
 

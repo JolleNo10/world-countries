@@ -712,7 +712,6 @@ export function WorldCountriesToday({
   if (learningRun) {
     const { recommendation, countryEntries } = learningRun
     const schedulerSettings = {
-      masteryLatencyFactor: settings.masteryLatencyFactor,
       sessionUnmasteredShare: settings.sessionUnmasteredShare,
     }
     const learningState = learningStates.find(state => state.subregionId === recommendation.subregionId)

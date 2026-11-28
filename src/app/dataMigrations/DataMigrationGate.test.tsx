@@ -279,6 +279,38 @@ describe('full-data restore recovery', () => {
     expect(await readPendingRestoreJournal()).toBeNull()
   })
 
+  it('recovers a pre-change canonical settings journal without rewriting its settings string', async () => {
+    const legacySettings = '{"masteryLatencyFactor":2.25,"offlineMode":true,"sessionUnmasteredShare":0.7,"worldCountriesFuzzyAnswerMatching":false,"worldCountriesNewItemsPerSet":5,"worldCountriesIncludedEntityGroups":["legacy-entity-group"]}'
+    const db = await getDb()
+    const tx = db.transaction('restoreJournal', 'readwrite')
+    const done = txDone(tx)
+    tx.objectStore('restoreJournal').add({
+      id: 'pending',
+      writes: {
+        ...memoTransfer.featureStorage,
+        [SETTINGS_STORAGE_KEY]: legacySettings,
+        [ANSWER_MODE_STORAGE_KEY]: 'typing',
+      },
+    })
+    await done
+
+    const setItem = Storage.prototype.setItem
+    const failSettingsWrite = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+      if (key === SETTINGS_STORAGE_KEY) throw new Error('settings write unavailable')
+      setItem.call(this, key, value)
+    })
+    await expect(resumeFullDataRestore()).rejects.toThrow('settings write unavailable')
+    expect(await readPendingRestoreJournal()).toMatchObject({
+      writes: { [SETTINGS_STORAGE_KEY]: legacySettings },
+    })
+
+    failSettingsWrite.mockRestore()
+    await resumeFullDataRestore()
+
+    expect(localStorage.getItem(SETTINGS_STORAGE_KEY)).toBe(legacySettings)
+    expect(await readPendingRestoreJournal()).toBeNull()
+  })
+
   it('recovers partial localStorage writes without replaying evidence', async () => {
     localStorage.setItem('world-countries-world-metadata', 'old world order')
     localStorage.setItem('world-countries-continent-metadata', 'old continent order')

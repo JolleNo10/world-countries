@@ -17,7 +17,7 @@ const country: Country = {
   id: 'NO', country: 'Norway', capital: 'Oslo', continent: 'Europe',
   subregionId: 'northern-europe', subregion: 'Northern Europe',
 }
-const settings = { masteryLatencyFactor: 1.4, sessionUnmasteredShare: 0.5 }
+const settings = { sessionUnmasteredShare: 0.5 }
 let root: Root | null = null
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true

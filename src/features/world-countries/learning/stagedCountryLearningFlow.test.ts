@@ -13,7 +13,7 @@ import {
   submitStagedCountryPractice,
 } from './stagedCountryLearningFlow'
 
-const settings = { masteryLatencyFactor: 1.4, sessionUnmasteredShare: 0.5 }
+const settings = { sessionUnmasteredShare: 0.5 }
 
 function answerUntilReady(
   state: ReturnType<typeof createStagedCountryLearningFlow>,
