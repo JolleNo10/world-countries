@@ -1139,7 +1139,7 @@ describe('SvgMapController persistent state', () => {
     expect(readViewBox(mount)).toEqual(standard)
   })
 
-  it('preserves the retained zoom frame while the expanded slot changes', async () => {
+  it('preserves the applied Country-fit frame while the expanded slot changes', async () => {
     const viewport = document.createElement('div')
     const mount = document.createElement('div')
     viewport.append(mount)
@@ -1167,7 +1167,7 @@ describe('SvgMapController persistent state', () => {
     expect(readViewBox(mount)).toEqual(beforeExpand)
   })
 
-  it('retains an explicit view-box camera intent across expanded sizing changes', async () => {
+  it('preserves an explicit viewBox across expanded sizing changes', async () => {
     const viewport = document.createElement('div')
     const mount = document.createElement('div')
     viewport.append(mount)
@@ -1252,7 +1252,7 @@ describe('SvgMapController persistent state', () => {
     expect(svg?.style.aspectRatio).toBe('100 / 50')
   })
 
-  it('preserves a non-trivial camera through expanded resize without drift', async () => {
+  it('preserves applied frames through camera requests, resize, collapse, and reset', async () => {
     const originalResizeObserver = globalThis.ResizeObserver
     const resizeState: { callback: ResizeObserverCallback | null } = { callback: null }
     class TestResizeObserver {
@@ -1291,6 +1291,27 @@ describe('SvgMapController persistent state', () => {
       expect(mount.querySelector('svg')?.style.aspectRatio).toBe('300 / 200')
       expect(mount.querySelector('svg')?.getAttribute('preserveAspectRatio')).toBeNull()
       expect(mount.querySelector('svg')?.getAttribute('viewBox')).toBe('10 20 300 200')
+
+      setBBox(mount, 'Alpha', { x: 20, y: 30, width: 10, height: 10 })
+      expect(controller.setZoomArea(['Alpha'], 5)).toEqual({ activeIds: ['Alpha'], unknownIds: [] })
+      const countryFrame = readViewBox(mount)
+      expect(countryFrame.width).toBeCloseTo(30)
+
+      expect(controller.setTargetCentricZoom(['Alpha'])).toEqual({ activeIds: ['Alpha'], unknownIds: [] })
+      const localFrame = readViewBox(mount)
+      expect(localFrame.width).toBeCloseTo(48)
+      const appliedViewBox = mount.querySelector('svg')?.getAttribute('viewBox')
+      controller.setPresentation('expanded')
+      setMountRect(mount, { width: 450, height: 620 })
+      triggerResize([], {} as ResizeObserver)
+      expect(mount.querySelector('svg')?.getAttribute('viewBox')).toBe(appliedViewBox)
+      controller.setPresentation('standard')
+      expect(mount.querySelector('svg')?.getAttribute('viewBox')).toBe(appliedViewBox)
+
+      controller.resetZoom()
+      expect(mount.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 300 200')
+      controller.setViewBoxRect({ x: 15, y: 25, width: 150, height: 100 })
+      expect(mount.querySelector('svg')?.getAttribute('viewBox')).toBe('15 25 150 100')
     } finally {
       globalThis.ResizeObserver = originalResizeObserver
     }

@@ -955,24 +955,24 @@ target-local and Country-fit cameras respectively.
   transient `expanded-center` PageLayout presentation, keeps the same map and
   dock mounted, reserves the complete bottom task row before sizing the active
   SVG as contain content within the actual remaining desktop map slot.
-  The map controller retains semantic camera intent separately from the
-  concrete viewBox, while expansion, collapse, and expanded-slot resize
-  preserve the exact concrete viewBox already visible. The expanded SVG
-  surface fills the available slot and uses SVG contain alignment to center
-  that unchanged camera without stretching or cropping it. Standard
-  presentation restores source-aspect sizing. Explicit workflow camera
-  changes continue to derive their normal source-aspect viewBox framing
-  through the existing camera methods. Authored Subregion learning
-  frames are finite map-coordinate metadata and are not generated from target
-  geometry; an unresolvable frame falls back to the complete authoritative
-  regional map. The map controller's target-centric neighbourhood
-  intent resolves target geometry components against required context-Country
-  geometry, keeps the smallest stable component set that covers those
-  relationships, and adds bounded nearest local path samples (with a
-  conservative bbox fallback) without fitting complete context-Country bounds;
-  generic Country zoom keeps
-  its full selected-bounds contract. Expansion resets when the owning surface
-  unmounts or the viewport leaves `xl`.
+  Workflow callers and `SvgMapView` provide semantic camera requests.
+  `SvgMapController` resolves and applies them. The loaded SVG's viewBox is
+  authoritative for the current frame, and the original source bounds support
+  reset and source-aspect fitting. Retaining a second representation of the
+  applied camera as controller intent was rejected because no lifecycle
+  operation needs it. Expansion, collapse, and expanded-slot resize preserve
+  the concrete frame. The expanded SVG fills the available slot and uses SVG
+  contain alignment without stretching or cropping, while standard
+  presentation restores source-aspect sizing. Authored Subregion learning
+  frames are finite map-coordinate metadata. An unresolvable frame falls back
+  to the complete authoritative regional map.
+  The stateless target-neighbourhood calculation resolves target components
+  against required context-Country geometry, keeps the smallest stable set
+  that covers those relationships, and adds bounded nearest local path
+  samples with a conservative bounds fallback. Camera mutation and
+  rendering stay in the controller. Generic Country zoom keeps its full
+  selected-bounds contract. Expansion resets when the owning surface unmounts
+  or the viewport leaves `xl`.
   `MapSurface` may also compose an expanded-only generic companion beside the
   primary dock for callers that need it. Drill promotes its Country-position
   and step-progress semantics into a compact expanded header summary instead
@@ -1373,6 +1373,8 @@ flowchart TD
 - `src/features/world-countries/geography/geographyRefresh.ts`
 - `src/features/world-countries/geography/orderAuthoring.ts`
 - `src/features/world-countries/maps/GeographyOverviewMap.tsx`
+- `src/features/world-countries/maps/SvgMapController.ts`
+- `src/features/world-countries/maps/svgTargetNeighbourhood.ts`
 - `src/features/world-countries/maps/learningAnchors.ts`
 - `src/features/world-countries/maps/learningAnchors.test.ts`
 - `src/features/world-countries/maps/geographyMapAdapter.ts`
