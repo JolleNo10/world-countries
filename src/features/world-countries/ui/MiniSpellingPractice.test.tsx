@@ -22,7 +22,6 @@ function renderPractice(answer = 'Stockholm') {
   act(() => {
     root?.render(createElement(MiniSpellingPractice, {
       answer,
-      answerKind: 'capital',
       onComplete: vi.fn(),
     }))
   })
@@ -61,6 +60,42 @@ describe('MiniSpellingPractice spelling peek', () => {
     expect(mount.querySelector('[data-spelling-peek-hint]')?.textContent).toBe('Hold Ctrl')
     expect(mount.textContent).toContain('Type the canonical spelling from memory.')
     expect(mount.textContent).not.toContain('Get it right twice in a row.')
+  })
+
+  it('suppresses autofill metadata and accepts the canonical spelling by form submission', () => {
+    const onComplete = vi.fn()
+    const mount = document.createElement('div')
+    document.body.append(mount)
+    root = createRoot(mount)
+    act(() => root?.render(createElement(MiniSpellingPractice, { answer: 'Stockholm', onComplete })))
+    const input = mount.querySelector<HTMLInputElement>('#spelling-answer')!
+
+    expect(input.name).toBe('spelling-answer')
+    expect(input.placeholder).toBe('Type your answer…')
+    expect(input.getAttribute('autocomplete')).toBe('off')
+    expect(input.getAttribute('data-np-autofill')).toBe('off')
+    expect(input.getAttribute('spellcheck')).toBe('false')
+    expect(input.getAttribute('autocorrect')).toBe('off')
+    expect(input.form?.getAttribute('autocomplete')).toBe('off')
+    expect(input.form?.getAttribute('data-np-autofill')).toBe('off')
+    expect(input.labels?.[0]?.htmlFor).toBe('spelling-answer')
+    expect(input.getAttribute('aria-describedby')).toBe('world-countries-spelling-instructions')
+
+    const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+    act(() => {
+      setValue?.call(input, 'Stockholm')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    expect(onComplete).not.toHaveBeenCalled()
+    expect(mount.textContent).toContain('Correct. Spell it once more.')
+
+    act(() => {
+      setValue?.call(input, 'Stockholm')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    expect(onComplete).toHaveBeenCalledOnce()
   })
 
   it('reveals only while Ctrl is held and keeps focus in the spelling input', () => {
@@ -142,7 +177,6 @@ describe('MiniSpellingPractice spelling peek', () => {
     act(() => {
       root?.render(createElement(MiniSpellingPractice, {
         answer: 'Sweden',
-        answerKind: 'capital',
         onComplete: vi.fn(),
       }))
     })

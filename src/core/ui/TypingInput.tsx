@@ -9,8 +9,8 @@ interface Props {
   onAnswer: (value: string) => void
   answeredCorrect: boolean | null
   correctAnswer: string
-  placeholder?: string
   ariaLabel?: string
+  ariaDescribedBy?: string
   resetKey?: string | number
   numeric?: boolean
   showCorrectAnswer?: boolean
@@ -22,7 +22,7 @@ interface Props {
   }
 }
 
-export function TypingInput({ onAnswer, answeredCorrect, correctAnswer, placeholder = 'Type the answer...', ariaLabel = placeholder, resetKey, numeric = false, showCorrectAnswer = true, compact = false, accent }: Props) {
+export function TypingInput({ onAnswer, answeredCorrect, correctAnswer, ariaLabel = 'Recall answer', ariaDescribedBy, resetKey, numeric = false, showCorrectAnswer = true, compact = false, accent }: Props) {
   const [value, setValue] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   const submittedRef = useRef(false)
@@ -64,11 +64,13 @@ export function TypingInput({ onAnswer, answeredCorrect, correctAnswer, placehol
       : 'border-red-500 bg-red-500/10'
 
   return (
-    <form className="flex w-full flex-col gap-3" onSubmit={submit} autoComplete="off">
+    <form className="flex w-full flex-col gap-3" onSubmit={submit} autoComplete="off" data-np-autofill="off">
       <div className={`${compact ? 'flex rounded-[9px] border' : 'flex rounded-xl border'} overflow-hidden transition-all duration-200 ${borderCls}`}>
         <input
           ref={inputRef}
           type="text"
+          id="recall-answer"
+          name="recall-answer"
           autoComplete="off"
           data-np-autofill="off"
           spellCheck={false}
@@ -87,8 +89,9 @@ export function TypingInput({ onAnswer, answeredCorrect, correctAnswer, placehol
             const valid = isValidNumericInsertion(value, e.clipboardData.getData('text'), input.selectionStart ?? value.length, input.selectionEnd ?? value.length, correctAnswer.length)
             if (!valid) e.preventDefault()
           }}
-          placeholder={placeholder}
+          placeholder="Type your answer…"
           aria-label={ariaLabel}
+          aria-describedby={ariaDescribedBy}
           disabled={answeredCorrect !== null}
           className={`${compact ? 'flex-1 bg-zinc-800/95 px-4 py-3 text-base' : 'flex-1 bg-zinc-800 px-5 py-4 text-xl'} outline-none font-medium placeholder-zinc-600
             ${answeredCorrect === true ? 'text-green-300' : ''}

@@ -69,7 +69,7 @@ function typeInto(input: HTMLInputElement, value: string): void {
 }
 
 function submit(mount: HTMLElement, value: string): void {
-  const input = mount.querySelector<HTMLInputElement>('#world-countries-neighbours-answer')!
+  const input = mount.querySelector<HTMLInputElement>('#neighbours-answer')!
   act(() => typeInto(input, value))
   act(() => mount.querySelector<HTMLButtonElement>('button[type="submit"]')?.click())
 }
@@ -88,6 +88,16 @@ describe('Neighbours Quiz session', () => {
     const { mount } = renderSession(run)
     const map = () => mount.querySelector<HTMLElement>('[data-testid="neighbours-map"]')!
     const dock = () => mount.querySelector<HTMLElement>('[data-task-dock]')!
+    const answerInput = mount.querySelector<HTMLInputElement>('#neighbours-answer')!
+
+    expect(answerInput.name).toBe('neighbours-answer')
+    expect(answerInput.placeholder).toBe('Type your answer…')
+    expect(answerInput.getAttribute('aria-label')).toBeNull()
+    expect(answerInput.labels?.[0]?.htmlFor).toBe('neighbours-answer')
+    expect(answerInput.getAttribute('autocomplete')).toBe('off')
+    expect(answerInput.getAttribute('data-np-autofill')).toBe('off')
+    expect(answerInput.form?.getAttribute('data-np-autofill')).toBe('off')
+    expect(answerInput.getAttribute('aria-describedby')).toBe('world-countries-neighbours-quiz-question')
 
     expect(mount.textContent).toContain('border Germany')
     expect(map().dataset.highlighted).toBe('DE')
@@ -135,7 +145,7 @@ describe('Neighbours Quiz session', () => {
 
     act(() => vi.advanceTimersByTime(500))
     expect(mount.querySelector('[data-world-answer-feedback]')).toBeNull()
-    expect(document.activeElement).toBe(mount.querySelector('#world-countries-neighbours-answer'))
+    expect(document.activeElement).toBe(mount.querySelector('#neighbours-answer'))
 
     submit(mount, 'Czech Republic')
     act(() => vi.advanceTimersByTime(500))
@@ -221,7 +231,7 @@ describe('Neighbours Quiz session', () => {
     expect(mount.textContent).toContain('1 hint used')
     expect(mount.querySelectorAll<HTMLButtonElement>('button[data-primary-action]')).toHaveLength(1)
     expect(mount.textContent).toContain('See results →')
-    expect(mount.querySelector<HTMLInputElement>('#world-countries-neighbours-answer')).toBeNull()
+    expect(mount.querySelector<HTMLInputElement>('#neighbours-answer')).toBeNull()
     expect(mount.querySelector('[data-neighbours-session-tools]')).toBeNull()
     expect(mount.querySelector('[data-neighbours-checkpoint-rail]')).not.toBeNull()
     expect(mount.querySelector('[data-neighbours-checkpoint-rail] button')).toBeNull()
@@ -315,7 +325,7 @@ describe('Neighbours Quiz session', () => {
     expect(toolButton(mount, 'Show map').disabled).toBe(true)
     expect(toolButton(mount, 'Show number').disabled).toBe(false)
     expect(toolButton(mount, 'Reveal remaining').disabled).toBe(false)
-    expect(mount.querySelector('#world-countries-neighbours-answer')).not.toBeNull()
+    expect(mount.querySelector('#neighbours-answer')).not.toBeNull()
 
     mockedMapState = 'error'
     act(() => root?.render(createElement(PageLayoutProvider, null, createElement(PageLayout, null, createElement(() => {
@@ -364,7 +374,7 @@ describe('Neighbours Quiz session', () => {
     expect(mount.querySelectorAll('[data-world-countries-task-progress]')).toHaveLength(1)
     expect(mount.querySelector('[data-world-countries-task-context]')).toBeNull()
     expect(mount.textContent).not.toContain('Question 1 / 1')
-    expect(mount.querySelector('#world-countries-neighbours-answer')).not.toBeNull()
+    expect(mount.querySelector('#neighbours-answer')).not.toBeNull()
     expect(mount.querySelector('[data-map-surface-dock]')?.textContent).not.toContain('Show number')
     expect(mount.querySelector('[data-map-surface-dock]')?.textContent).not.toContain('Show map')
     expect(mount.querySelector('[data-map-surface-dock]')?.textContent).not.toContain('Reveal remaining')

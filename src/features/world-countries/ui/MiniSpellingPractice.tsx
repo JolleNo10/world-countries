@@ -3,13 +3,11 @@ import { SpellingPeek } from './SpellingPeek'
 
 interface MiniSpellingPracticeProps {
   answer: string
-  answerKind: 'country' | 'capital'
   onComplete: () => void
 }
 
 interface SpellingPracticeControlsProps {
   answer: string
-  answerKind: 'country' | 'capital'
   practiceOpen: boolean
   onPracticeOpenChange: (open: boolean) => void
   onContinue: () => void
@@ -24,7 +22,7 @@ function normalizeSpelling(value: string): string {
 }
 
 /** A local, non-recording spelling repetition for a fuzzy-accepted answer. */
-export function MiniSpellingPractice({ answer, answerKind, onComplete }: MiniSpellingPracticeProps) {
+export function MiniSpellingPractice({ answer, onComplete }: MiniSpellingPracticeProps) {
   const [value, setValue] = useState('')
   const [correctCount, setCorrectCount] = useState(0)
   const [feedback, setFeedback] = useState<string | null>(null)
@@ -66,10 +64,11 @@ export function MiniSpellingPractice({ answer, answerKind, onComplete }: MiniSpe
         </div>
       ) : (
         <>
-          <p className="mb-2 whitespace-nowrap text-xs text-zinc-300">Type the canonical spelling from memory.</p>
+          <p id="world-countries-spelling-instructions" className="mb-2 whitespace-nowrap text-xs text-zinc-300">Type the canonical spelling from memory.</p>
           <SpellingPeek answer={answer} inputRef={inputRef} />
           <form
             autoComplete="off"
+            data-np-autofill="off"
             onSubmit={event => {
               event.preventDefault()
               submit()
@@ -77,16 +76,20 @@ export function MiniSpellingPractice({ answer, answerKind, onComplete }: MiniSpe
             data-spelling-answer-row
             className="mt-[14px] grid grid-cols-[minmax(0,1fr)_auto] gap-[14px]"
           >
+            <label className="sr-only" htmlFor="spelling-answer">Spelling answer</label>
             <input
               ref={inputRef}
               type="text"
+              id="spelling-answer"
+              name="spelling-answer"
               value={value}
               onChange={event => setValue(event.target.value)}
               autoComplete="off"
               data-np-autofill="off"
               spellCheck={false}
               autoCorrect="off"
-              aria-label={`Spell the ${answerKind}`}
+              aria-describedby="world-countries-spelling-instructions"
+              placeholder="Type your answer…"
               className="min-w-0 rounded-[10px] border border-amber-300/20 bg-black/20 px-3 py-2.5 text-center text-base font-medium text-amber-50 outline-none transition-colors placeholder:text-zinc-600 focus:border-amber-300/50 focus:ring-1 focus:ring-amber-300/30"
             />
             <button
@@ -108,7 +111,7 @@ export function MiniSpellingPractice({ answer, answerKind, onComplete }: MiniSpe
 }
 
 /** Actions and temporary inline practice state shared by eligible typed recall. */
-export function SpellingPracticeControls({ answer, answerKind, practiceOpen, onPracticeOpenChange, onContinue }: SpellingPracticeControlsProps) {
+export function SpellingPracticeControls({ answer, practiceOpen, onPracticeOpenChange, onContinue }: SpellingPracticeControlsProps) {
   const [practiceComplete, setPracticeComplete] = useState(false)
   const practiceButtonRef = useRef<HTMLButtonElement>(null)
   const continueButtonRef = useRef<HTMLButtonElement>(null)
@@ -151,7 +154,6 @@ export function SpellingPracticeControls({ answer, answerKind, practiceOpen, onP
       {practiceOpen && (
         <MiniSpellingPractice
           answer={answer}
-          answerKind={answerKind}
           onComplete={() => setPracticeComplete(true)}
         />
       )}

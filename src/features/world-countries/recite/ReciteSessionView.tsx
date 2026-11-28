@@ -209,14 +209,11 @@ export function ReciteSession({ run, phase, fuzzyMatching, onSubmit, onReveal, o
 function RecitePromptDock({ prompt, country, scopeCountries, fuzzyMatching, onSubmit, onReveal, onContinue }: { prompt: RecitePromptView; country: Country; scopeCountries: readonly Country[]; fuzzyMatching: boolean; onSubmit: (evaluation: WorldCountriesTypedAnswerEvaluation) => void; onReveal: () => void; onContinue: () => void }) {
   const answerKind = prompt.kind === 'capital' ? 'capital' : 'country'
   const expected = prompt.kind === 'capital' ? country.capital : country.country
-  const placeholder = prompt.kind === 'capital' ? 'Type the capital…' : 'Type the country…'
 
   return (
     <WorldCountriesTypedAnswer
       promptKey={`${prompt.countryId}-${prompt.kind}`}
       answerKind={answerKind}
-      answerLabel={prompt.kind === 'capital' ? 'Type the capital' : 'Type the country name'}
-      placeholder={placeholder}
       correctAnswer={expected}
       retryOnIncorrect
       reveal={{ canonicalAnswer: expected, answerKind: prompt.kind === 'capital' ? 'capital' : 'country', message: `Answer: ${expected}` }}

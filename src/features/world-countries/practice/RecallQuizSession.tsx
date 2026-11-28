@@ -37,8 +37,6 @@ export function RecallQuizSession({ run, session, fuzzyMatching, correctCount, o
     <WorldCountriesTypedAnswer
       promptKey={`${step.countryId}-${skill}`}
       answerKind={task.answerKind}
-      answerLabel={task.typedAnswerLabel}
-      placeholder={task.typedPlaceholder}
       correctAnswer={expectedAnswer}
       evaluate={(answer): WorldCountriesTypedAnswerEvaluation => evaluateRecallAnswer({
         skill,

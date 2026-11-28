@@ -150,7 +150,7 @@ describe('World Countries Recite workflow', () => {
     expect(activeMap()?.highlightedCountryIds).toEqual(['NO'])
     expect(activeMap()?.cameraIntent).toEqual({ kind: 'subregion-learning', subregionId: 'northern-europe' })
 
-    const input = mount.querySelector<HTMLInputElement>('input[aria-label="Type the country name"]')
+    const input = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')
     expect(input).not.toBeNull()
     await act(async () => {
       typeInto(input!, 'Sweden')
@@ -164,7 +164,7 @@ describe('World Countries Recite workflow', () => {
       vi.advanceTimersByTime(1800)
       await Promise.resolve()
     })
-    const retryInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the country name"]')!
+    const retryInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
     expect(retryInput.value).toBe('')
     expect(retryInput.disabled).toBe(false)
     await act(async () => {
@@ -207,7 +207,7 @@ describe('World Countries Recite workflow', () => {
     await act(async () => buttonContaining(mount, 'Northern Europe').click())
     await act(async () => buttonContaining(mount, 'Start Recite').click())
 
-    const countryInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the country name"]')
+    const countryInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')
     expect(countryInput).not.toBeNull()
     const activeMap = () => {
       const activeMaps = mapRender.mock.calls
@@ -231,7 +231,7 @@ describe('World Countries Recite workflow', () => {
     expect(activeMap()?.highlightFill).toBe('#8b5cf6')
     expect(mount.querySelector('[data-world-countries-task-direction]')?.textContent).toBe('Country → Capital')
 
-    const capitalInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the capital"]')
+    const capitalInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')
     await act(async () => {
       typeInto(capitalInput!, 'Oslo')
       capitalInput?.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -253,7 +253,7 @@ describe('World Countries Recite workflow', () => {
     await act(async () => buttonContaining(mount, 'Northern Europe').click())
     await act(async () => buttonContaining(mount, 'Start Recite').click())
 
-    const countryInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the country name"]')!
+    const countryInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
     await act(async () => {
       typeInto(countryInput, 'Norway')
       countryInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -264,7 +264,7 @@ describe('World Countries Recite workflow', () => {
     })
 
     expect(mount.querySelector('[data-world-countries-task-cue]')?.textContent).toBe('Name the capital')
-    const capitalInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the capital"]')!
+    const capitalInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
     await act(async () => {
       typeInto(capitalInput, 'Norway')
       capitalInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -280,9 +280,9 @@ describe('World Countries Recite workflow', () => {
 
     await act(async () => vi.advanceTimersByTime(650))
     expect(mount.querySelector('[data-world-answer-outcome="wrong-kind"]')).toBeNull()
-    expect(document.activeElement).toBe(mount.querySelector<HTMLInputElement>('input[aria-label="Type the capital"]'))
+    expect(document.activeElement).toBe(mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]'))
 
-    const retryCapitalInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the capital"]')!
+    const retryCapitalInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
     await act(async () => {
       typeInto(retryCapitalInput, 'Oslo')
       retryCapitalInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -328,7 +328,7 @@ describe('World Countries Recite workflow', () => {
     const sessionControls = () => mount.querySelector('[aria-labelledby="world-countries-recite-session-controls-heading"]')!
     expect(sessionControls().textContent).toContain('0 / 4 Prompts')
 
-    const firstCountryInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the country name"]')!
+    const firstCountryInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
     await act(async () => {
       typeInto(firstCountryInput, 'Sweden')
       firstCountryInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -356,7 +356,7 @@ describe('World Countries Recite workflow', () => {
       .map(props => `${String(props.level)}:${String(props.continent ?? '')}`)
     expect(new Set(sessionMapSources)).toEqual(new Set(['continent:Europe']))
 
-    const secondCountryInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the country name"]')!
+    const secondCountryInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
     await act(async () => {
       typeInto(secondCountryInput, 'Norway')
       secondCountryInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -381,7 +381,7 @@ describe('World Countries Recite workflow', () => {
     expect(activeColors.get('SE')).toBe('#52525b')
 
     await act(async () => {
-      const firstCapitalInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the capital"]')!
+      const firstCapitalInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
       typeInto(firstCapitalInput, 'Stockholm')
       firstCapitalInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })
@@ -404,7 +404,7 @@ describe('World Countries Recite workflow', () => {
     expect(afterFirstCountry.get('SE')).toBe('#15803d')
 
     await act(async () => {
-      const secondCapitalInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the capital"]')!
+      const secondCapitalInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
       typeInto(secondCapitalInput, 'Oslo')
       secondCapitalInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })
@@ -457,7 +457,7 @@ describe('World Countries Recite workflow', () => {
       taskTargetCountryId: firstTargetId,
     })
 
-    const countryInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the country name"]')!
+    const countryInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
     await act(async () => {
       typeInto(countryInput, firstCountry.country)
       countryInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -478,7 +478,7 @@ describe('World Countries Recite workflow', () => {
     expect(activeMapProps().cameraIntent).not.toBe(firstCamera)
 
     await act(async () => {
-      const secondCountryInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the country name"]')!
+      const secondCountryInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
       typeInto(secondCountryInput, secondCountry.country)
       secondCountryInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })
@@ -496,7 +496,7 @@ describe('World Countries Recite workflow', () => {
     })
 
     await act(async () => {
-      const firstCapitalInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the capital"]')!
+      const firstCapitalInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
       typeInto(firstCapitalInput, firstCountry.capital)
       firstCapitalInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })
@@ -514,7 +514,7 @@ describe('World Countries Recite workflow', () => {
     })
 
     await act(async () => {
-      const secondCapitalInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the capital"]')!
+      const secondCapitalInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
       typeInto(secondCapitalInput, secondCountry.capital)
       secondCapitalInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })
@@ -589,7 +589,7 @@ describe('World Countries Recite workflow', () => {
     expect(initial.highlightFill).toBe('#0891b2')
     expect(initial.cameraIntent).toEqual({ kind: 'subregion-learning', subregionId: 'northern-europe' })
 
-    const input = mount.querySelector<HTMLInputElement>('input[aria-label="Type the country name"]')!
+    const input = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
     await act(async () => {
       typeInto(input, 'Norway')
       input.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -601,7 +601,7 @@ describe('World Countries Recite workflow', () => {
       vi.advanceTimersByTime(1800)
       await Promise.resolve()
     })
-    const retryInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the country name"]')!
+    const retryInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
     await act(async () => {
       typeInto(retryInput, 'Sweden')
       retryInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -610,7 +610,7 @@ describe('World Countries Recite workflow', () => {
       vi.advanceTimersByTime(500)
       await Promise.resolve()
     })
-    const finalInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the country name"]')!
+    const finalInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
     await act(async () => {
       typeInto(finalInput, 'Norway')
       finalInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -688,7 +688,7 @@ describe('World Countries Recite workflow', () => {
     expect(activeRail().querySelectorAll('[data-current-continent="true"]')).toHaveLength(1)
     expect(activeRail().querySelector('[data-current-continent="true"]')?.textContent).toContain('Europe')
 
-    const norwayInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the country name"]')!
+    const norwayInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
     await act(async () => {
       typeInto(norwayInput, 'Norway')
       norwayInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -701,7 +701,7 @@ describe('World Countries Recite workflow', () => {
     expect(activeMapProps()).toMatchObject({ continent: 'Asia', selectedCountryIds: ['NO', 'IN'], highlightedCountryIds: ['IN'] })
     expect(mount.querySelector('[data-current-continent="true"]')?.textContent).toContain('Asia')
 
-    const indiaInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the country name"]')!
+    const indiaInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
     await act(async () => {
       typeInto(indiaInput, 'India')
       indiaInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -743,7 +743,7 @@ describe('World Countries Recite workflow', () => {
     expect(activeMapProps()).toMatchObject({ level: 'continent', continent: 'Europe', taskTargetCountryId: firstTargetId, cameraIntent: { kind: 'subregion-learning', subregionId: 'northern-europe' } })
     expect(firstTargetId).toBe('NO')
     const firstCountry = entries.find(country => country.id === firstTargetId)!
-    const firstInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the country name"]')!
+    const firstInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
     await act(async () => {
       typeInto(firstInput, firstCountry.country)
       firstInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -761,7 +761,7 @@ describe('World Countries Recite workflow', () => {
     expect(sessionMapSources).toContain('continent:Europe')
     expect(sessionMapSources).toContain('continent:Asia')
 
-    const secondInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the country name"]')!
+    const secondInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
     await act(async () => {
       typeInto(secondInput, 'India')
       secondInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -824,7 +824,7 @@ describe('World Countries Recite workflow', () => {
 
     await act(async () => buttonContaining(mount, 'Start Recite').click())
     const fromWorldSequence = [activeMapProps().highlightedCountryIds]
-    const worldInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the country name"]')!
+    const worldInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
     await act(async () => {
       typeInto(worldInput, 'Norway')
       worldInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -838,7 +838,7 @@ describe('World Countries Recite workflow', () => {
     await act(async () => openContinent(mount, 'Europe'))
     await act(async () => buttonContaining(mount, 'Start Recite').click())
     const fromContinentSequence = [activeMapProps().highlightedCountryIds]
-    const continentInput = mount.querySelector<HTMLInputElement>('input[aria-label="Type the country name"]')!
+    const continentInput = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
     await act(async () => {
       typeInto(continentInput, 'Norway')
       continentInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))

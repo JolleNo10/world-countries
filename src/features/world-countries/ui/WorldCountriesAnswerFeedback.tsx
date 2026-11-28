@@ -150,7 +150,6 @@ export function WorldCountriesAnswerFeedback({ result, onContinue, allowIncorrec
   const spellingPracticeControls = spellingPracticeAvailable && (
     <SpellingPracticeControls
       answer={result.canonicalAnswer}
-      answerKind={result.answerKind}
       practiceOpen={practiceOpen}
       onPracticeOpenChange={setPracticeOpen}
       onContinue={onContinue}

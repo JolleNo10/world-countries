@@ -132,8 +132,6 @@ export function TodayReviewSession({
       <WorldCountriesTypedAnswer
         promptKey={`${country.id}-${skill}-${prompt.kind}`}
         answerKind={answerKind}
-        answerLabel={isLocationQuestion ? 'Type the Country name' : 'Type the capital'}
-        placeholder={isLocationQuestion ? 'Type the Country…' : 'Type the capital…'}
         correctAnswer={expectedAnswer}
         evaluate={answer => evaluateRecallAnswer({
           skill,

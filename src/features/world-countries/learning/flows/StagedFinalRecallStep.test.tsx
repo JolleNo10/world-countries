@@ -54,8 +54,7 @@ describe('StagedFinalRecallStep', () => {
         children: createElement(StagedFinalRecallStep, {
         continent: 'Europe', entries: [country],
         ordered: createOrderedRecallSession({ order: [country.id], rewindOnError: 1 }),
-        stepLabel: 'Final recall', answerLabel: 'Country → Capital', answerKind: 'capital',
-        placeholder: 'Type the capital…', showCountryName: true,
+        stepLabel: 'Final recall', answerKind: 'capital', showCountryName: true,
         evaluateAnswer: () => ({ correct: true, fuzzyMatch: true, canonicalAnswer: country.capital }),
         formatFeedback: evaluation => `Correct. The canonical answer is ${evaluation.canonicalAnswer}.`,
           onSubmit, onBack: vi.fn(), onExit: vi.fn(), surface: true,
@@ -108,9 +107,7 @@ describe('StagedFinalRecallStep', () => {
           entries,
           ordered,
           stepLabel: 'Final recall',
-          answerLabel: 'Country → Capital',
           answerKind: 'capital',
-          placeholder: 'Type the capital…',
           showCountryName: true,
           evaluateAnswer: (answer, entry) => ({
             correct: answer === entry.capital,

@@ -196,8 +196,6 @@ export function DrillSession({
       <WorldCountriesTypedAnswer
         promptKey={`${step.countryId}-${step.skill}`}
         answerKind={answerKind}
-        answerLabel={task.typedAnswerLabel}
-        placeholder={task.typedPlaceholder}
         correctAnswer={expectedAnswer}
         allowIncorrectSpellingPractice={false}
         evaluate={answer => evaluateRecallAnswer({

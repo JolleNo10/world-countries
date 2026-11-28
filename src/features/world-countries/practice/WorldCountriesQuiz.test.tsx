@@ -127,7 +127,7 @@ function currentNeighboursTarget(mount: HTMLElement, activeCountries: readonly C
 }
 
 function answerNeighboursQuestion(mount: HTMLElement, answer: string): void {
-  act(() => typeInto(mount.querySelector<HTMLInputElement>('#world-countries-neighbours-answer')!, answer))
+  act(() => typeInto(mount.querySelector<HTMLInputElement>('#neighbours-answer')!, answer))
   clickButton(mount, 'Check')
 }
 
@@ -176,7 +176,7 @@ describe('World Countries Quiz', () => {
     startQuiz(mount)
     expect(mount.querySelector('#world-countries-recall-quiz-question')?.textContent).toContain(norway.capital)
     expect(mount.querySelector('#world-countries-recall-quiz-question')?.textContent).toContain('What country')
-    expect(mount.querySelector<HTMLInputElement>('input')?.placeholder).toContain('country')
+    expect(mount.querySelector<HTMLInputElement>('input')?.placeholder).toBe('Type your answer…')
   })
 
   it('scores a Country answer correctly for Countries from Capitals', () => {
@@ -253,7 +253,7 @@ describe('World Countries Quiz', () => {
 
     clickButton(mount, 'Retry missed')
     expect(mount.querySelector('#world-countries-recall-quiz-question')?.textContent).toContain(`What country is ${norway.capital} the capital of?`)
-    expect(mount.querySelector<HTMLInputElement>('input')?.placeholder).toContain('country')
+    expect(mount.querySelector<HTMLInputElement>('input')?.placeholder).toBe('Type your answer…')
 
     act(() => typeInto(mount.querySelector<HTMLInputElement>('input')!, norway.country))
     clickButton(mount, 'Check')

@@ -18,8 +18,6 @@ export function StagedFinalRecallStep({
   entries,
   ordered,
   stepLabel,
-  answerLabel,
-  placeholder,
   showCountryName,
   answerKind,
   evaluateAnswer,
@@ -35,8 +33,6 @@ export function StagedFinalRecallStep({
   entries: readonly Country[]
   ordered: OrderedRecallState<string>
   stepLabel: string
-  answerLabel: string
-  placeholder: string
   showCountryName: boolean
   answerKind: WorldCountriesAnswerKind
   evaluateAnswer: (answer: string, country: Country) => SchedulerAnswerEvaluation
@@ -72,8 +68,6 @@ export function StagedFinalRecallStep({
     <WorldCountriesTypedAnswer
       promptKey={`${ordered.currentIndex}-${current.id}`}
       answerKind={answerKind}
-      answerLabel={answerLabel}
-      placeholder={placeholder}
       correctAnswer={showCountryName ? current.capital : current.country}
       allowIncorrectSpellingPractice={allowIncorrectSpellingPractice}
       evaluate={answer => {
@@ -99,9 +93,7 @@ export function StagedFinalRecallStep({
     >
       {typed => {
         const dock = (
-          <TaskDock variant="form" answerKind={typed.feedbackActive ? undefined : answerKind} status={(
-            <span className="sr-only">{answerLabel}</span>
-          )}>
+          <TaskDock variant="form" answerKind={typed.feedbackActive ? undefined : answerKind}>
             {typed.input}
             {!surface && <div className="mt-3 flex gap-2"><button type="button" onClick={onBack} className="w-full rounded-[9px] border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-sm text-zinc-400 hover:text-zinc-200">Back to Final recall</button><button type="button" onClick={onExit} className="w-full rounded-[9px] border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-sm text-zinc-400 hover:text-zinc-200">Exit</button></div>}
           </TaskDock>

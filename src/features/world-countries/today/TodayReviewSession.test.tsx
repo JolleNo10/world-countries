@@ -79,7 +79,14 @@ describe('Today review session', () => {
 
     expect(mount.textContent).not.toContain('Norway')
     expect(countryLearningMapMock.mock.calls[0]?.[0]).toMatchObject({ taskTargetCountryId: 'NO', highlightFill: '#0891b2', cameraIntent: { kind: 'subregion-learning', subregionId: 'northern-europe' } })
-    const input = mount.querySelector<HTMLInputElement>('input[aria-label="Type the Country name"]')!
+    const input = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
+    expect(input.getAttribute('name')).toBe('recall-answer')
+    expect(input.placeholder).toBe('Type your answer…')
+    expect(input.getAttribute('autoComplete')).toBe('off')
+    expect(input.getAttribute('data-np-autofill')).toBe('off')
+    expect(input.form?.getAttribute('data-np-autofill')).toBe('off')
+    expect(input.getAttribute('aria-describedby')).toBe('world-countries-task-cue')
+    expect(mount.querySelector('#world-countries-task-cue')?.textContent).toBe('Which country is this?')
     await act(async () => {
       const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
       setValue?.call(input, 'Sweden')
@@ -136,7 +143,7 @@ describe('Today review session', () => {
     expect(railMount.textContent).not.toContain('Initial reviews')
     expect(railMount.textContent).not.toContain('Guided consolidation')
 
-    const input = mount.querySelector<HTMLInputElement>('input[aria-label="Type the Country name"]')!
+    const input = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
     await act(async () => {
       const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
       setValue?.call(input, 'Norway')

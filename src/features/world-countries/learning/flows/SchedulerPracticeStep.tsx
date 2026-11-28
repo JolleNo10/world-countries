@@ -25,8 +25,6 @@ export function SchedulerPracticeStep({
   stepLabel,
   questionLabel,
   questionTitle,
-  answerLabel,
-  placeholder,
   showCountryName,
   answerKind,
   showMap = true,
@@ -45,8 +43,6 @@ export function SchedulerPracticeStep({
   stepLabel: string
   questionLabel: string
   questionTitle: string
-  answerLabel: string
-  placeholder: string
   showCountryName: boolean
   answerKind: WorldCountriesAnswerKind
   showMap?: boolean
@@ -86,8 +82,6 @@ export function SchedulerPracticeStep({
     <WorldCountriesTypedAnswer
       promptKey={current.id}
       answerKind={answerKind}
-      answerLabel={answerLabel}
-      placeholder={placeholder}
       correctAnswer={showCountryName ? current.capital : current.country}
       allowIncorrectSpellingPractice={allowIncorrectSpellingPractice}
       evaluate={answer => {

@@ -102,7 +102,7 @@ export function WorldCountriesTaskContext({ task }: {
             data-world-countries-task-main={expanded && task.sessionContext ? true : undefined}
             className={expanded && task.sessionContext ? 'mt-1 flex min-w-0 flex-col gap-1 lg:flex-row lg:items-baseline lg:justify-between lg:gap-6' : undefined}
           >
-            <h1 data-world-countries-task-cue className={`${expanded && task.sessionContext ? 'min-w-0 flex-1' : 'mt-1'} text-2xl font-black tracking-tight text-zinc-100`}>{task.cue}</h1>
+            <h1 id="world-countries-task-cue" data-world-countries-task-cue className={`${expanded && task.sessionContext ? 'min-w-0 flex-1' : 'mt-1'} text-2xl font-black tracking-tight text-zinc-100`}>{task.cue}</h1>
             {expanded && task.sessionContext && (
               <div data-world-countries-task-context className="min-w-0 text-left text-xs font-medium text-zinc-500 lg:shrink-0 lg:whitespace-nowrap lg:text-right">
                 {task.sessionContext}

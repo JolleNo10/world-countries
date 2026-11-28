@@ -50,8 +50,7 @@ describe('SchedulerPracticeStep', () => {
         children: createElement(SchedulerPracticeStep, {
         continent: 'Europe', entries: [country], session,
         stepLabel: 'Practice', questionLabel: 'Country name',
-        questionTitle: 'Name the country', answerLabel: 'Type the country name',
-        placeholder: 'Type the country…', showCountryName: false, answerKind: 'country', showMap: false,
+        questionTitle: 'Name the country', showCountryName: false, answerKind: 'country', showMap: false,
         evaluateAnswer: () => ({ correct: true, fuzzyMatch: true, canonicalAnswer: country.country }),
         formatFeedback: evaluation => `Correct. The canonical answer is ${evaluation.canonicalAnswer}.`,
           onSubmit, onBack: vi.fn(), onExit: vi.fn(), surface: true,
@@ -92,8 +91,7 @@ describe('SchedulerPracticeStep', () => {
       root.render(createElement(PageLayoutProvider, null, createElement(SchedulerPracticeStep, {
         continent: 'Europe', entries: [country], session,
         stepLabel: 'Combined practice', questionLabel: 'Country name',
-        questionTitle: 'Name the country', answerLabel: 'Type the country name',
-        placeholder: 'Type the country…', showCountryName: false, answerKind: 'country', showMap: false,
+        questionTitle: 'Name the country', showCountryName: false, answerKind: 'country', showMap: false,
         promptText: 'Name the country', evaluateAnswer: () => ({ correct: true, fuzzyMatch: false, canonicalAnswer: country.country }),
         formatFeedback: () => 'Correct.', onSubmit: vi.fn(), onBack: vi.fn(), onExit: vi.fn(),
       })))
@@ -116,8 +114,7 @@ describe('SchedulerPracticeStep', () => {
         children: createElement(SchedulerPracticeStep, {
           continent: 'Europe', entries: [country], session,
           stepLabel: 'Combined practice', questionLabel: 'Country name',
-          questionTitle: 'Name the country', answerLabel: 'Type the country name',
-          placeholder: 'Type the country…', showCountryName: false, answerKind: 'country', showMap: false, surface: true,
+          questionTitle: 'Name the country', showCountryName: false, answerKind: 'country', showMap: false, surface: true,
           promptText: 'Name the country', evaluateAnswer: () => ({ correct: true, fuzzyMatch: false, canonicalAnswer: country.country }),
           formatFeedback: () => 'Correct.', onSubmit: vi.fn(), onBack: vi.fn(), onExit: vi.fn(),
         }),

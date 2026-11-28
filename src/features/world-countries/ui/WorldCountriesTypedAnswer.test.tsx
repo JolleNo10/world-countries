@@ -43,8 +43,6 @@ function renderAnswer(
     act(() => root?.render(createElement(WorldCountriesTypedAnswer, {
       promptKey: 'NO-country',
       answerKind: 'country',
-      answerLabel: 'Type the country name',
-      placeholder: 'Type the country…',
       correctAnswer: 'Norway',
       evaluate: evaluationFor,
       onAnswer,
@@ -85,8 +83,6 @@ describe('WorldCountriesTypedAnswer', () => {
     act(() => root?.render(createElement(WorldCountriesTypedAnswer, {
       promptKey: 'NO-capital',
       answerKind: 'capital',
-      answerLabel: 'Type the capital',
-      placeholder: 'Type the capital…',
       correctAnswer: 'Oslo',
       evaluate: answer => ({
         outcome: answer === 'Oslo' ? 'exact' : 'incorrect',
@@ -125,7 +121,15 @@ describe('WorldCountriesTypedAnswer', () => {
     const { onAnswer, onTransition } = renderAnswer(mount)
     const input = mount.querySelector<HTMLInputElement>('input')!
 
-    expect(input.getAttribute('aria-label')).toBe('Type the country name')
+    expect(input.getAttribute('aria-label')).toBe('Recall answer')
+    expect(input.getAttribute('name')).toBe('recall-answer')
+    expect(input.id).toBe('recall-answer')
+    expect(input.placeholder).toBe('Type your answer…')
+    expect(input.getAttribute('autoComplete')).toBe('off')
+    expect(input.getAttribute('data-np-autofill')).toBe('off')
+    expect(input.getAttribute('spellcheck')).toBe('false')
+    expect(input.getAttribute('autocorrect')).toBe('off')
+    expect(input.form?.getAttribute('data-np-autofill')).toBe('off')
     typeInto(input, 'Norway')
     const submit = () => input.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     act(() => {
@@ -196,7 +200,7 @@ describe('WorldCountriesTypedAnswer', () => {
     expect(practiceButton).not.toBeNull()
     act(() => practiceButton.click())
 
-    const spellingInput = mount.querySelector<HTMLInputElement>('[aria-label="Spell the country"]')!
+    const spellingInput = mount.querySelector<HTMLInputElement>('#spelling-answer')!
     typeInto(spellingInput, 'Norway')
     act(() => spellingInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
     typeInto(spellingInput, 'Norway')
@@ -221,7 +225,7 @@ describe('WorldCountriesTypedAnswer', () => {
     act(() => {
       practiceButton.click()
     })
-    const spellingInput = mount.querySelector<HTMLInputElement>('[aria-label="Spell the country"]')!
+    const spellingInput = mount.querySelector<HTMLInputElement>('#spelling-answer')!
     expect(document.activeElement).toBe(spellingInput)
     typeInto(spellingInput, 'Norway')
     act(() => spellingInput.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })))
@@ -259,7 +263,6 @@ describe('WorldCountriesTypedAnswer', () => {
     const onTransition = vi.fn()
     renderAnswer(mount, {
       answerKind: 'capital',
-      answerLabel: 'Type the capital',
       correctAnswer: 'Oslo',
       evaluate: () => ({
         outcome: 'wrong-kind',
@@ -343,8 +346,6 @@ describe('WorldCountriesTypedAnswer', () => {
     act(() => root?.render(createElement(WorldCountriesTypedAnswer, {
       promptKey: 'SE-country',
       answerKind: 'country',
-      answerLabel: 'Type the country name',
-      placeholder: 'Type the countryâ€¦',
       correctAnswer: 'Sweden',
       evaluate: answer => ({
         outcome: answer === 'Sweden' ? 'exact' : 'incorrect',
@@ -382,8 +383,6 @@ describe('WorldCountriesTypedAnswer', () => {
     act(() => root?.render(createElement(WorldCountriesTypedAnswer, {
         promptKey: 'SE-country',
         answerKind: 'country',
-        answerLabel: 'Type the country name',
-        placeholder: 'Type the country…',
         correctAnswer: 'Sweden',
         evaluate: evaluationFor,
         onAnswer: vi.fn(),

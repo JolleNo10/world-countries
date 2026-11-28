@@ -84,7 +84,7 @@ export function GeographyMnemonicEditor({
       </div>
       {loading ? <p className="mt-3 text-xs text-zinc-500">Loading mnemonic…</p> : editing ? (
         <div className="mt-3 space-y-2">
-          <textarea autoComplete="off" value={draftText} onChange={event => setDraftText(event.target.value)} rows={4} placeholder="Write a vivid story that links these places…" className="w-full resize-y rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-cyan-500" />
+          <textarea autoComplete="off" data-np-autofill="off" name="mnemonic-notes" value={draftText} onChange={event => setDraftText(event.target.value)} rows={4} placeholder="Write a vivid story that links these places…" className="w-full resize-y rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-cyan-500" />
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={event => void handleFile(event)} />
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => fileRef.current?.click()} className="rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-xs text-zinc-300 hover:border-cyan-500 hover:text-zinc-100">{draftImage ? 'Replace image' : 'Attach image'}</button>

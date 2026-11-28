@@ -5,8 +5,6 @@ import { getWorldCountriesAnswerKind, type WorldCountriesAnswerKind } from '@/fe
 export interface WorldCountriesRecallTaskPresentation {
   direction: string
   cue: string
-  typedPlaceholder: string
-  typedAnswerLabel: string
   answerKind: WorldCountriesAnswerKind
 }
 
@@ -21,32 +19,24 @@ export function deriveRecallTaskPresentation(
       return {
         direction: 'Location → Country',
         cue: 'Name the highlighted country',
-        typedPlaceholder: 'Type the country…',
-        typedAnswerLabel: 'Type the country name',
         answerKind,
       }
     case 'country-to-capital':
       return {
         direction: 'Country → Capital',
         cue: country.country,
-        typedPlaceholder: 'Type the capital…',
-        typedAnswerLabel: 'Type the capital',
         answerKind,
       }
     case 'capital-to-country':
       return {
         direction: 'Capital → Country',
         cue: country.capital,
-        typedPlaceholder: 'Type the country…',
-        typedAnswerLabel: 'Type the country name',
         answerKind,
       }
     case 'shape-to-country':
       return {
         direction: 'Shape → Country',
         cue: 'Name this country',
-        typedPlaceholder: 'Type the country…',
-        typedAnswerLabel: 'Type the country name',
         answerKind,
       }
   }
