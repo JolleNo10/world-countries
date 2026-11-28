@@ -26,13 +26,12 @@ World Countries.
 
 ## Infrastructure used by World Countries
 
-- `learning/` owns domain-neutral recall IDs/scopes, evidence persistence,
-  derived item/scope progress, mastery policy, and next-item selection.
-  `Attempt` is atomic evidence and `AttemptEntry` associates that evidence
-  with an opaque recall item ID. Evidence may carry optional `evidenceKind`
-  (`recall` or `recognition`), learner-local `localDate`, and opaque activity
-  provenance (`attemptType`). Features own ID construction and interpret
-  historical provenance.
+- `learning/` owns the opaque `RecallItemId` identity, atomic evidence
+  contracts and evidence persistence. `Attempt` is atomic evidence and
+  `AttemptEntry` associates that evidence with an opaque recall item ID.
+  Evidence may carry optional `evidenceKind` (`recall` or `recognition`),
+  learner-local `localDate`, and opaque activity provenance (`attemptType`).
+  Features own identity construction and interpret historical provenance.
 - `mnemonics/` owns generic text-plus-image records, image processing, hooks,
   persistence access, and generic JSON encoding. Feature adapters own target
   namespaces, validation, feature metadata, and backup envelopes.
@@ -51,8 +50,8 @@ World Countries.
 
 ## Decision rules
 
-- Feature adapters translate domain IDs to `RecallItemId`, `LearningScopeId`,
-  or `MnemonicTargetId`; core treats those strings as opaque.
+- Feature adapters translate domain IDs to `RecallItemId` or
+  `MnemonicTargetId`; core treats those strings as opaque.
 - Atomic learning evidence may be shared. Feature milestones, workflow phases,
   and instructional policy stay feature-local.
 - `core/learning/attempts.ts` is the canonical evidence persistence API. It
@@ -71,9 +70,11 @@ World Countries.
   strict journal read and deletion operations. The app validates the journal,
   applies strict localStorage writes, and clears the journal after the writes
   succeed.
-- Feature-specific mastery may derive directly from retained raw attempts when
-  aggregate `ItemProgress` cannot express the feature policy. The generic
-  mastery policy remains available and unchanged for existing consumers.
+- World Countries owns its proficiency policy, progress models, geographic
+  scope aggregation and long-term review scheduling. Core owns domain-neutral
+  evidence contracts and persistence. Retaining generic mastery and scheduling
+  algorithms was rejected because they have no demonstrated production consumer
+  and create competing learning semantics.
 - Scheduling constants and algorithms used by existing drills stay in
   `scoring/`; feature-specific eligibility, batching, and completion rules stay
   in the feature caller.

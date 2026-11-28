@@ -6,17 +6,6 @@
  */
 export type RecallItemId = string
 
-export type LearningScopeId = string
-
-export interface RecallItem {
-  id: RecallItemId
-}
-
-export interface LearningScope {
-  id: LearningScopeId
-  itemIds: readonly RecallItemId[]
-}
-
 /** Cognitive interaction represented by an answer attempt. */
 export type AttemptEvidenceKind = 'recall' | 'recognition'
 

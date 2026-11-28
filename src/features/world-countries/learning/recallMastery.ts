@@ -1,4 +1,4 @@
-import type { Attempt, AttemptEvidenceKind, ItemProgress, RecallItemId } from '@/core/learning'
+import type { Attempt, AttemptEvidenceKind, RecallItemId } from '@/core/learning'
 import {
   deriveWorldCountriesReviewEvents,
   isValidWorldCountriesLocalDate,
@@ -19,8 +19,16 @@ export type WorldCountriesProficiency =
   | 'strong'
   | 'mastered'
 
-export interface WorldCountriesAtomicProgress extends ItemProgress {
-  /** Whether retained history ever met the explicit recall evidence requirement. */
+export interface WorldCountriesAtomicProgress {
+  itemId: RecallItemId
+  attempts: number
+  correct: number
+  wrong: number
+  recentCorrect: number
+  consecutiveCorrect: number
+  lastAttemptAt: number | null
+  medianMs: number | null
+  mastered: boolean
   hasEverMastered: boolean
   proficiency: WorldCountriesProficiency
 }

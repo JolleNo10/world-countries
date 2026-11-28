@@ -60,11 +60,11 @@ through the feature-owned geography subscription signal.
   feature-owned geography subscription signal published after successful
   metadata mutations.
 - `learning/` owns recall skills, answer matching, evidence adapters,
-  grouped per-target history, atomic proficiency and recall snapshot derivation,
-  Today introduction and review scheduling, pure session mechanics, durable
-  Subregion learning facts and their feature-local subscription signal,
-  Learning Readiness, and reusable
-  guided Learning flows.
+  grouped per-target history, the atomic progress and proficiency model,
+  geographic scope aggregation, recall snapshot derivation, Today introduction
+  and long-term review scheduling, pure session mechanics, durable Subregion
+  learning facts and their feature-local subscription signal, Learning
+  Readiness, and reusable guided Learning flows.
 - `practice/` owns non-recording Practice execution and presentation reusable
   outside the Drill entry point, including the map-backed Learn & Practise
   path, transient Practice results, and the top-level Capitals, Countries from
@@ -251,7 +251,8 @@ that Country's owning core skill — `location-to-country` for Country Learning,
 `country-to-capital` for Capital Learning — with `attemptType: 'learning'`.
 Curriculum Final recall and Relearn Final recall intentionally use the same
 provenance: both are guided acquisition/relearning evidence and neither can
-advance a core target above Weak on its own. The flow's evidence permission
+advance performance proficiency beyond the Learned floor on its own. The flow's
+evidence permission
 remains independent from its milestone permission, so Relearn can retain
 evidence without writing a milestone. Recording the staged Meet, Find/Recall,
 and Mix phases too is rejected: those repeat to criterion inside one session,
@@ -265,9 +266,10 @@ in the scope, with `attemptType: 'learning'` and non-finite `ms`. The ordered
 session only completes on a clean pass over every Country, so both routes
 assert the same acquisition fact. Evidence is written only when the skip also
 writes the Learning milestone; a Relearn skip that establishes no new
-milestone mints no asserted pass. Learning attempts establish Weak but never
-provide performance or mastery dates, so self-assertion cannot directly create
-Developing, Strong, or Mastered.
+milestone mints no asserted pass. Acquisition evidence does not advance
+performance proficiency or provide mastery dates. Only performance failures
+reach Weak, so self-assertion cannot directly create Weak, Developing, Strong,
+or Mastered.
 
 `learning/capitalEvidenceBackfill.ts` remains an explicit compatibility
 utility for Capital milestones recorded before Final recall wrote evidence.
@@ -384,8 +386,8 @@ Country and Capital skills, explicit `learning` attempts are acquisition
 evidence. The first legacy effective-local-day cluster is
 acquisition-equivalent only when the target has no explicit Learning
 provenance; once explicit Learning exists, every Legacy/untyped/unknown row is
-performance evidence. Acquisition establishes Weak only, never provides
-performance or mastery dates, and never downgrades a higher
+performance evidence. Acquisition evidence does not advance performance
+proficiency or provide mastery dates, and never downgrades a higher
 performance-derived result. `review`, `strengthen`, and `drill` attempts are
 performance evidence and may advance a target without prior Learning. Later
 legacy clusters are performance evidence too. Additional skills retain their
