@@ -1,14 +1,14 @@
 import { useMemo } from 'react'
 import { useRails } from '@/app/layout/PageLayoutContext'
-import type { Continent, Country } from '@/features/world-countries/data/countries'
+import type { Continent, Country, CountryId } from '@/features/world-countries/data/countries'
 import { getContinentMetadata } from '@/features/world-countries/geography/continentMetadataStore'
 import { getContinentsInEffectiveOrder, getSubregionsForContinentInEffectiveOrder } from '@/features/world-countries/geography/queries'
 import { getWorldMetadata } from '@/features/world-countries/geography/worldMetadataStore'
-import { deriveWorldCountriesCountryProgress, type RecallProgress } from '@/features/world-countries/learning/recallProgress'
-import { deriveWorldCountriesScopeProgressForCountries, type WorldCountriesScopeProgress } from '@/features/world-countries/learning/scopeProgress'
+import type { RecallProgress, WorldCountriesCountryProgress } from '@/features/world-countries/learning/recallProgress'
+import { deriveWorldCountriesScopeProgress, type WorldCountriesScopeProgress } from '@/features/world-countries/learning/scopeProgress'
 import { deriveWorldCountriesScopeStatus, formatWorldCountriesScopeStatus, type WorldCountriesScopeStatus } from '@/features/world-countries/learning/scopeStatus'
 import type { LearningStates } from '@/features/world-countries/learning/learningProgress'
-import { createWorldCountriesEstablishedLearningReadinessByCountry, getWorldCountriesLearningStateList } from '@/features/world-countries/learning/learningReadiness'
+import { getWorldCountriesLearningStateList, type WorldCountriesLearningReadiness } from '@/features/world-countries/learning/learningReadiness'
 import { getWorldCountriesProgressLegend, getWorldCountriesSkillStatusLabel, WORLD_COUNTRIES_CORE_FINISH_LINE_EXPLANATION, WORLD_COUNTRIES_SKILL_STATUSES, type WorldCountriesSkillStatus } from '@/features/world-countries/learning/progressPresentation'
 import { GeographyBreadcrumbs } from '@/features/world-countries/ui/GeographyBreadcrumbs'
 import { WorldCountriesPanel } from '@/features/world-countries/ui/WorldCountriesPanel'
@@ -34,6 +34,8 @@ export function WorldCountriesProgressView({
   scopeContinent,
   scopeCountries,
   progress,
+  countryProgressById,
+  readinessByCountry,
   recallProgress,
   learningStates,
   onBack,
@@ -42,27 +44,12 @@ export function WorldCountriesProgressView({
   scopeContinent?: Continent
   scopeCountries: readonly Country[]
   progress: WorldCountriesScopeProgress | null
+  countryProgressById: ReadonlyMap<CountryId, WorldCountriesCountryProgress>
+  readinessByCountry: ReadonlyMap<CountryId, WorldCountriesLearningReadiness>
   recallProgress: RecallProgress | null
   learningStates: LearningStates
   onBack: () => void
 }) {
-  // The guided Home rail and this view must place a scope on the same rung,
-  // so both read the same Learning Readiness and Country progress.
-  const readinessByCountry = useMemo(
-    () => createWorldCountriesEstablishedLearningReadinessByCountry(
-      scopeCountries,
-      learningStates,
-      recallProgress ?? new Map(),
-    ),
-    [learningStates, recallProgress, scopeCountries],
-  )
-  const countryProgressById = useMemo(
-    () => new Map(scopeCountries.map(country => [
-      country.id,
-      deriveWorldCountriesCountryProgress(country.id, recallProgress ?? new Map()),
-    ] as const)),
-    [recallProgress, scopeCountries],
-  )
   const scopeStatus = useMemo(
     () => deriveWorldCountriesScopeStatus(
       scopeCountries.map(country => country.id),
@@ -91,12 +78,12 @@ export function WorldCountriesProgressView({
         )
         const completeRegions = continentSubregions.filter(subregion => {
           const subregionCountries = continentCountries.filter(country => country.subregionId === subregion.id)
-          return deriveWorldCountriesScopeProgressForCountries(`subregion:${subregion.id}`, subregionCountries, recallProgress).complete
+          return deriveWorldCountriesScopeProgress(`subregion:${subregion.id}`, subregionCountries.map(country => country.id), countryProgressById).complete
         }).length
         return {
           id: `continent:${continent}`,
           label: continent,
-          progress: deriveWorldCountriesScopeProgressForCountries(`continent:${continent}`, continentCountries, recallProgress, readinessByCountry),
+          progress: deriveWorldCountriesScopeProgress(`continent:${continent}`, continentCountries.map(country => country.id), countryProgressById, readinessByCountry),
           scopeStatus: statusFor(continentCountries),
           regionSummary: `${completeRegions} of ${continentSubregions.length} regions with complete recall`,
         }
@@ -112,10 +99,10 @@ export function WorldCountriesProgressView({
       .map(subregion => ({
         id: `subregion:${subregion.id}`,
         label: subregion.label,
-        progress: deriveWorldCountriesScopeProgressForCountries(
+        progress: deriveWorldCountriesScopeProgress(
           `subregion:${subregion.id}`,
-          scopeCountries.filter(country => country.subregionId === subregion.id),
-          recallProgress,
+          scopeCountries.filter(country => country.subregionId === subregion.id).map(country => country.id),
+          countryProgressById,
           readinessByCountry,
         ),
         scopeStatus: statusFor(scopeCountries.filter(country => country.subregionId === subregion.id)),

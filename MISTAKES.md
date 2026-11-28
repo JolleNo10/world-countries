@@ -253,3 +253,13 @@ needs conversion.
   editing script to Node. Use ASCII source with escapes where needed for
   scripts sent through the Windows PowerShell pipeline, and inspect the
   saved diff for encoding damage.
+
+# A stale Today read overwrote the current scope
+
+- **What happened.** The scope check discarded a late read's history after it
+  had already replaced the current scope's ready state. Today could stay
+  loading, and a late rejection could show an error for the wrong scope.
+- **Root cause.** The scope check guarded snapshot derivation, while async
+  results could still update state after a newer read started.
+- **Prevention.** Publish a read's result only while its loading state is
+  current. Test late successes and failures after a scope change.

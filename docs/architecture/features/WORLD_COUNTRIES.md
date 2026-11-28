@@ -60,9 +60,10 @@ through the feature-owned geography subscription signal.
   feature-owned geography subscription signal published after successful
   metadata mutations.
 - `learning/` owns recall skills, answer matching, evidence adapters,
-  raw per-target history, Today introduction and review scheduling,
-  proficiency, pure session mechanics, durable Subregion learning facts and
-  their feature-local subscription signal, Learning Readiness, and reusable
+  grouped per-target history, atomic proficiency and recall snapshot derivation,
+  Today introduction and review scheduling, pure session mechanics, durable
+  Subregion learning facts and their feature-local subscription signal,
+  Learning Readiness, and reusable
   guided Learning flows.
 - `practice/` owns non-recording Practice execution and presentation reusable
   outside the Drill entry point, including the map-backed Learn & Practise
@@ -79,6 +80,12 @@ through the feature-owned geography subscription signal.
   unfinished-core consolidation. Curriculum Learning remains independently
   available. It consumes learning, geography, maps, and
   feature-local UI but not Drill or Recite internals.
+- Grouped per-target recall history and atomic progress derived from that
+  history form a coherent in-memory snapshot. Today planning and presentation
+  reuse it for the same active population and evidence revision. Independent
+  proficiency derivations were rejected because they repeat historical
+  processing and can diverge. Persisted proficiency caches were rejected
+  because retained atomic evidence is the durable source of truth.
 - `learning/flows/` owns Country and Capital Learning UI and orchestration.
   Learning modes own their milestone writes; the guided UI is not Drill
   implementation detail.
@@ -1272,6 +1279,7 @@ flowchart TD
 - `src/core/persistence/restoreStore.ts`
 - `src/features/world-countries/dataTransfer.ts`
 - `src/features/world-countries/learning/recallHistory.ts`
+- `src/features/world-countries/learning/recallProgress.ts`
 - `src/features/world-countries/learning/todayIntroduction.ts`
 - `src/features/world-countries/learning/reviewSchedule.ts`
 - `src/features/world-countries/drill/DrillSetupRails.tsx`

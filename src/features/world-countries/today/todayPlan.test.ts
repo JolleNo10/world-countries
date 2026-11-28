@@ -1,15 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import { countries, type Country } from '@/features/world-countries/data/countries'
-import { deriveWorldCountriesRecallHistory } from '@/features/world-countries/learning/recallHistory'
+import { deriveWorldCountriesRecallHistory, type WorldCountriesRecallHistory } from '@/features/world-countries/learning/recallHistory'
 import type { AttemptEntry } from '@/core/learning'
-import { deriveWorldCountriesRecallProgress } from '@/features/world-countries/learning/recallProgress'
-import { recallTargetIdFor, type WorldCountriesCoreRecallSkill } from '@/features/world-countries/learning/recallTargets'
-import { buildWorldCountriesTodayPlan } from './todayPlan'
+import { deriveWorldCountriesRecallProgress, deriveWorldCountriesRecallSnapshot } from '@/features/world-countries/learning/recallProgress'
+import { recallTargetIdFor, WORLD_COUNTRIES_CORE_RECALL_SKILLS, type WorldCountriesCoreRecallSkill } from '@/features/world-countries/learning/recallTargets'
+import { buildWorldCountriesTodayPlan, type WorldCountriesTodayPlanInput } from './todayPlan'
 
 const TEST_NOW = Date.UTC(2026, 7, 19, 12)
 const TEST_LOCAL_DATE = '2026-08-19'
 const TEST_PREVIOUS_LOCAL_DATE = '2026-08-18'
 const TEST_TWO_DAYS_AGO_LOCAL_DATE = '2026-08-17'
+
+function planForHistory({
+  history, ...input
+}: Omit<WorldCountriesTodayPlanInput, 'recallSnapshot'> & { history: WorldCountriesRecallHistory }) {
+  const recallSnapshot = deriveWorldCountriesRecallSnapshot({
+    countryIds: input.activeCountries.map(country => country.id),
+    skills: WORLD_COUNTRIES_CORE_RECALL_SKILLS,
+  }, history)
+  return buildWorldCountriesTodayPlan({ ...input, recallSnapshot })
+}
 
 function deriveTestHistory(
   config: { countryIds: readonly string[]; skills: readonly WorldCountriesCoreRecallSkill[] },
@@ -153,7 +163,7 @@ describe('World Countries Today plan', () => {
     [10, 8, 'review'],
   ])('bounds a %i-item due population to %i initial Review candidates and surfaces %s', (readyCount, expectedBlockSize, expectedOpportunityKind) => {
     const entries = countries.slice(0, readyCount)
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: entries,
       effectiveCountries: entries,
       effectiveSubregionIds: [...new Set(entries.map(country => country.subregionId))],
@@ -173,7 +183,7 @@ describe('World Countries Today plan', () => {
       { countryIds: entries.map(country => country.id), skills: ['location-to-country', 'country-to-capital'] },
       [],
     )
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: entries,
       effectiveCountries: entries,
       effectiveSubregionIds: [...new Set(entries.map(country => country.subregionId))],
@@ -196,7 +206,7 @@ describe('World Countries Today plan', () => {
     { establishedCount: 40, fragileCount: 16, expectedRatio: 0.4, high: true },
   ])('derives high consolidation pressure from the absolute fragile count', ({ establishedCount, fragileCount, expectedRatio, high }) => {
     const entries = countries.slice(0, establishedCount)
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: entries,
       history: historyForLocationProgress(entries, {
         developingIds: entries.slice(0, fragileCount).map(country => country.id),
@@ -218,7 +228,7 @@ describe('World Countries Today plan', () => {
 
   it('counts Weak and Developing as fragile while Strong remains in the denominator', () => {
     const entries = countries.slice(0, 8)
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: entries,
       history: historyForLocationProgress(entries, {
         weakIds: [entries[0]!.id],
@@ -241,7 +251,7 @@ describe('World Countries Today plan', () => {
 
   it('excludes Mastered targets from the consolidation-pressure denominator', () => {
     const entries = countries.slice(0, 10)
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: entries,
       history: historyForLocationProgress(entries, {
         developingIds: entries.slice(0, 4).map(country => country.id),
@@ -264,7 +274,7 @@ describe('World Countries Today plan', () => {
 
   it('counts established learned targets as fragile', () => {
     const entries = countries.slice(0, 8)
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: entries,
       history: historyForLocationProgress(entries, {
         strongIds: entries.slice(4).map(country => country.id),
@@ -295,7 +305,7 @@ describe('World Countries Today plan', () => {
       })),
       entries.map(country => country.id),
     )
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: entries,
       history: recentFailureHistory,
       learningStates: countryLayerLearningStatesFor(entries, TEST_NOW - 5 * 60 * 1000),
@@ -325,7 +335,7 @@ describe('World Countries Today plan', () => {
       })),
       entries.map(country => country.id),
     )
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: entries,
       history: restingHistory,
       learningStates: countryLayerLearningStatesFor(entries, TEST_NOW - 5 * 60 * 1000),
@@ -345,7 +355,7 @@ describe('World Countries Today plan', () => {
 
   it('does not promote Strengthen when Strong candidates make up part of a 16-item block', () => {
     const entries = countries.slice(0, 16)
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: entries,
       history: historyForLocationProgress(entries, {
         developingIds: entries.slice(0, 12).map(country => country.id),
@@ -363,7 +373,7 @@ describe('World Countries Today plan', () => {
 
   it('promotes Strengthen when 16 eligible fragile candidates coexist with Strong candidates', () => {
     const entries = countries.slice(0, 20)
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: entries,
       history: historyForLocationProgress(entries, {
         developingIds: entries.slice(0, 16).map(country => country.id),
@@ -386,7 +396,7 @@ describe('World Countries Today plan', () => {
 
   it('keeps pressure low when no established non-mastered targets exist', () => {
     const country = countries[0]!
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: [country],
       history: historyFor([]),
       now: TEST_NOW,
@@ -406,7 +416,7 @@ describe('World Countries Today plan', () => {
     const establishedEntries = countries.filter(country => country.subregionId === 'northern-europe').slice(0, 2)
     const unestablishedEntries = countries.filter(country => country.subregionId === 'eastern-europe').slice(0, 2)
     const entries = [...establishedEntries, ...unestablishedEntries]
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: entries,
       history: historyForLocationProgress(entries, {
         developingIds: entries.map(country => country.id),
@@ -431,7 +441,7 @@ describe('World Countries Today plan', () => {
     const history = historyFor([
       { itemId, at: TEST_NOW, ok: true, ms: 100, evidenceKind: 'recall', localDate: TEST_LOCAL_DATE },
     ])
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: [country],
       learningStates: [{ subregionId: country.subregionId, countriesLearnedAt: TEST_NOW }],
       history,
@@ -456,7 +466,7 @@ describe('World Countries Today plan', () => {
       countryIds: entries.map(country => country.id),
       skills: ['location-to-country', 'country-to-capital'],
     }, [])
-    const firstPlan = buildWorldCountriesTodayPlan({
+    const firstPlan = planForHistory({
       activeCountries: entries,
       effectiveCountries: entries,
       effectiveSubregionIds: [...new Set(entries.map(country => country.subregionId))],
@@ -477,7 +487,7 @@ describe('World Countries Today plan', () => {
       evidenceKind: 'recall' as const,
       localDate: TEST_LOCAL_DATE,
     })))
-    const secondPlan = buildWorldCountriesTodayPlan({
+    const secondPlan = planForHistory({
       activeCountries: entries,
       effectiveCountries: entries,
       effectiveSubregionIds: [...new Set(entries.map(country => country.subregionId))],
@@ -505,7 +515,7 @@ describe('World Countries Today plan', () => {
       { itemId, at: TEST_NOW - 1, ok: true, ms: 100, evidenceKind: 'recall', localDate: TEST_LOCAL_DATE },
       { itemId, at: TEST_NOW, ok: false, ms: 100, evidenceKind: 'recall', localDate: TEST_LOCAL_DATE },
     ])
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: [country],
       learningStates: [{ subregionId: country.subregionId, countriesLearnedAt: TEST_NOW }],
       history,
@@ -523,14 +533,14 @@ describe('World Countries Today plan', () => {
     const history = historyFor([
       { itemId, at: TEST_NOW, ok: true, ms: 100, evidenceKind: 'recall', localDate: TEST_LOCAL_DATE },
     ])
-    const today = buildWorldCountriesTodayPlan({
+    const today = planForHistory({
       activeCountries: [country],
       learningStates: [{ subregionId: country.subregionId, countriesLearnedAt: TEST_NOW }],
       history,
       now: TEST_NOW,
       localDate: TEST_LOCAL_DATE,
     })
-    const tomorrow = buildWorldCountriesTodayPlan({
+    const tomorrow = planForHistory({
       activeCountries: [country],
       learningStates: [{ subregionId: country.subregionId, countriesLearnedAt: TEST_NOW }],
       history,
@@ -549,7 +559,7 @@ describe('World Countries Today plan', () => {
 
   it('withholds a latest failure from Today while it is inside the five-minute cooldown', () => {
     const country = countries.find(entry => entry.id === 'NO')!
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: [country],
       learningStates: [{ subregionId: country.subregionId, countriesLearnedAt: 1 }],
       history: dueHistoryWithLatestFailureAt([country], () => TEST_NOW - (5 * 60 * 1000 - 1_000)),
@@ -563,7 +573,7 @@ describe('World Countries Today plan', () => {
 
   it('allows a latest failure into Today at exactly five minutes old', () => {
     const country = countries.find(entry => entry.id === 'NO')!
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: [country],
       learningStates: [{ subregionId: country.subregionId, countriesLearnedAt: 1 }],
       history: dueHistoryWithLatestFailureAt([country], () => TEST_NOW - 5 * 60 * 1000),
@@ -578,7 +588,7 @@ describe('World Countries Today plan', () => {
 
   it('does not immediately consolidate a target established by a Learning milestone', () => {
     const country = countries.find(entry => entry.id === 'NO')!
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: [country],
       learningStates: [{ subregionId: country.subregionId, countriesLearnedAt: TEST_NOW }],
       history: historyFor([]),
@@ -591,7 +601,7 @@ describe('World Countries Today plan', () => {
 
   it('allows a milestone-established target into consolidation at exactly five minutes old', () => {
     const country = countries.find(entry => entry.id === 'NO')!
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: [country],
       learningStates: [{ subregionId: country.subregionId, countriesLearnedAt: TEST_NOW - 5 * 60 * 1000 }],
       history: historyFor([]),
@@ -606,14 +616,14 @@ describe('World Countries Today plan', () => {
 
   it('uses the newer attempt or Learning milestone as the cooldown anchor', () => {
     const country = countries.find(entry => entry.id === 'NO')!
-    const recentAttemptPlan = buildWorldCountriesTodayPlan({
+    const recentAttemptPlan = planForHistory({
       activeCountries: [country],
       learningStates: [{ subregionId: country.subregionId, countriesLearnedAt: TEST_NOW - 24 * 60 * 60 * 1000 }],
       history: dueHistoryWithLatestFailureAt([country], () => TEST_NOW - (5 * 60 * 1000 - 1_000)),
       now: TEST_NOW,
       localDate: TEST_LOCAL_DATE,
     })
-    const recentMilestonePlan = buildWorldCountriesTodayPlan({
+    const recentMilestonePlan = planForHistory({
       activeCountries: [country],
       learningStates: [{ subregionId: country.subregionId, countriesLearnedAt: TEST_NOW - (5 * 60 * 1000 - 1_000) }],
       history: historyFor([{
@@ -638,14 +648,14 @@ describe('World Countries Today plan', () => {
     const learningStates = countryLayerLearningStatesFor(entries, 1)
     const justUnderFiveMinutes = TEST_NOW - (5 * 60 * 1000 - 1_000)
     const exactlyFiveMinutes = TEST_NOW - 5 * 60 * 1000
-    const partiallyCooled = buildWorldCountriesTodayPlan({
+    const partiallyCooled = planForHistory({
       activeCountries: entries,
       learningStates,
       history: dueHistoryWithLatestFailureAt(entries, (_country, index) => index === 0 ? justUnderFiveMinutes : exactlyFiveMinutes),
       now: TEST_NOW,
       localDate: TEST_LOCAL_DATE,
     })
-    const fullyCooled = buildWorldCountriesTodayPlan({
+    const fullyCooled = planForHistory({
       activeCountries: entries,
       learningStates,
       history: dueHistoryWithLatestFailureAt(entries, () => exactlyFiveMinutes),
@@ -673,7 +683,7 @@ describe('World Countries Today plan', () => {
       ...(evidenceKind ? { evidenceKind } : {}),
       localDate: TEST_LOCAL_DATE,
     }])
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: [country],
       learningStates: [{ subregionId: country.subregionId, countriesLearnedAt: TEST_NOW - 24 * 60 * 60 * 1000 }],
       history,
@@ -698,7 +708,7 @@ describe('World Countries Today plan', () => {
     ])
     const india = countries.find(country => country.id === 'IN')!
 
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: [india],
       history: scopedHistory,
       effectiveCountries: [india],
@@ -712,7 +722,7 @@ describe('World Countries Today plan', () => {
   })
 
   it('counts only the two core skills and prioritizes latest failures', () => {
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: countries.filter(country => country.id === 'NO'),
       history: historyFor([
         { itemId: 'world-countries:location-to-country:NO', at: 1, ok: true, evidenceKind: 'recall', localDate: '2026-08-10' },
@@ -736,7 +746,7 @@ describe('World Countries Today plan', () => {
       { countryIds: ['NO'], skills: ['location-to-country'] },
       [...history.values()].flat(),
     )
-    const plan = buildWorldCountriesTodayPlan({ activeCountries: [country], history, localDate: '2026-08-19' })
+    const plan = planForHistory({ activeCountries: [country], history, localDate: '2026-08-19' })
 
     expect(progress.get(itemId)).toMatchObject({ attempts: 1, proficiency: 'developing' })
     expect(plan.introductions.get(itemId)?.introduced).toBe(true)
@@ -750,7 +760,7 @@ describe('World Countries Today plan', () => {
     const history = historyFor([
       { itemId, at: 1, ok: true, evidenceKind: 'recognition', localDate: '2026-08-18' },
     ])
-    const plan = buildWorldCountriesTodayPlan({ activeCountries: [country], history, localDate: '2026-08-19' })
+    const plan = planForHistory({ activeCountries: [country], history, localDate: '2026-08-19' })
 
     expect(plan.introductions.get(itemId)?.introduced).toBe(true)
     expect(plan.dueCandidates).toEqual([])
@@ -763,7 +773,7 @@ describe('World Countries Today plan', () => {
       { itemId: 'world-countries:location-to-country:NO', at: 1, ok: true, evidenceKind: 'recall', localDate: '2026-08-18' },
       { itemId: 'world-countries:location-to-country:NO', at: 2, ok: false, evidenceKind: 'recall', localDate: '2026-08-19' },
     ])
-    const plan = buildWorldCountriesTodayPlan({ activeCountries: [country], history, localDate: '2026-08-19' })
+    const plan = planForHistory({ activeCountries: [country], history, localDate: '2026-08-19' })
 
     expect(plan.dueCandidates).toEqual([])
     expect(plan.consolidationCandidates).toEqual([])
@@ -772,7 +782,7 @@ describe('World Countries Today plan', () => {
   it('schedules the first Review from a durable Learning milestone without attempt history', () => {
     const country = countries.find(entry => entry.id === 'NO')!
     const milestoneAt = Date.UTC(2026, 7, 18, 12)
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: [country],
       history: historyFor([]),
       learningStates: [{ subregionId: 'northern-europe', countriesLearnedAt: milestoneAt }],
@@ -799,13 +809,13 @@ describe('World Countries Today plan', () => {
       { itemId: 'world-countries:location-to-country:NO', at: 1, ok: true, evidenceKind: 'recall', localDate: '2026-08-18' },
       { itemId: 'world-countries:country-to-capital:NO', at: 2, ok: true, evidenceKind: 'recall', localDate: '2026-08-18' },
     ])
-    const countryOnly = buildWorldCountriesTodayPlan({
+    const countryOnly = planForHistory({
       activeCountries: [country],
       history,
       learningStates: [{ subregionId: 'northern-europe', countriesLearnedAt: 1 }],
       localDate: '2026-08-19',
     })
-    const bothLayers = buildWorldCountriesTodayPlan({
+    const bothLayers = planForHistory({
       activeCountries: [country],
       history,
       learningStates: [{ subregionId: 'northern-europe', countriesLearnedAt: 1, capitalsLearnedAt: 2 }],
@@ -827,7 +837,7 @@ describe('World Countries Today plan', () => {
       { itemId: 'world-countries:location-to-country:NO', at: 3, ok: true, evidenceKind: 'recall', localDate: '2026-08-12' },
       { itemId: 'world-countries:location-to-country:NO', at: 4, ok: false, evidenceKind: 'recall', localDate: '2026-08-13' },
     ])
-    const plan = buildWorldCountriesTodayPlan({ activeCountries: [country], history, localDate: '2026-08-13' })
+    const plan = planForHistory({ activeCountries: [country], history, localDate: '2026-08-13' })
 
     expect(plan.curriculumRecommendation?.track).toBe('learn-capitals')
     expect(plan.introductions.get('world-countries:location-to-country:NO')?.source).toBe('attempt')
@@ -847,7 +857,7 @@ describe('World Countries Today plan', () => {
       { itemId: 'world-countries:country-to-capital:NO', at: 6, ok: true, evidenceKind: 'recall', localDate: '2026-08-12' },
       { itemId: 'world-countries:country-to-capital:NO', at: 7, ok: false, evidenceKind: 'recall', localDate: '2026-08-13' },
     ])
-    const plan = buildWorldCountriesTodayPlan({ activeCountries: [country], history, localDate: '2026-08-13' })
+    const plan = planForHistory({ activeCountries: [country], history, localDate: '2026-08-13' })
 
     expect(plan.curriculumRecommendation).toBeNull()
     expect(plan.dueCandidates).toEqual(expect.arrayContaining([
@@ -866,7 +876,7 @@ describe('World Countries Today plan', () => {
         { itemId: 'world-countries:location-to-country:SE', at: 4, ok: true, ms: 100, evidenceKind: 'recall', localDate: '2026-08-11' },
       ],
     )
-    const plan = buildWorldCountriesTodayPlan({ activeCountries: entries, history, localDate: '2026-08-12' })
+    const plan = planForHistory({ activeCountries: entries, history, localDate: '2026-08-12' })
 
     expect(plan.dueCandidates).toEqual([])
     expect(plan.consolidationCandidates).toEqual([])
@@ -878,8 +888,8 @@ describe('World Countries Today plan', () => {
       { itemId: 'world-countries:location-to-country:NO', at: 1, ok: true, evidenceKind: 'recall', localDate: '2026-08-10' },
       { itemId: 'world-countries:location-to-country:NO', at: 2, ok: false, evidenceKind: 'recall', localDate: '2026-08-11' },
     ])
-    const unestablished = buildWorldCountriesTodayPlan({ activeCountries: [country], history, localDate: '2026-08-11' })
-    const established = buildWorldCountriesTodayPlan({
+    const unestablished = planForHistory({ activeCountries: [country], history, localDate: '2026-08-11' })
+    const established = planForHistory({
       activeCountries: [country],
       history,
       learningStates: [{ subregionId: 'northern-europe', countriesLearnedAt: 1 }],
@@ -896,7 +906,7 @@ describe('World Countries Today plan', () => {
   })
 
   it('keeps Capital Learning behind Country establishment rather than target introduction', () => {
-    const partialCountryPractice = buildWorldCountriesTodayPlan({
+    const partialCountryPractice = planForHistory({
       activeCountries: countries.filter(country => country.id === 'NO'),
       history: historyFor([
         { itemId: 'world-countries:location-to-country:NO', at: 1, ok: true, evidenceKind: 'recall', localDate: '2026-08-18' },
@@ -908,7 +918,7 @@ describe('World Countries Today plan', () => {
     expect(partialCountryPractice.curriculumRecommendation?.track).toBe('learn-countries')
     expect(partialCountryPractice.reviewOpportunity).toBeNull()
 
-    const countryEstablished = buildWorldCountriesTodayPlan({
+    const countryEstablished = planForHistory({
       activeCountries: countries.filter(country => country.id === 'NO'),
       history: historyFor([]),
       learningStates: [{ subregionId: 'northern-europe', countriesLearnedAt: TEST_NOW - 24 * 60 * 60 * 1000 }],
@@ -921,7 +931,7 @@ describe('World Countries Today plan', () => {
   })
 
   it('uses historically qualified Country recall as a non-persisted fallback for already-known Countries', () => {
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: countries.filter(country => country.id === 'NO'),
       history: historyFor([
         { itemId: 'world-countries:location-to-country:NO', at: 1, ok: true, evidenceKind: 'recall', localDate: '2026-08-10' },
@@ -937,7 +947,7 @@ describe('World Countries Today plan', () => {
   })
 
   it('does not recommend Learn Countries again after a failed recall', () => {
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: countries.filter(country => country.id === 'NO'),
       history: historyFor([
         { itemId: 'world-countries:location-to-country:NO', at: 1, ok: true, evidenceKind: 'recall', localDate: '2026-08-10' },
@@ -957,7 +967,7 @@ describe('World Countries Today plan', () => {
   })
 
   it('does not recommend Learn Capitals again after a failed Capital recall', () => {
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: countries.filter(country => country.id === 'NO'),
       history: historyFor([
         { itemId: 'world-countries:location-to-country:NO', at: 1, ok: true, evidenceKind: 'recall', localDate: '2026-08-10' },
@@ -988,7 +998,7 @@ describe('World Countries Today plan', () => {
         { itemId: `world-countries:country-to-capital:${country.id}`, at: index + 3, ok: true, ms: 100, evidenceKind: 'recall' as const, localDate: '2026-08-18' },
       ]),
     )
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: entries,
       history,
       learningStates: [{ subregionId: 'northern-europe', countriesLearnedAt: 1 }],
@@ -1014,7 +1024,7 @@ describe('World Countries Today plan', () => {
         { itemId: `world-countries:country-to-capital:${sweden.id}`, at: 5, ok: true, ms: 100, evidenceKind: 'recall' as const, localDate: '2026-08-18' },
       ],
     )
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: entries,
       history,
       learningStates: [{ subregionId: 'northern-europe', countriesLearnedAt: 1 }],
@@ -1028,7 +1038,7 @@ describe('World Countries Today plan', () => {
   it('derives the selected Subregion action with the same Country and Capital readiness rules', () => {
     const northern = countries.find(country => country.id === 'NO')!
     const central = countries.find(country => country.subregionId === 'central-europe')!
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: [northern, central],
       effectiveCountries: [northern, central],
       effectiveSubregionIds: ['northern-europe', 'central-europe'],
@@ -1055,7 +1065,7 @@ describe('World Countries Today plan', () => {
         { itemId: `world-countries:country-to-capital:${country.id}`, at: index + 11, ok: true, ms: 100, evidenceKind: 'recall' as const, localDate: '2026-08-18' },
       ]),
     )
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: entries,
       history,
       effectiveSubregionIds: ['northern-europe'],
@@ -1069,7 +1079,7 @@ describe('World Countries Today plan', () => {
   it('keeps the curriculum journey focus while a small due population remains below Review priority', () => {
     const northern = countries.find(country => country.subregionId === 'northern-europe')!
     const southern = countries.find(country => country.subregionId === 'southern-europe')!
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: [northern, southern],
       effectiveCountries: [northern, southern],
       effectiveSubregionIds: ['northern-europe', 'southern-europe'],
@@ -1099,8 +1109,8 @@ describe('World Countries Today plan', () => {
       history: historyFor([], entries.map(country => country.id)),
     }
 
-    const ordinary = buildWorldCountriesTodayPlan(input)
-    const preferred = buildWorldCountriesTodayPlan({ ...input, preferredJourneyContinent: 'africa' })
+    const ordinary = planForHistory(input)
+    const preferred = planForHistory({ ...input, preferredJourneyContinent: 'africa' })
 
     expect(ordinary.curriculumRecommendation?.subregionId).toBe('central-europe')
     expect(preferred.curriculumRecommendation?.subregionId).toBe('central-africa')
@@ -1117,7 +1127,7 @@ describe('World Countries Today plan', () => {
     const europe = countries.find(country => country.subregionId === 'central-europe')!
     const centralAfrica = countries.find(country => country.subregionId === 'central-africa')!
     const eastAfrica = countries.find(country => country.subregionId === 'east-africa')!
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: [europe, centralAfrica, eastAfrica],
       effectiveCountries: [europe, centralAfrica, eastAfrica],
       effectiveSubregionIds: ['central-europe', 'east-africa', 'central-africa'],
@@ -1141,8 +1151,8 @@ describe('World Countries Today plan', () => {
       now: TEST_NOW,
       localDate: TEST_LOCAL_DATE,
     }
-    const ordinary = buildWorldCountriesTodayPlan(input)
-    const preferred = buildWorldCountriesTodayPlan({ ...input, preferredJourneyContinent: 'africa' })
+    const ordinary = planForHistory(input)
+    const preferred = planForHistory({ ...input, preferredJourneyContinent: 'africa' })
 
     expect(preferred.dueCandidates.map(candidateId)).toEqual(ordinary.dueCandidates.map(candidateId))
     expect(preferred.consolidationCandidates.map(candidateId)).toEqual(ordinary.consolidationCandidates.map(candidateId))
@@ -1152,7 +1162,7 @@ describe('World Countries Today plan', () => {
   it('falls back to the ordinary World recommendation when the preferred Continent is complete', () => {
     const europe = countries.find(country => country.subregionId === 'central-europe')!
     const africa = countries.find(country => country.subregionId === 'central-africa')!
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: [europe, africa],
       effectiveCountries: [europe, africa],
       effectiveSubregionIds: ['central-europe', 'central-africa'],
@@ -1175,7 +1185,7 @@ describe('World Countries Today plan', () => {
         { itemId: `world-countries:country-to-capital:${country.id}`, at: country.id === northern.id ? 30 : 3, ok: true, localDate: '2026-08-19' },
       ]),
     ], [northern.id, southern.id])
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: [northern, southern],
       effectiveCountries: [southern, northern],
       effectiveSubregionIds: ['northern-europe', 'southern-europe'],
@@ -1196,7 +1206,7 @@ describe('World Countries Today plan', () => {
 
   it('derives due Review candidates, Journey Learning, and fallback consolidation independently', () => {
     const country = countries.find(entry => entry.id === 'NO')!
-    const due = buildWorldCountriesTodayPlan({
+    const due = planForHistory({
       activeCountries: [country],
       learningStates: [{ subregionId: 'northern-europe', countriesLearnedAt: 1, capitalsLearnedAt: 2 }],
       history: historyFor([
@@ -1208,7 +1218,7 @@ describe('World Countries Today plan', () => {
     expect(due.reviewOpportunity?.kind).toBe('consolidate')
     expect(due.curriculumRecommendation).toBeNull()
 
-    const learning = buildWorldCountriesTodayPlan({
+    const learning = planForHistory({
       activeCountries: [country],
       history: historyFor([]),
       localDate: '2026-08-19',
@@ -1217,7 +1227,7 @@ describe('World Countries Today plan', () => {
     expect(learning.curriculumRecommendation?.track).toBe('learn-countries')
     expect(learning.reviewOpportunity).toBeNull()
 
-    const consolidation = buildWorldCountriesTodayPlan({
+    const consolidation = planForHistory({
       activeCountries: [country],
       history: historyFor([]),
       learningStates: [{ subregionId: 'northern-europe', countriesLearnedAt: TEST_NOW - 5 * 60 * 1000, capitalsLearnedAt: TEST_NOW - 5 * 60 * 1000 }],
@@ -1228,7 +1238,7 @@ describe('World Countries Today plan', () => {
     expect(consolidation.curriculumRecommendation).toBeNull()
     expect(consolidation.reviewOpportunity?.kind).toBe('consolidate')
 
-    const complete = buildWorldCountriesTodayPlan({
+    const complete = planForHistory({
       activeCountries: [country],
       history: completeCoreHistory(),
       learningStates: [{ subregionId: 'northern-europe', countriesLearnedAt: 1, capitalsLearnedAt: 2 }],
@@ -1242,7 +1252,7 @@ describe('World Countries Today plan', () => {
   it('exposes caught-up-but-incomplete consolidation and excludes complete targets', () => {
     const country = countries.find(entry => entry.id === 'NO')!
     const now = Date.UTC(2026, 7, 18, 12)
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: [country],
       history: deriveTestHistory({
         countryIds: ['NO'],
@@ -1278,7 +1288,7 @@ describe('World Countries Today plan', () => {
       { itemId: 'world-countries:location-to-country:IN', at: 3, ok: true, ms: 100, evidenceKind: 'recall', localDate: '2026-08-18' },
       { itemId: 'world-countries:country-to-capital:IN', at: 4, ok: true, ms: 100, evidenceKind: 'recall', localDate: '2026-08-18' },
     ])
-    const plan = buildWorldCountriesTodayPlan({
+    const plan = planForHistory({
       activeCountries: [norway],
       effectiveCountries: [norway],
       effectiveSubregionIds: [norway.subregionId],

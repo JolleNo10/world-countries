@@ -213,7 +213,7 @@ function deriveCurrentProficiency(
   masteryQualifyingRecallDates: readonly string[]
 } {
   let proficiency = initialProficiency
-  let latestFailureIndex = -1
+  let postFailureSuccesses = 0
   let acceleratedRecoveryEligible = false
   let masteredLapseDate: string | null = null
   const currentMasteryDates = new Set<string>()
@@ -222,8 +222,7 @@ function deriveCurrentProficiency(
   )
   const processedFailureDates = new Set<string>()
 
-  for (let index = 0; index < attempts.length; index += 1) {
-    const attempt = attempts[index]!
+  for (const attempt of attempts) {
     if (!attempt.ok) {
       // Mastery dates are always evaluated after the latest failure boundary,
       // including repeated failures on one local date. The lapse band itself
@@ -245,7 +244,7 @@ function deriveCurrentProficiency(
       // stepping down because each later dated lapse event changes the band;
       // attempts clustered on the same date have already been collapsed.
       proficiency = lowerProficiency(proficiency)
-      latestFailureIndex = index
+      postFailureSuccesses = 0
       continue
     }
 
@@ -253,8 +252,7 @@ function deriveCurrentProficiency(
       currentMasteryDates.add(attempt.localDate as string)
     }
 
-    const postFailureAttempts = attempts.slice(latestFailureIndex + 1, index + 1)
-    const postFailureSuccesses = postFailureAttempts.filter(candidate => candidate.ok).length
+    postFailureSuccesses += 1
     const successProficiency: WorldCountriesProficiency = postFailureSuccesses >= 2
       ? 'strong'
       : 'developing'

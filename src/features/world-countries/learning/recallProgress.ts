@@ -12,7 +12,9 @@ import {
 } from './recallTargets'
 import type { WorldCountriesAttemptType } from './attemptTypes'
 import {
-  flattenWorldCountriesRecallHistory,
+  deriveWorldCountriesRecallHistory,
+  type RecallHistoryConfig,
+  type WorldCountriesRecallHistory,
   loadWorldCountriesRecallHistory,
 } from './recallHistory'
 import {
@@ -23,9 +25,11 @@ import {
 
 export type RecallProgress = ReadonlyMap<string, WorldCountriesAtomicProgress>
 
-export interface RecallProgressConfig {
-  countryIds: readonly CountryId[]
-  skills: readonly WorldCountriesRecallSkill[]
+export type RecallProgressConfig = RecallHistoryConfig
+
+export interface WorldCountriesRecallSnapshot {
+  readonly history: WorldCountriesRecallHistory
+  readonly progress: RecallProgress
 }
 
 /** Derive requested World Countries progress from raw atomic attempts. */
@@ -33,19 +37,30 @@ export function deriveWorldCountriesRecallProgress(
   config: RecallProgressConfig,
   attempts: readonly AttemptEntry[],
 ): Map<string, WorldCountriesAtomicProgress> {
+  return deriveWorldCountriesRecallProgressFromHistory(config, deriveWorldCountriesRecallHistory(config, attempts))
+}
+
+/** Derive atomic progress for each requested recall target. */
+export function deriveWorldCountriesRecallProgressFromHistory(
+  config: RecallProgressConfig,
+  history: WorldCountriesRecallHistory,
+): Map<string, WorldCountriesAtomicProgress> {
   const result = new Map<string, WorldCountriesAtomicProgress>()
+  const skills = [...new Set(config.skills)]
   for (const countryId of [...new Set(config.countryIds)]) {
-    for (const skill of [...new Set(config.skills)]) {
+    for (const skill of skills) {
       const itemId = recallTargetIdFor(countryId, skill)
-      result.set(itemId, deriveWorldCountriesAtomicProgress(
-        itemId,
-        attempts
-          .filter(attempt => attempt.itemId === itemId)
-          .map(({ itemId: _itemId, ...attempt }) => attempt),
-      ))
+      result.set(itemId, deriveWorldCountriesAtomicProgress(itemId, history.get(itemId) ?? []))
     }
   }
   return result
+}
+
+export function deriveWorldCountriesRecallSnapshot(
+  config: RecallProgressConfig,
+  history: WorldCountriesRecallHistory,
+): WorldCountriesRecallSnapshot {
+  return { history, progress: deriveWorldCountriesRecallProgressFromHistory(config, history) }
 }
 
 /** Load the retained shared evidence needed for a World Countries view. */
@@ -53,7 +68,7 @@ export async function loadWorldCountriesRecallProgress(
   config: RecallProgressConfig,
 ): Promise<Map<string, WorldCountriesAtomicProgress>> {
   const history = await loadWorldCountriesRecallHistory(config)
-  return deriveWorldCountriesRecallProgress(config, flattenWorldCountriesRecallHistory(history))
+  return deriveWorldCountriesRecallProgressFromHistory(config, history)
 }
 
 function localDateForTimestamp(at: number): string {

@@ -24,6 +24,40 @@ function attempt(
 }
 
 describe('World Countries atomic mastery evaluation', () => {
+  it('keeps a long recognition streak strong without earning mastery dates', () => {
+    const evidence = Array.from({ length: 512 }, (_, index) => ({
+      ...attempt(index + 1, '2026-09-01', 'review'),
+      evidenceKind: 'recognition' as const,
+    }))
+    expect(deriveWorldCountriesAtomicProgress(itemId, evidence)).toMatchObject({
+      correct: 512, consecutiveCorrect: 512, proficiency: 'strong', mastered: false, hasEverMastered: false,
+    })
+  })
+
+  it('keeps successes across repeated same-date failures and resets at a new boundary', () => {
+    const evidence = [
+      attempt(1, '2026-09-01', 'learning'),
+      attempt(2, '2026-09-02', 'legacy', false),
+      attempt(3, '2026-09-02', 'review'),
+      attempt(4, '2026-09-02', 'review', false),
+      { ...attempt(5, '2026-09-02', 'review'), evidenceKind: 'recognition' as const },
+      attempt(6, '2026-09-03', 'review', false),
+      attempt(7, '2026-09-04', 'review'),
+      attempt(8, '2026-09-05', 'review'),
+      attempt(9, '2026-09-06', 'review'),
+      attempt(10, '2026-09-07', 'review', false),
+      attempt(11, '2026-09-08', 'review'),
+    ]
+
+    const evaluation = deriveWorldCountriesAtomicProgressEvaluation(itemId, evidence)
+    expect(evaluation.steps.map(step => step.proficiencyAfter)).toEqual([
+      'learned', 'weak', 'developing', 'developing', 'strong',
+      'developing', 'developing', 'strong', 'mastered', 'strong', 'mastered',
+    ])
+    expect(evaluation.masteryQualifyingRecallDates).toEqual(['2026-09-08'])
+    expect(evaluation.progress).toEqual(deriveWorldCountriesAtomicProgress(itemId, evidence))
+  })
+
   it('treats all Legacy evidence as performance once explicit Learning exists', () => {
     const developing = deriveWorldCountriesAtomicProgress(itemId, [
       attempt(1, '2026-09-01', 'learning'),

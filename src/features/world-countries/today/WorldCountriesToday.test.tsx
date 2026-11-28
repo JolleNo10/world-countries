@@ -6,6 +6,7 @@ import { getSubregionsForContinentInEffectiveOrder } from '@/features/world-coun
 import { getContinentMetadata } from '@/features/world-countries/geography/continentMetadataStore'
 import { markSubregionCapitalsLearned, markSubregionCountriesLearned } from '@/features/world-countries/learning/subregionLearningStore'
 import { WORLD_COUNTRIES_RECALL_HEALTH_STATES, WORLD_COUNTRIES_PROGRESS_LABELS, getCountryProgressColor } from '@/features/world-countries/learning/progressPresentation'
+import type { WorldCountriesTodayPlanInput } from './todayPlan'
 import { JOURNEY_PREFERENCE_STORAGE_KEY } from './journeyPreferenceStore'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -350,9 +351,18 @@ describe('World Countries Today', () => {
       countryAccessibleDescriptionsById?: ReadonlyMap<string, string>
     } | undefined
 
+    const input: WorldCountriesTodayPlanInput = buildPlanMock.mock.lastCall?.[0]
+    expect(input.recallSnapshot.progress.get(countryItemId)?.proficiency).toBe('strong')
+    expect(input.recallSnapshot.progress.get(capitalItemId)?.proficiency).toBe('developing')
     expect(mapProps?.countryColorsById?.get(country.id)).toBe('#769A70')
     expect(mapProps?.countryInnerGlowsById?.get(country.id)?.color).toBe('#B5A678')
     expect(mapProps?.countryAccessibleDescriptionsById?.get(country.id)).toBe('Country recall: Strong. Capital recall: Developing.')
+    await act(async () => {
+      markSubregionCapitalsLearned(country.subregionId, at + 2, activeCountries)
+    })
+    const updatedPlanInput: WorldCountriesTodayPlanInput = buildPlanMock.mock.lastCall?.[0]
+    expect(updatedPlanInput.learningStates).not.toEqual(input.learningStates)
+    expect(updatedPlanInput.recallSnapshot).toBe(input.recallSnapshot)
   })
 
   it('keeps the two map channels independent when Capital is stronger than Country', async () => {
@@ -392,6 +402,30 @@ describe('World Countries Today', () => {
     )
     expect(mapProps?.countryPatternsById?.get(countries[0].id)).toBeUndefined()
     expect(mapProps?.countryEdgeTreatmentsById).toBeUndefined()
+  })
+
+  it.each(['success', 'failure'])('keeps the current scope ready after a stale load finishes with %s', async staleResult => {
+    const europe = countries.find(country => country.continent === 'Europe')!
+    const africa = countries.find(country => country.continent === 'Africa')!
+    activeCountries = [europe, africa]
+    let finishStaleLoad!: () => void
+    const stale = new Promise<Map<string, never[]>>((resolve, reject) => {
+      finishStaleLoad = staleResult === 'success'
+        ? () => resolve(new Map())
+        : () => reject(new Error('Old scope unavailable'))
+    })
+    loadHistoryMock.mockReturnValueOnce(stale)
+    await renderToday({ continent: 'Europe' })
+
+    await act(async () => {
+      root?.render(createElement(WorldCountriesToday, { answerMode: 'typing', onNavigate: vi.fn(), continent: 'Africa' }))
+    })
+    expect(buildPlanMock.mock.lastCall?.[0]?.activeCountries).toEqual([africa])
+
+    await act(async () => finishStaleLoad())
+    expect(loadHistoryMock).toHaveBeenCalledTimes(2)
+    expect(buildPlanMock.mock.lastCall?.[0]?.recallSnapshot.progress.size).toBe(2)
+    expect(renderLatestRails().querySelector<HTMLButtonElement>('[data-progress-action]')?.disabled).toBe(false)
   })
 
   it('does not open Progress while recall evidence is unavailable', async () => {
@@ -564,7 +598,13 @@ describe('World Countries Today', () => {
       plannerFocusSubregionId: 'northern-europe',
       reviewOpportunity: { kind: 'review', candidates: [candidate] },
     }))
+    const itemId = 'world-countries:location-to-country:' + candidate.country.id
+    loadHistoryMock
+      .mockResolvedValueOnce(new Map())
+      .mockResolvedValueOnce(new Map([[itemId, [{ itemId, at: 1, ok: true, ms: 100, attemptType: 'review' }]]]))
     const mount = await renderToday()
+    const initial: WorldCountriesTodayPlanInput = buildPlanMock.mock.lastCall?.[0]
+    expect(initial.recallSnapshot.progress.get(itemId)?.proficiency).toBe('learned')
     let railMount = renderLatestRails()
 
     act(() => mount.querySelector<HTMLButtonElement>('[data-today-action="review"]')?.click())
@@ -577,6 +617,9 @@ describe('World Countries Today', () => {
     railMount = renderLatestRails()
 
     expect(loadHistoryMock).toHaveBeenCalledTimes(2)
+    const refreshed: WorldCountriesTodayPlanInput = buildPlanMock.mock.lastCall?.[0]
+    expect(refreshed.recallSnapshot.progress.get(itemId)?.proficiency).toBe('developing')
+    expect(initial.recallSnapshot.progress.get(itemId)?.proficiency).toBe('learned')
     const completionDialog = mount.querySelector('[data-testid="review-completion-dialog"]')
     expect(completionDialog?.textContent).toContain('Review complete!')
     expect(completionDialog?.querySelector('[data-completion-stat="Reviewed"]')?.textContent).toContain('1')
@@ -2184,6 +2227,11 @@ describe('World Countries Today', () => {
         ? plan({ curriculumRecommendation: null, plannerFocusSubregionId: null })
         : plan({ curriculumRecommendation: continentRecommendation, plannerFocusSubregionId: continentRecommendation.subregionId })
     })
+    const europeItemId = 'world-countries:location-to-country:' + europe.id
+    const worldHistory = new Map([[europeItemId, [{ itemId: europeItemId, at: 1, ok: true, ms: 100, attemptType: 'review' }]]])
+    loadHistoryMock.mockImplementation(async (config?: { countryIds: readonly string[] }) => (
+      config?.countryIds.includes(europe.id) ? worldHistory : new Map()
+    ))
     const mount = await renderToday({ continent: 'Africa', worldJourneyContinent: 'Africa' })
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-today-action="journey"]')?.click())
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="complete-capital-learning"]')?.click())
@@ -2193,6 +2241,12 @@ describe('World Countries Today', () => {
       await Promise.resolve()
     })
 
+    const worldInput = buildPlanMock.mock.calls
+      .map(([input]) => input as WorldCountriesTodayPlanInput)
+      .find(input => input.activeCountries.length === 2)
+    expect(worldInput?.recallSnapshot.history).toBe(worldHistory)
+    expect(worldInput?.recallSnapshot.progress.size).toBe(4)
+    expect(worldInput?.recallSnapshot.progress.get(europeItemId)?.proficiency).toBe('developing')
     expect(mount.querySelector('[data-continent-completion-dialog]')?.textContent).toContain('Continue journey → Europe')
   })
 

@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   deriveCountryRecallProgress,
   deriveWorldCountriesRecallProgress,
+  deriveWorldCountriesRecallProgressFromHistory,
+  deriveWorldCountriesRecallSnapshot,
   deriveWorldCountriesCountryProgress,
 } from './recallProgress'
+import { deriveWorldCountriesRecallHistory } from './recallHistory'
 import { deriveWorldCountriesAtomicProgress } from './recallMastery'
 import { recallTargetIdFor, WORLD_COUNTRIES_RECALL_SKILLS } from './recallTargets'
 
@@ -28,6 +31,38 @@ function attempt(
 }
 
 describe('World Countries recall progress', () => {
+  it('derives all unique requested targets from grouped evidence with stable ties', () => {
+    const config = {
+      countryIds: ['NO', 'SE', 'NO'],
+      skills: ['location-to-country', 'country-to-capital', 'location-to-country'],
+    } as const
+    const no = recallTargetIdFor('NO', 'location-to-country')
+    const se = recallTargetIdFor('SE', 'country-to-capital')
+    const first = Object.freeze({ itemId: no, at: 20, ok: false, ms: 500, attemptType: 'unknown-history' })
+    const tied = Object.freeze({ itemId: no, at: 20, ok: true, ms: 100 })
+    const early = Object.freeze({ itemId: no, at: 10, ok: true, ms: 300 })
+    const other = Object.freeze({ itemId: se, at: 8, ok: true, ms: 200 })
+    const ignored = { ...other, itemId: recallTargetIdFor('FI', 'country-to-capital') }
+    const attempts = Object.freeze([first, other, tied, ignored, early, tied])
+    const history = deriveWorldCountriesRecallHistory(config, attempts)
+    for (const entries of history.values()) Object.freeze(entries)
+
+    const grouped = deriveWorldCountriesRecallProgressFromHistory(config, history)
+    const snapshot = deriveWorldCountriesRecallSnapshot(config, history)
+    expect(snapshot.history).toBe(history)
+    expect(snapshot.progress).toEqual(grouped)
+    expect(deriveWorldCountriesRecallProgress(config, attempts)).toEqual(grouped)
+    expect([...grouped.keys()]).toEqual([
+      no, recallTargetIdFor('NO', 'country-to-capital'),
+      recallTargetIdFor('SE', 'location-to-country'), se,
+    ])
+    expect(history.get(no)).toStrictEqual([early, first, tied, tied])
+    expect(grouped.get(no)).toMatchObject({ attempts: 4, consecutiveCorrect: 2 })
+    expect(grouped.get(se)?.attempts).toBe(1)
+    expect(grouped.get(recallTargetIdFor('NO', 'country-to-capital'))).toMatchObject({ attempts: 0, proficiency: 'learned' })
+    expect(history.has(ignored.itemId)).toBe(false)
+  })
+
   it('reports no attempts as Learned', () => {
     const progress = deriveWorldCountriesRecallProgress({ countryIds: ['NO'], skills: ['location-to-country'] }, [])
       .get(recallTargetIdFor('NO', 'location-to-country'))!

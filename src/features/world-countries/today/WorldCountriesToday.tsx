@@ -10,16 +10,16 @@ import { getContinentMetadata } from '@/features/world-countries/geography/conti
 import { getWorldMetadata } from '@/features/world-countries/geography/worldMetadataStore'
 import { getAllSubregionLearningStates, useWorldCountriesSubregionLearningRevision } from '@/features/world-countries/learning/subregionLearningStore'
 import { useWorldCountriesGeographyRevision } from '@/features/world-countries/geography/geographyRefresh'
-import { deriveWorldCountriesCountryProgress, deriveWorldCountriesRecallProgress, type RecallProgress } from '@/features/world-countries/learning/recallProgress'
+import { deriveWorldCountriesCountryProgress, deriveWorldCountriesRecallSnapshot, type RecallProgressConfig } from '@/features/world-countries/learning/recallProgress'
 import {
   createWorldCountriesEstablishedLearningReadinessByCountry,
   getWorldCountriesLearningStateList,
   isWorldCountriesLearningComplete,
   isWorldCountriesCountryLayerEstablished,
 } from '@/features/world-countries/learning/learningReadiness'
-import { flattenWorldCountriesRecallHistory, loadWorldCountriesRecallHistory, type WorldCountriesRecallHistory } from '@/features/world-countries/learning/recallHistory'
+import { loadWorldCountriesRecallHistory, type WorldCountriesRecallHistory } from '@/features/world-countries/learning/recallHistory'
 import { WORLD_COUNTRIES_CORE_RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
-import { deriveWorldCountriesScopeProgressForCountries } from '@/features/world-countries/learning/scopeProgress'
+import { deriveWorldCountriesScopeProgress } from '@/features/world-countries/learning/scopeProgress'
 import { deriveWorldCountriesScopeStatus } from '@/features/world-countries/learning/scopeStatus'
 import { createWorldCountriesStatusMapPresentation } from '@/features/world-countries/learning/countryStatusMap'
 import { CountryLearningFlow } from '@/features/world-countries/learning/flows/CountryLearningFlow'
@@ -53,7 +53,7 @@ export type WorldCountriesTodayNavigation =
   | { area: 'play' }
 type EvidenceState =
   | { status: 'loading' }
-  | { status: 'ready'; history: WorldCountriesRecallHistory }
+  | { status: 'ready'; config: RecallProgressConfig; history: WorldCountriesRecallHistory }
   | { status: 'error' }
 
 interface LearningRun {
@@ -168,7 +168,14 @@ export function WorldCountriesToday({
     () => continent ? activeCountries.filter(country => country.continent === continent) : activeCountries,
     [activeCountries, continent],
   )
-  const [evidence, setEvidence] = useState<EvidenceState>({ status: 'loading' })
+  const recallConfig = useMemo<RecallProgressConfig>(() => ({
+    countryIds: scopedCountries.map(country => country.id),
+    skills: WORLD_COUNTRIES_CORE_RECALL_SKILLS,
+  }), [scopedCountries])
+  const [loadedEvidence, setEvidence] = useState<EvidenceState>({ status: 'loading' })
+  const evidence = loadedEvidence.status === 'ready' && loadedEvidence.config !== recallConfig
+    ? { status: 'loading' as const }
+    : loadedEvidence
   const geographyRevision = useWorldCountriesGeographyRevision()
   const learningRevision = useWorldCountriesSubregionLearningRevision()
   const [reviewCandidates, setReviewCandidates] = useState<WorldCountriesTodayPlan['reviewQueue'] | null>(null)
@@ -192,16 +199,15 @@ export function WorldCountriesToday({
 
   const loadEvidence = useCallback(async () => {
     if (scopedCountries.length === 0) {
-      setEvidence({ status: 'ready', history: new Map() })
+      setEvidence({ status: 'ready', config: recallConfig, history: new Map() })
       return
     }
-    setEvidence({ status: 'loading' })
+    // An older load can finish after a newer scope or refresh starts.
+    const loading = { status: 'loading' } as const
+    setEvidence(loading)
     const evidenceStartedAt = import.meta.env.DEV ? performance.now() : 0
     try {
-      const history = await loadWorldCountriesRecallHistory({
-        countryIds: scopedCountries.map(country => country.id),
-        skills: WORLD_COUNTRIES_CORE_RECALL_SKILLS,
-      })
+      const history = await loadWorldCountriesRecallHistory(recallConfig)
       if (import.meta.env.DEV) {
         let attempts = 0
         for (const targetAttempts of history.values()) attempts += targetAttempts.length
@@ -213,11 +219,11 @@ export function WorldCountriesToday({
           attempts,
         })
       }
-      setEvidence({ status: 'ready', history })
+      setEvidence(current => current === loading ? { status: 'ready', config: recallConfig, history } : current)
     } catch {
-      setEvidence({ status: 'error' })
+      setEvidence(current => current === loading ? { status: 'error' } : current)
     }
-  }, [scopedCountries])
+  }, [continent, recallConfig, scopedCountries.length])
 
   useEffect(() => { void loadEvidence() }, [loadEvidence])
   useEffect(() => {
@@ -247,12 +253,26 @@ export function WorldCountriesToday({
     void geographyRevision
     return getWorldCountriesInEffectiveOrder(scopedCountries)
   }, [geographyRevision, scopedCountries])
-  const plan = useMemo<WorldCountriesTodayPlan | null>(() => {
+  const recallSnapshot = useMemo(() => {
     if (evidence.status !== 'ready') return null
+    const progressStartedAt = import.meta.env.DEV ? performance.now() : 0
+    const snapshot = deriveWorldCountriesRecallSnapshot(recallConfig, evidence.history)
+    if (import.meta.env.DEV) {
+      console.log('[WC perf] recall-progress', {
+        scope: continent ?? 'world',
+        ms: performance.now() - progressStartedAt,
+        countries: recallConfig.countryIds.length,
+        targets: snapshot.progress.size,
+      })
+    }
+    return snapshot
+  }, [continent, evidence, recallConfig])
+  const plan = useMemo<WorldCountriesTodayPlan | null>(() => {
+    if (!recallSnapshot) return null
     const planStartedAt = import.meta.env.DEV ? performance.now() : 0
     const todayPlan = buildWorldCountriesTodayPlan({
       activeCountries: scopedCountries,
-      history: evidence.history,
+      recallSnapshot,
       learningStates,
       effectiveCountries: geographicOrder.countries,
       effectiveSubregionIds: geographicOrder.subregionIds,
@@ -268,7 +288,7 @@ export function WorldCountriesToday({
       })
     }
     return todayPlan
-  }, [continent, evidence, geographicOrder, learningStates, preferredJourneyContinent, scopedCountries])
+  }, [continent, geographicOrder, learningStates, preferredJourneyContinent, recallSnapshot, scopedCountries])
   useEffect(() => {
     if (!plan || !preferredJourneyContinent) return
     if (continent && continentIdFor(continent) !== preferredJourneyContinent) return
@@ -279,23 +299,7 @@ export function WorldCountriesToday({
     clearPreferredJourneyContinent()
     setPreferredJourneyContinentState(null)
   }, [continent, plan, preferredJourneyContinent])
-  const recallProgress = useMemo<RecallProgress | null>(() => {
-    if (evidence.status !== 'ready') return null
-    const progressStartedAt = import.meta.env.DEV ? performance.now() : 0
-    const progress = deriveWorldCountriesRecallProgress({
-      countryIds: scopedCountries.map(country => country.id),
-      skills: WORLD_COUNTRIES_CORE_RECALL_SKILLS,
-    }, flattenWorldCountriesRecallHistory(evidence.history))
-    if (import.meta.env.DEV) {
-      console.log('[WC perf] recall-progress', {
-        scope: continent ?? 'world',
-        ms: performance.now() - progressStartedAt,
-        countries: scopedCountries.length,
-        targets: progress.size,
-      })
-    }
-    return progress
-  }, [continent, evidence, scopedCountries])
+  const recallProgress = recallSnapshot?.progress ?? null
   const learningReadinessByCountry = useMemo(
     () => createWorldCountriesEstablishedLearningReadinessByCountry(
       scopedCountries,
@@ -324,15 +328,16 @@ export function WorldCountriesToday({
     let cancelled = false
     const resolveNextContinent = async () => {
       try {
-        const history = await loadWorldCountriesRecallHistory({
+        const worldRecallConfig = {
           countryIds: continentCompletionLookup.activeCountries.map(country => country.id),
           skills: WORLD_COUNTRIES_CORE_RECALL_SKILLS,
-        })
+        }
+        const history = await loadWorldCountriesRecallHistory(worldRecallConfig)
         if (cancelled || continentCompletionLookup.continent !== continent) return
         const worldOrder = getWorldCountriesInEffectiveOrder(continentCompletionLookup.activeCountries)
         const worldPlan = buildWorldCountriesTodayPlan({
           activeCountries: continentCompletionLookup.activeCountries,
-          history,
+          recallSnapshot: deriveWorldCountriesRecallSnapshot(worldRecallConfig, history),
           learningStates: continentCompletionLookup.learningStates,
           effectiveCountries: worldOrder.countries,
           effectiveSubregionIds: worldOrder.subregionIds,
@@ -361,13 +366,13 @@ export function WorldCountriesToday({
     [recallProgress, scopedCountries],
   )
   const progress = useMemo(
-    () => recallProgress ? deriveWorldCountriesScopeProgressForCountries(
+    () => recallProgress ? deriveWorldCountriesScopeProgress(
       continent ? `continent:${continent}` : 'world',
-      scopedCountries,
-      recallProgress,
+      recallConfig.countryIds,
+      countryProgressById,
       learningReadinessByCountry,
     ) : null,
-    [continent, learningReadinessByCountry, recallProgress, scopedCountries],
+    [continent, countryProgressById, learningReadinessByCountry, recallConfig, recallProgress],
   )
   const statusMap = useMemo(() => createWorldCountriesStatusMapPresentation({
     countries: scopedCountries,
@@ -553,13 +558,14 @@ export function WorldCountriesToday({
     if (!continent) {
       return getContinentsInEffectiveOrder(scopedCountries, getWorldMetadata()).map(candidate => {
         const entries = scopedCountries.filter(country => country.continent === candidate)
+        const countryIds = entries.map(country => country.id)
         const isSelected = Boolean(activeSubregionId && entries.some(country => country.subregionId === activeSubregionId))
         return {
           id: candidate,
           label: candidate,
-          progress: deriveWorldCountriesScopeProgressForCountries(`continent:${candidate}`, entries, recallProgress, learningReadinessByCountry),
+          progress: deriveWorldCountriesScopeProgress(`continent:${candidate}`, countryIds, countryProgressById, learningReadinessByCountry),
           scopeStatus: deriveWorldCountriesScopeStatus(
-            entries.map(country => country.id),
+            countryIds,
             learningReadinessByCountry,
             countryProgressById,
           ),
@@ -573,13 +579,14 @@ export function WorldCountriesToday({
     }
     return getSubregionsForContinentInEffectiveOrder(continent, scopedCountries, getContinentMetadata(continent)).map(subregion => {
       const entries = scopedCountries.filter(country => country.subregionId === subregion.id)
+      const countryIds = entries.map(country => country.id)
       const isSelected = subregion.id === activeSubregionId
       return {
         id: subregion.id,
         label: subregion.label,
-        progress: deriveWorldCountriesScopeProgressForCountries(`subregion:${subregion.id}`, entries, recallProgress, learningReadinessByCountry),
+        progress: deriveWorldCountriesScopeProgress(`subregion:${subregion.id}`, countryIds, countryProgressById, learningReadinessByCountry),
         scopeStatus: deriveWorldCountriesScopeStatus(
-          entries.map(country => country.id),
+          countryIds,
           learningReadinessByCountry,
           countryProgressById,
         ),
@@ -694,6 +701,8 @@ export function WorldCountriesToday({
       scopeContinent={continent ?? undefined}
       scopeCountries={scopedCountries}
       progress={progress}
+      countryProgressById={countryProgressById}
+      readinessByCountry={learningReadinessByCountry}
       recallProgress={recallProgress}
       learningStates={learningStates}
       onBack={() => setShowProgress(false)}

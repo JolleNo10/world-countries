@@ -67,9 +67,3 @@ export async function loadWorldCountriesRecallHistory(
   }
   return history
 }
-
-export function flattenWorldCountriesRecallHistory(
-  history: WorldCountriesRecallHistory,
-): AttemptEntry[] {
-  return [...history.values()].flatMap(attempts => attempts.map(attempt => ({ ...attempt })))
-}

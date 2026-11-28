@@ -4,8 +4,8 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { countries, type Continent } from '@/features/world-countries/data/countries'
-import { deriveWorldCountriesRecallProgress } from '@/features/world-countries/learning/recallProgress'
-import { deriveWorldCountriesScopeProgressForCountries } from '@/features/world-countries/learning/scopeProgress'
+import { deriveWorldCountriesCountryProgress, deriveWorldCountriesRecallProgress } from '@/features/world-countries/learning/recallProgress'
+import { deriveWorldCountriesScopeProgress } from '@/features/world-countries/learning/scopeProgress'
 import { createWorldCountriesEstablishedLearningReadinessByCountry } from '@/features/world-countries/learning/learningReadiness'
 import { WorldCountriesProgressView } from './WorldCountriesProgressView'
 
@@ -33,11 +33,15 @@ function renderProgress(
     countryIds: scopeCountries.map(country => country.id),
     skills: ['location-to-country', 'country-to-capital'],
   }, attempts.map(attempt => ({ attemptType: 'review' as const, ...attempt })))
-  const progress = deriveWorldCountriesScopeProgressForCountries(
+  const readinessByCountry = createWorldCountriesEstablishedLearningReadinessByCountry(scopeCountries, learningStates, recallProgress)
+  const countryProgressById = new Map(scopeCountries.map(country => [
+    country.id, deriveWorldCountriesCountryProgress(country.id, recallProgress),
+  ]))
+  const progress = deriveWorldCountriesScopeProgress(
     scopeLabel === 'World' ? 'world' : `continent:${scopeLabel}`,
-    scopeCountries,
-    recallProgress,
-    createWorldCountriesEstablishedLearningReadinessByCountry(scopeCountries, learningStates, recallProgress),
+    scopeCountries.map(country => country.id),
+    countryProgressById,
+    readinessByCountry,
   )
   const mount = document.createElement('div')
   document.body.append(mount)
@@ -48,6 +52,8 @@ function renderProgress(
       scopeContinent: scopeLabel === 'World' ? undefined : scopeLabel,
       scopeCountries,
       progress,
+      countryProgressById,
+      readinessByCountry,
       recallProgress,
       learningStates,
       onBack: vi.fn(),
