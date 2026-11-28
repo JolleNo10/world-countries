@@ -1043,6 +1043,7 @@ describe('World Countries Today', () => {
     expect(railMount.textContent).not.toContain("You're viewing")
     expect(railMount.textContent).not.toContain('Journey focus')
     expect(railMount.querySelector('[data-active-focus="true"]')?.textContent).toContain('Southern Europe')
+    expect(loadHistoryMock).toHaveBeenCalledTimes(1)
     expect(mapProps?.selectedSubregionIds).toEqual(['southern-europe'])
     expect(mapProps?.selectionPresentation).toBe('outline-only')
     expect(railMount.querySelector('[aria-labelledby="world-countries-review-opportunity-heading"]')?.textContent).not.toContain('Review scope: Southern Europe')

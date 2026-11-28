@@ -263,3 +263,10 @@ needs conversion.
   results could still update state after a newer read started.
 - **Prevention.** Publish a read's result only while its loading state is
   current. Test late successes and failures after a scope change.
+
+# Today Hub action fixtures
+
+Historical Learning milestones made first recall due in a Strengthen fixture,
+and a later same-day successful recall kept those targets out of consolidation.
+For a consolidation-only fixture, use recent milestones old enough to clear
+the eligibility cooldown and omit successful recall on the current date.

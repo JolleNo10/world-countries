@@ -5,23 +5,11 @@ import type { Continent, Country } from '@/features/world-countries/data/countri
 import { continentIdFor, getSubregionDefinition, type ContinentId, type SubregionId } from '@/features/world-countries/data/subregions'
 import { useCountryPopulation } from '@/features/world-countries/CountryPopulationContext'
 import { getWorldCountriesInEffectiveOrder } from '@/features/world-countries/geography/effectiveOrder'
-import { getContinentsInEffectiveOrder, getSubregionsForContinentInEffectiveOrder } from '@/features/world-countries/geography/queries'
-import { getContinentMetadata } from '@/features/world-countries/geography/continentMetadataStore'
-import { getWorldMetadata } from '@/features/world-countries/geography/worldMetadataStore'
-import { getAllSubregionLearningStates, useWorldCountriesSubregionLearningRevision } from '@/features/world-countries/learning/subregionLearningStore'
-import { useWorldCountriesGeographyRevision } from '@/features/world-countries/geography/geographyRefresh'
-import { deriveCountryProgress, deriveRecallSnapshot, type RecallProgressConfig } from '@/features/world-countries/learning/recallProgress'
-import {
-  createWorldCountriesEstablishedLearningReadinessByCountry,
-  getWorldCountriesLearningStateList,
-  isWorldCountriesLearningComplete,
-  isWorldCountriesCountryLayerEstablished,
-} from '@/features/world-countries/learning/learningReadiness'
-import { loadRecallHistory, type RecallHistory } from '@/features/world-countries/learning/recallHistory'
+import type { getAllSubregionLearningStates } from '@/features/world-countries/learning/subregionLearningStore'
+import { deriveRecallSnapshot } from '@/features/world-countries/learning/recallProgress'
+import { isWorldCountriesCountryLayerEstablished } from '@/features/world-countries/learning/learningReadiness'
+import { loadRecallHistory } from '@/features/world-countries/learning/recallHistory'
 import { CORE_RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
-import { deriveWorldCountriesScopeProgress } from '@/features/world-countries/learning/scopeProgress'
-import { deriveWorldCountriesScopeStatus } from '@/features/world-countries/learning/scopeStatus'
-import { createWorldCountriesStatusMapPresentation } from '@/features/world-countries/learning/countryStatusMap'
 import { CountryLearningFlow } from '@/features/world-countries/learning/flows/CountryLearningFlow'
 import { CapitalLearningFlow } from '@/features/world-countries/learning/flows/CapitalLearningFlow'
 import type { LearningCompletedRegionAction, LearningCompletionCelebration, LearningCompletionHandoff, LearningRegionCompletion } from '@/features/world-countries/learning/flows/LearningComplete'
@@ -41,6 +29,8 @@ import { ReviewCompletionDialog } from './ReviewCompletionDialog'
 import { clearPreferredJourneyContinent, getPreferredJourneyContinent, setPreferredJourneyContinent } from './journeyPreferenceStore'
 import { deriveWorldCountriesJourneyPresentation, type WorldCountriesJourneyPresentation } from './journeyPresentation'
 import { buildWorldCountriesTodayPlan, type WorldCountriesTodayLearningRecommendation, type WorldCountriesTodayPlan, type WorldCountriesTodayReviewOpportunity } from './todayPlan'
+import { deriveTodayFocus, deriveTodayHubActions, getJourneyActionLabel, type TodayHubActionDescriptor } from './todayHubModel'
+import { useTodayScopeData } from './useTodayScopeData'
 
 export type WorldCountriesTodayNavigation =
   | {
@@ -51,11 +41,6 @@ export type WorldCountriesTodayNavigation =
     }
   | { area: 'recite' }
   | { area: 'play' }
-type EvidenceState =
-  | { status: 'loading' }
-  | { status: 'ready'; config: RecallProgressConfig; history: RecallHistory }
-  | { status: 'error' }
-
 interface LearningRun {
   kind: 'curriculum' | 'relearn'
   recommendation: WorldCountriesTodayLearningRecommendation
@@ -83,27 +68,6 @@ function isSameLearningRecommendation(
     && current.subregionId === next.subregionId
     && current.countryIds.length === next.countryIds.length
     && current.countryIds.every((countryId, index) => countryId === next.countryIds[index])
-}
-
-function formatCountedAction(prefix: string, count: number, singular: string): string {
-  const plural = singular.endsWith('y') ? `${singular.slice(0, -1)}ies` : `${singular}s`
-  return `${prefix} ${count} ${count === 1 ? singular : plural}`
-}
-
-function getJourneyActionLabel(
-  recommendation: WorldCountriesTodayLearningRecommendation,
-): string | null {
-  if (recommendation.track === 'learn-capitals') return 'Add the capitals'
-  return formatCountedAction('Learn', recommendation.countryIds.length, 'country')
-}
-
-function getCurriculumRecommendationForSubregion(
-  plan: WorldCountriesTodayPlan | null,
-  subregionId: SubregionId | null,
-): WorldCountriesTodayLearningRecommendation | null {
-  if (!plan || !subregionId) return null
-  return plan.curriculumRecommendationsBySubregion?.get(subregionId)
-    ?? (plan.curriculumRecommendation?.subregionId === subregionId ? plan.curriculumRecommendation : null)
 }
 
 function createCompletionHandoff({
@@ -164,20 +128,6 @@ export function WorldCountriesToday({
 }) {
   const { settings } = useSettings()
   const activeCountries = useCountryPopulation()
-  const scopedCountries = useMemo(
-    () => continent ? activeCountries.filter(country => country.continent === continent) : activeCountries,
-    [activeCountries, continent],
-  )
-  const recallConfig = useMemo<RecallProgressConfig>(() => ({
-    countryIds: scopedCountries.map(country => country.id),
-    skills: CORE_RECALL_SKILLS,
-  }), [scopedCountries])
-  const [loadedEvidence, setEvidence] = useState<EvidenceState>({ status: 'loading' })
-  const evidence = loadedEvidence.status === 'ready' && loadedEvidence.config !== recallConfig
-    ? { status: 'loading' as const }
-    : loadedEvidence
-  const geographyRevision = useWorldCountriesGeographyRevision()
-  const learningRevision = useWorldCountriesSubregionLearningRevision()
   const [reviewCandidates, setReviewCandidates] = useState<WorldCountriesTodayPlan['reviewQueue'] | null>(null)
   const [reviewMode, setReviewMode] = useState<WorldCountriesGuidedRecallMode>('review')
   const [reviewing, setReviewing] = useState(false)
@@ -197,35 +147,24 @@ export function WorldCountriesToday({
   const [continentCompletionCelebration, setContinentCompletionCelebration] = useState<ContinentCompletionCelebration | null>(null)
   const [continentCompletionLookup, setContinentCompletionLookup] = useState<ContinentCompletionLookup | null>(null)
 
-  const loadEvidence = useCallback(async () => {
-    if (scopedCountries.length === 0) {
-      setEvidence({ status: 'ready', config: recallConfig, history: new Map() })
-      return
-    }
-    // An older load can finish after a newer scope or refresh starts.
-    const loading = { status: 'loading' } as const
-    setEvidence(loading)
-    const evidenceStartedAt = import.meta.env.DEV ? performance.now() : 0
-    try {
-      const history = await loadRecallHistory(recallConfig)
-      if (import.meta.env.DEV) {
-        let attempts = 0
-        for (const targetAttempts of history.values()) attempts += targetAttempts.length
-        console.log('[WC perf] evidence-load', {
-          scope: continent ?? 'world',
-          ms: performance.now() - evidenceStartedAt,
-          countries: scopedCountries.length,
-          targets: history.size,
-          attempts,
-        })
-      }
-      setEvidence(current => current === loading ? { status: 'ready', config: recallConfig, history } : current)
-    } catch {
-      setEvidence(current => current === loading ? { status: 'error' } : current)
-    }
-  }, [continent, recallConfig, scopedCountries.length])
+  const {
+    scopedCountries,
+    evidenceStatus,
+    loadEvidence,
+    learningStates,
+    geographicOrder,
+    plan,
+    recallProgress,
+    learningReadinessByCountry,
+    countryProgressById,
+    progress,
+    scopeStatus,
+    statusMap,
+    continentLearningComplete,
+    worldLearningComplete,
+    scopeSummaries,
+  } = useTodayScopeData({ activeCountries, continent, preferredJourneyContinent })
 
-  useEffect(() => { void loadEvidence() }, [loadEvidence])
   useEffect(() => {
     setSelectedSubregionId(current => current && scopedCountries.some(country => country.subregionId === current) ? current : null)
     setReviewCompletion(null)
@@ -237,10 +176,6 @@ export function WorldCountriesToday({
     setContinentCompletionLookup(null)
   }, [continent])
 
-  const learningStates = useMemo(() => {
-    void learningRevision
-    return getAllSubregionLearningStates(activeCountries)
-  }, [activeCountries, learningRevision])
   const requestContinentCompletionHandoff = useCallback((completedContinent: Continent) => {
     setContinentCompletionLookup({
       continent: completedContinent,
@@ -249,46 +184,6 @@ export function WorldCountriesToday({
       preferredJourneyContinent,
     })
   }, [activeCountries, learningStates, preferredJourneyContinent])
-  const geographicOrder = useMemo(() => {
-    void geographyRevision
-    return getWorldCountriesInEffectiveOrder(scopedCountries)
-  }, [geographyRevision, scopedCountries])
-  const recallSnapshot = useMemo(() => {
-    if (evidence.status !== 'ready') return null
-    const progressStartedAt = import.meta.env.DEV ? performance.now() : 0
-    const snapshot = deriveRecallSnapshot(recallConfig, evidence.history)
-    if (import.meta.env.DEV) {
-      console.log('[WC perf] recall-progress', {
-        scope: continent ?? 'world',
-        ms: performance.now() - progressStartedAt,
-        countries: recallConfig.countryIds.length,
-        targets: snapshot.progress.size,
-      })
-    }
-    return snapshot
-  }, [continent, evidence, recallConfig])
-  const plan = useMemo<WorldCountriesTodayPlan | null>(() => {
-    if (!recallSnapshot) return null
-    const planStartedAt = import.meta.env.DEV ? performance.now() : 0
-    const todayPlan = buildWorldCountriesTodayPlan({
-      activeCountries: scopedCountries,
-      recallSnapshot,
-      learningStates,
-      effectiveCountries: geographicOrder.countries,
-      effectiveSubregionIds: geographicOrder.subregionIds,
-      ...(continent ? {} : { preferredJourneyContinent }),
-    })
-    if (import.meta.env.DEV && todayPlan) {
-      console.log('[WC perf] today-plan', {
-        scope: continent ?? 'world',
-        ms: performance.now() - planStartedAt,
-        countries: scopedCountries.length,
-        due: todayPlan.dueCandidates.length,
-        consolidation: todayPlan.consolidationCandidates.length,
-      })
-    }
-    return todayPlan
-  }, [continent, geographicOrder, learningStates, preferredJourneyContinent, recallSnapshot, scopedCountries])
   useEffect(() => {
     if (!plan || !preferredJourneyContinent) return
     if (continent && continentIdFor(continent) !== preferredJourneyContinent) return
@@ -299,21 +194,8 @@ export function WorldCountriesToday({
     clearPreferredJourneyContinent()
     setPreferredJourneyContinentState(null)
   }, [continent, plan, preferredJourneyContinent])
-  const recallProgress = recallSnapshot?.progress ?? null
-  const learningReadinessByCountry = useMemo(
-    () => createWorldCountriesEstablishedLearningReadinessByCountry(
-      scopedCountries,
-      learningStates,
-      recallProgress ?? new Map(),
-    ),
-    [learningStates, recallProgress, scopedCountries],
-  )
-  const scopeLearningComplete = evidence.status === 'ready'
-    && isWorldCountriesLearningComplete(learningReadinessByCountry, scopedCountries.length)
-  const continentLearningComplete = Boolean(continent && scopeLearningComplete)
-  const worldLearningComplete = Boolean(!continent && scopeLearningComplete)
   useEffect(() => {
-    if (!continent || evidence.status !== 'ready') return
+    if (!continent || evidenceStatus !== 'ready') return
     if (completionObservedRef.current === null) {
       completionObservedRef.current = continentLearningComplete
       return
@@ -322,7 +204,7 @@ export function WorldCountriesToday({
     completionObservedRef.current = continentLearningComplete
     if (wasComplete || !continentLearningComplete) return
     requestContinentCompletionHandoff(continent)
-  }, [continent, continentLearningComplete, evidence.status, requestContinentCompletionHandoff])
+  }, [continent, continentLearningComplete, evidenceStatus, requestContinentCompletionHandoff])
   useEffect(() => {
     if (!continentCompletionLookup || continentCompletionLookup.continent !== continent) return
     let cancelled = false
@@ -358,29 +240,6 @@ export function WorldCountriesToday({
     void resolveNextContinent()
     return () => { cancelled = true }
   }, [continent, continentCompletionLookup])
-  const countryProgressById = useMemo(
-    () => new Map(scopedCountries.map(country => [
-      country.id,
-      deriveCountryProgress(country.id, recallProgress ?? new Map()),
-    ] as const)),
-    [recallProgress, scopedCountries],
-  )
-  const progress = useMemo(
-    () => recallProgress ? deriveWorldCountriesScopeProgress(
-      continent ? `continent:${continent}` : 'world',
-      recallConfig.countryIds,
-      countryProgressById,
-      learningReadinessByCountry,
-    ) : null,
-    [continent, countryProgressById, learningReadinessByCountry, recallConfig, recallProgress],
-  )
-  const statusMap = useMemo(() => createWorldCountriesStatusMapPresentation({
-    countries: scopedCountries,
-    readinessByCountry: learningReadinessByCountry,
-    recallProgress: recallProgress ?? new Map(),
-    learningComplete: worldLearningComplete,
-  }), [learningReadinessByCountry, recallProgress, scopedCountries, worldLearningComplete])
-
   const refreshAfterActivity = async () => {
     setRefreshing(true)
     await loadEvidence()
@@ -419,12 +278,12 @@ export function WorldCountriesToday({
   }
 
   const startReview = () => {
-    if (!plan?.reviewOpportunity || evidence.status !== 'ready' || scopedCountries.length === 0) return
+    if (!plan?.reviewOpportunity || evidenceStatus !== 'ready' || scopedCountries.length === 0) return
     launchReviewOpportunity(plan.reviewOpportunity)
   }
 
   const startJourney = () => {
-    if (!hubJourneyRecommendation || evidence.status !== 'ready' || scopedCountries.length === 0) return
+    if (!hubJourneyRecommendation || evidenceStatus !== 'ready' || scopedCountries.length === 0) return
     const recommendationContinentId = continentIdFor(hubJourneyRecommendation.continent)
     const currentWorldJourneyContinentId = worldJourneyContinent ? continentIdFor(worldJourneyContinent) : null
     if (
@@ -461,27 +320,22 @@ export function WorldCountriesToday({
     await refreshAfterReview()
   }
 
-  const plannerFocusSubregionId = plan?.plannerFocusSubregionId
-    ?? plan?.curriculumRecommendation?.subregionId
-    ?? null
-  const validSelectedSubregionId = selectedSubregionId && scopedCountries.some(country => country.subregionId === selectedSubregionId)
-    ? selectedSubregionId
-    : null
-  const activeSubregionId = validSelectedSubregionId ?? plannerFocusSubregionId
-  const selectedLearningRecommendation = getCurriculumRecommendationForSubregion(plan, activeSubregionId)
-  const activeLearningRecommendation = validSelectedSubregionId
-    ? selectedLearningRecommendation
-    : plan?.curriculumRecommendation ?? null
-  const hubJourneyRecommendation = activeLearningRecommendation ?? plan?.curriculumRecommendation ?? null
+  const {
+    validSelectedSubregionId,
+    activeSubregionId,
+    selectedLearningRecommendation,
+    activeLearningRecommendation,
+    hubJourneyRecommendation,
+  } = deriveTodayFocus({ plan, scopedCountries, selectedSubregionId })
   const journey = useMemo<WorldCountriesJourneyPresentation | null>(() => {
-    if (evidence.status !== 'ready' || !activeSubregionId) return null
+    if (evidenceStatus !== 'ready' || !activeSubregionId) return null
     return deriveWorldCountriesJourneyPresentation({
       subregionId: activeSubregionId,
       entries: scopedCountries,
       learningState: learningStates.find(state => state.subregionId === activeSubregionId),
       recallProgress: recallProgress ?? new Map(),
     })
-  }, [activeSubregionId, evidence.status, learningStates, recallProgress, scopedCountries])
+  }, [activeSubregionId, evidenceStatus, learningStates, recallProgress, scopedCountries])
   const selectedCompletedSubregionId = continent && validSelectedSubregionId && journey?.regionLearned
     ? validSelectedSubregionId
     : null
@@ -505,14 +359,14 @@ export function WorldCountriesToday({
   const onRelearnCountries = selectedCompletedSubregionId ? () => launchRelearn('learn-countries') : undefined
   const onRelearnCapitals = selectedCompletedSubregionId ? () => launchRelearn('learn-capitals') : undefined
   const completedLearningJourney = useMemo<WorldCountriesJourneyPresentation | null>(() => {
-    if (!learningRun || evidence.status !== 'ready') return null
+    if (!learningRun || evidenceStatus !== 'ready') return null
     return deriveWorldCountriesJourneyPresentation({
       subregionId: learningRun.recommendation.subregionId,
       entries: scopedCountries,
       learningState: learningStates.find(state => state.subregionId === learningRun.recommendation.subregionId),
       recallProgress: recallProgress ?? new Map(),
     })
-  }, [evidence.status, learningRun, learningStates, recallProgress, scopedCountries])
+  }, [evidenceStatus, learningRun, learningStates, recallProgress, scopedCountries])
   /**
    * Whether the completed run's Continent is fully learned. Continent celebration semantics derive
    * from learning completeness, never from the run's Subregion position in the Continent order.
@@ -552,58 +406,26 @@ export function WorldCountriesToday({
     if (completedRelearnContinent) requestContinentCompletionHandoff(completedRelearnContinent)
   }
 
-  const scopeSummaries = useMemo(() => {
-    void geographyRevision
-    if (!recallProgress) return []
-    if (!continent) {
-      return getContinentsInEffectiveOrder(scopedCountries, getWorldMetadata()).map(candidate => {
-        const entries = scopedCountries.filter(country => country.continent === candidate)
-        const countryIds = entries.map(country => country.id)
-        const isSelected = Boolean(activeSubregionId && entries.some(country => country.subregionId === activeSubregionId))
-        return {
-          id: candidate,
-          label: candidate,
-          progress: deriveWorldCountriesScopeProgress(`continent:${candidate}`, countryIds, countryProgressById, learningReadinessByCountry),
-          scopeStatus: deriveWorldCountriesScopeStatus(
-            countryIds,
-            learningReadinessByCountry,
-            countryProgressById,
-          ),
-          onSelect: onSelectContinent ? () => onSelectContinent(candidate, plan?.curriculumRecommendation?.continent ?? null) : undefined,
-          selected: isSelected,
-          status: isSelected && activeSubregionId
-            ? `Focus · ${getSubregionDefinition(activeSubregionId).label}`
-            : undefined,
-        }
-      })
-    }
-    return getSubregionsForContinentInEffectiveOrder(continent, scopedCountries, getContinentMetadata(continent)).map(subregion => {
-      const entries = scopedCountries.filter(country => country.subregionId === subregion.id)
-      const countryIds = entries.map(country => country.id)
-      const isSelected = subregion.id === activeSubregionId
+  const railScopeSummaries = useMemo(() => scopeSummaries.map(summary => {
+    if (summary.kind === 'continent') {
+      const selected = Boolean(activeSubregionId && summary.subregionIds.has(activeSubregionId))
       return {
-        id: subregion.id,
-        label: subregion.label,
-        progress: deriveWorldCountriesScopeProgress(`subregion:${subregion.id}`, countryIds, countryProgressById, learningReadinessByCountry),
-        scopeStatus: deriveWorldCountriesScopeStatus(
-          countryIds,
-          learningReadinessByCountry,
-          countryProgressById,
-        ),
-        onSelect: () => setSelectedSubregionId(subregion.id),
-        selected: isSelected,
-        status: isSelected ? 'Selected focus' : undefined,
+        ...summary,
+        onSelect: onSelectContinent ? () => onSelectContinent(summary.id, plan?.curriculumRecommendation?.continent ?? null) : undefined,
+        selected,
+        status: selected && activeSubregionId
+          ? `Focus · ${getSubregionDefinition(activeSubregionId).label}`
+          : undefined,
       }
-    })
-  }, [activeSubregionId, continent, countryProgressById, geographyRevision, learningReadinessByCountry, onSelectContinent, plan, recallProgress, scopedCountries])
-  const scopeStatus = useMemo(
-    () => deriveWorldCountriesScopeStatus(
-      scopedCountries.map(country => country.id),
-      learningReadinessByCountry,
-      countryProgressById,
-    ),
-    [countryProgressById, learningReadinessByCountry, scopedCountries],
-  )
+    }
+    const selected = summary.id === activeSubregionId
+    return {
+      ...summary,
+      onSelect: () => setSelectedSubregionId(summary.id),
+      selected,
+      status: selected ? 'Selected focus' : undefined,
+    }
+  }), [activeSubregionId, onSelectContinent, plan, scopeSummaries])
   const scopeLabel = continent ?? 'World'
   const navigateWorld = onWorld ?? (() => undefined)
   const reviewCompletionContinuation = reviewCompletion?.mode === 'review'
@@ -644,7 +466,7 @@ export function WorldCountriesToday({
     && learningRun.recommendation.subregionId === validSelectedSubregionId
     ? selectedLearningRecommendation ?? plannerNextRecommendation
     : plannerNextRecommendation
-  const completionHandoff = learningRun?.kind === 'curriculum' && evidence.status === 'ready' && continuationRecommendation
+  const completionHandoff = learningRun?.kind === 'curriculum' && evidenceStatus === 'ready' && continuationRecommendation
     ? createCompletionHandoff({
         currentRecommendation: learningRun.recommendation,
         nextRecommendation: continuationRecommendation,
@@ -782,80 +604,38 @@ export function WorldCountriesToday({
     : plan?.reviewOpportunity?.kind === 'consolidate'
       ? plan.consolidationCandidates.length
       : 0
-  const reviewSessionCount = plan?.reviewOpportunity?.candidates.length ?? 0
   const activeSubregionLabel = activeSubregionId ? getSubregionDefinition(activeSubregionId).label : null
-  const journeyActionLabel = hubJourneyRecommendation
-    ? getJourneyActionLabel(hubJourneyRecommendation)
-    : null
-  const todayHubActions = (() => {
-    if (evidence.status !== 'ready' || scopedCountries.length === 0 || !plan) return null
-
-    const freeformAction: TodayHubAction = selectedCompletedSubregionId
-      ? {
-          id: 'drill',
-          title: `Drill ${getSubregionDefinition(selectedCompletedSubregionId).label}`,
-          detail: 'Focus your drill on this region',
-          tone: 'playground',
-          onAction: () => onNavigate({
-            area: 'drill',
-            scope: { kind: 'subregion', subregionId: selectedCompletedSubregionId },
-          }),
+  const actionDescriptors = deriveTodayHubActions({
+    evidenceStatus,
+    activeCountryCount: scopedCountries.length,
+    plan,
+    hubJourneyRecommendation,
+    selectedCompletedSubregionId,
+  })
+  const bindHubAction = (action: TodayHubActionDescriptor): TodayHubAction => {
+    switch (action.id) {
+      case 'review':
+      case 'strengthen':
+        return { ...action, onAction: startReview }
+      case 'journey':
+        return { ...action, onAction: startJourney }
+      case 'playground':
+        return { ...action, onAction: () => onNavigate({ area: 'play' }) }
+      case 'drill':
+        return {
+          ...action,
+          onAction: () => {
+            if (selectedCompletedSubregionId) {
+              onNavigate({ area: 'drill', scope: { kind: 'subregion', subregionId: selectedCompletedSubregionId } })
+            }
+          },
         }
-      : {
-          id: 'playground',
-          title: 'Playground',
-          detail: 'Choose Drill, Quiz, Recite or Practice',
-          tone: 'playground',
-          onAction: () => onNavigate({ area: 'play' }),
-        }
-    const journeyAction: TodayHubAction | null = hubJourneyRecommendation && journeyActionLabel
-      ? {
-          id: 'journey',
-          title: 'Continue your journey',
-          detail: `${journeyActionLabel} · ${hubJourneyRecommendation.subregionLabel}`,
-          tone: 'journey',
-          onAction: startJourney,
-        }
-      : null
-    const reviewAction: TodayHubAction | null = plan.reviewOpportunity?.kind === 'review'
-      ? {
-          id: 'review',
-          title: `Review ${reviewSessionCount} now`,
-          detail: plan.dueCount === reviewSessionCount
-            ? `${reviewSessionCount} ${reviewSessionCount === 1 ? 'item is' : 'items are'} due for recall`
-            : `${plan.dueCount} items due · next review ${reviewSessionCount}`,
-          tone: 'review',
-          onAction: startReview,
-        }
-      : null
-    const strengthenAction: TodayHubAction | null = plan.reviewOpportunity?.kind === 'consolidate'
-      ? {
-          id: 'strengthen',
-          title: `Strengthen ${reviewSessionCount}`,
-          detail: plan.consolidationCandidates.length === reviewSessionCount
-            ? `${reviewSessionCount} ${reviewSessionCount === 1 ? 'item' : 'items'} ready to strengthen now`
-            : `${plan.consolidationCandidates.length} items available to strengthen · next practice ${reviewSessionCount}`,
-          tone: 'strengthen',
-          onAction: startReview,
-        }
-      : null
-
-    if (reviewAction) return { recommended: reviewAction, otherActions: [journeyAction, freeformAction].filter((action): action is TodayHubAction => Boolean(action)) }
-    if (strengthenAction && plan.consolidationPressure.isHigh) {
-      return {
-        recommended: strengthenAction,
-        otherActions: [journeyAction, freeformAction].filter((action): action is TodayHubAction => Boolean(action)),
-      }
     }
-    if (journeyAction) return { recommended: journeyAction, otherActions: [strengthenAction, freeformAction].filter((action): action is TodayHubAction => Boolean(action)) }
-    if (strengthenAction) return { recommended: strengthenAction, otherActions: [freeformAction] }
-    return {
-      recommended: freeformAction.id === 'playground'
-        ? { ...freeformAction, detail: 'Learning complete · You\'re caught up for now' }
-        : freeformAction,
-      otherActions: [],
-    }
-  })()
+  }
+  const todayHubActions = actionDescriptors && {
+    recommended: bindHubAction(actionDescriptors.recommended),
+    otherActions: actionDescriptors.otherActions.map(bindHubAction),
+  }
   return (
     <>
       {journeySwitchPrompt && (
@@ -888,7 +668,7 @@ export function WorldCountriesToday({
           } : undefined}
         />
       )}
-      {reviewCompletion && reviewCompletionDialogOpen && (evidence.status === 'ready' || evidence.status === 'error') && !refreshing && (
+      {reviewCompletion && reviewCompletionDialogOpen && (evidenceStatus === 'ready' || evidenceStatus === 'error') && !refreshing && (
         <ReviewCompletionDialog
           completion={reviewCompletion}
           scopeLabel={scopeLabel}
@@ -902,12 +682,12 @@ export function WorldCountriesToday({
           level={continent ? 'continent' : 'world'}
           continent={continent ?? undefined}
           activeCountryCount={scopedCountries.length}
-          evidenceStatus={evidence.status}
+          evidenceStatus={evidenceStatus}
           reviewOpportunity={plan?.reviewOpportunity ?? null}
           reviewAvailableCount={reviewAvailableCount}
           reviewCompletion={reviewCompletion}
           refreshing={refreshing}
-          scopeSummaries={scopeSummaries}
+          scopeSummaries={railScopeSummaries}
           scopeProgress={progress}
           scopeStatus={scopeStatus}
           journey={journey}
@@ -916,7 +696,7 @@ export function WorldCountriesToday({
           onRelearnCapitals={onRelearnCapitals}
           onWorld={navigateWorld}
           onOpenProgress={() => {
-            if (evidence.status !== 'ready' || !progress) return
+            if (evidenceStatus !== 'ready' || !progress) return
             setShowProgress(true)
             onOpenProgress?.()
           }}

@@ -184,6 +184,13 @@ coordinators do not carry generic version counters solely to force a re-read.
 
 ### Today and the derived plan
 
+Today has one scope-data lifecycle that loads retained evidence and derives the
+coherent recall snapshot, plan, and progress for the visible active population.
+Hub focus and action priority are pure derivatives of scope data and explicit
+learner selection. Activity coordination owns transient transitions, launches,
+and completion. A second persisted or globally cached Today model would
+duplicate evidence authority and require its own invalidation rules.
+
 Today derives its plan from raw core evidence and applicable Learning
 milestones. It reviews only `location-to-country` and `country-to-capital`,
 derives the current whole-Subregion Learning recommendation independently of
