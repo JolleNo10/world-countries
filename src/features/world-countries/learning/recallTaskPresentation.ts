@@ -1,5 +1,5 @@
 import type { Country } from '@/features/world-countries/data/countries'
-import type { WorldCountriesRecallSkill } from './recallTargets'
+import type { RecallSkill } from './recallTargets'
 import { getWorldCountriesAnswerKind, type WorldCountriesAnswerKind } from '@/features/world-countries/ui/WorldCountriesAnswerSemantics'
 
 export interface WorldCountriesRecallTaskPresentation {
@@ -12,7 +12,7 @@ export interface WorldCountriesRecallTaskPresentation {
 
 /** Derive neutral copy for an active Country recall task. */
 export function deriveRecallTaskPresentation(
-  skill: WorldCountriesRecallSkill,
+  skill: RecallSkill,
   country: Country,
 ): WorldCountriesRecallTaskPresentation {
   const answerKind = getWorldCountriesAnswerKind(skill)

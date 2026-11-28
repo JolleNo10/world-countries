@@ -4,13 +4,13 @@ import { useRails } from '@/app/layout/PageLayoutContext'
 import { useSettings } from '@/app/settings/SettingsContext'
 import type { Continent, Country } from '@/features/world-countries/data/countries'
 import type { SubregionId } from '@/features/world-countries/data/subregions'
-import { useWorldCountriesPopulation } from '@/features/world-countries/WorldCountriesPopulationContext'
+import { useCountryPopulation } from '@/features/world-countries/CountryPopulationContext'
 import { useWorldCountriesGeographyRevision } from '@/features/world-countries/geography/geographyRefresh'
 import { getContinentMetadata } from '@/features/world-countries/geography/continentMetadataStore'
 import { getSubregionsForContinentInEffectiveOrder } from '@/features/world-countries/geography/queries'
 import { readWorldCountriesGeography } from '@/features/world-countries/geography/worldScope'
 import { getCountriesForSubregionScopeInEffectiveOrder, normalizeSubregionScope, selectAllSubregions, toggleContinentInScope, toggleSubregionInScope, toggleWorldScope, type WorldCountriesSubregionScope } from '@/features/world-countries/geography/subregionScope'
-import { advanceRecallStep, getCurrentRecallStep, type WorldCountriesRecallSessionState } from '@/features/world-countries/learning/recallSession'
+import { advanceRecallStep, getCurrentRecallStep, type RecallSessionState } from '@/features/world-countries/learning/recallSession'
 import type { WorldCountriesTypedAnswerResult } from '@/features/world-countries/ui/WorldCountriesTypedAnswer'
 import { GeographyOverviewMap } from '@/features/world-countries/maps/GeographyOverviewMap'
 import { GeographySelectionRail } from '@/features/world-countries/ui/GeographySelectionRail'
@@ -61,7 +61,7 @@ const QUIZ_TYPES: readonly QuizType[] = ['capitals', 'countries-from-capitals', 
 interface ActiveRecallQuizRun {
   type: 'recall'
   run: PracticeQuizRun
-  session: WorldCountriesRecallSessionState
+  session: RecallSessionState
   answers: readonly PracticeRecallAnswer[]
 }
 
@@ -75,7 +75,7 @@ type ActiveQuizRun = ActiveRecallQuizRun | ActiveNeighboursQuizRun
 
 export function WorldCountriesQuiz({ answerMode: _answerMode, onExit }: { answerMode: AnswerMode; onExit?: () => void }) {
   const { settings } = useSettings()
-  const activeCountries = useWorldCountriesPopulation()
+  const activeCountries = useCountryPopulation()
   const geographyRevision = useWorldCountriesGeographyRevision()
   const geography = useMemo(() => {
     void geographyRevision

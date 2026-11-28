@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 import type { Country } from '@/features/world-countries/data/countries'
 import { evaluateRecallAnswer } from '@/features/world-countries/learning/recallAnswerEvaluation'
-import { recordWorldCountriesAttempt } from '@/features/world-countries/learning/recallProgress'
-import type { WorldCountriesRecallSkill } from '@/features/world-countries/learning/recallTargets'
+import { recordCountryRecallAttempt } from '@/features/world-countries/learning/recallProgress'
+import type { RecallSkill } from '@/features/world-countries/learning/recallTargets'
 import { CountryLearningMap } from '@/features/world-countries/learning/CountryLearningMap'
 import { TaskDock } from '@/features/world-countries/ui/MapSurface'
 import { WorldCountriesMapActivitySurface, type WorldCountriesActivityTask } from '@/features/world-countries/ui/WorldCountriesActivity'
@@ -65,7 +65,7 @@ export function TodayReviewSession({
   if (!prompt) return null
   const { candidate } = prompt
   const country = candidate.country
-  const skill: WorldCountriesRecallSkill = candidate.target.skill
+  const skill: RecallSkill = candidate.target.skill
   const answerKind = getWorldCountriesAnswerKind(skill)
   const isLocationQuestion = skill === 'location-to-country'
   const expectedAnswer = isLocationQuestion ? country.country : country.capital
@@ -147,7 +147,7 @@ export function TodayReviewSession({
           incorrectMessage: `The correct answer is ${expectedAnswer}.`,
         })}
         onAnswer={(_answer, evaluation, latencyMs) => {
-          const write = recordWorldCountriesAttempt(country.id, skill, {
+          const write = recordCountryRecallAttempt(country.id, skill, {
             at: Date.now(),
             ok: isWorldCountriesTypedAnswerResolved(evaluation.outcome),
             ms: latencyMs,

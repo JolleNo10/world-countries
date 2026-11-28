@@ -2,7 +2,7 @@ import { useCallback, useId, useMemo, useState } from 'react'
 import type { Continent, Country, CountryId } from '@/features/world-countries/data/countries'
 import type { SubregionId } from '@/features/world-countries/data/subregions'
 import { getCountriesForContinent, getCountriesForSubregion } from '@/features/world-countries/geography/queries'
-import { useWorldCountriesPopulation } from '@/features/world-countries/WorldCountriesPopulationContext'
+import { useCountryPopulation } from '@/features/world-countries/CountryPopulationContext'
 import {
   createContinentHoverGroups,
   createCountryColors,
@@ -126,7 +126,7 @@ export function GeographyOverviewMap({
   onMapStateChange,
   ariaLabel,
 }: GeographyOverviewMapProps) {
-  const contextCountries = useWorldCountriesPopulation()
+  const contextCountries = useCountryPopulation()
   const activeCountries = countryPopulation ?? contextCountries
   const definition = useMemo(
     () => level === 'world' || !continent

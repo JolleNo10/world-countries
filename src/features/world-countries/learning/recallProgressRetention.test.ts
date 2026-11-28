@@ -1,8 +1,8 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { getAttempts, recordAttemptOrThrow } from '@/core/learning'
-import { loadWorldCountriesRecallHistory } from './recallHistory'
-import { recordWorldCountriesAttempt } from './recallProgress'
+import { loadRecallHistory } from './recallHistory'
+import { recordCountryRecallAttempt } from './recallProgress'
 
 describe('World Countries recall evidence retention', () => {
   it('loads unknown and absent provenance unchanged through the geography history adapter', async () => {
@@ -12,7 +12,7 @@ describe('World Countries recall evidence retention', () => {
     await recordAttemptOrThrow(itemId, historical)
     await recordAttemptOrThrow(itemId, untyped)
 
-    const history = await loadWorldCountriesRecallHistory({ countryIds: ['IS'], skills: ['country-to-capital'] })
+    const history = await loadRecallHistory({ countryIds: ['IS'], skills: ['country-to-capital'] })
     expect(history.get(itemId)).toStrictEqual([
       { ...historical, itemId },
       { ...untyped, itemId },
@@ -24,7 +24,7 @@ describe('World Countries recall evidence retention', () => {
     const now = Date.UTC(2026, 10, 28)
     const oldAt = Date.UTC(2026, 0, 1)
 
-    await recordWorldCountriesAttempt('NO', 'location-to-country', {
+    await recordCountryRecallAttempt('NO', 'location-to-country', {
       at: oldAt,
       ok: true,
       ms: 100,
@@ -32,7 +32,7 @@ describe('World Countries recall evidence retention', () => {
       evidenceKind: 'recall',
     })
     for (let index = 0; index < 201; index += 1) {
-      await recordWorldCountriesAttempt('NO', 'location-to-country', {
+      await recordCountryRecallAttempt('NO', 'location-to-country', {
         at: now + index,
         ok: true,
         ms: 100,

@@ -3,22 +3,22 @@ import type { AnswerMode } from '@/core/types'
 import { useSettings } from '@/app/settings/SettingsContext'
 import type { Continent, Country } from '@/features/world-countries/data/countries'
 import { continentIdFor, getSubregionDefinition, type ContinentId, type SubregionId } from '@/features/world-countries/data/subregions'
-import { useWorldCountriesPopulation } from '@/features/world-countries/WorldCountriesPopulationContext'
+import { useCountryPopulation } from '@/features/world-countries/CountryPopulationContext'
 import { getWorldCountriesInEffectiveOrder } from '@/features/world-countries/geography/effectiveOrder'
 import { getContinentsInEffectiveOrder, getSubregionsForContinentInEffectiveOrder } from '@/features/world-countries/geography/queries'
 import { getContinentMetadata } from '@/features/world-countries/geography/continentMetadataStore'
 import { getWorldMetadata } from '@/features/world-countries/geography/worldMetadataStore'
 import { getAllSubregionLearningStates, useWorldCountriesSubregionLearningRevision } from '@/features/world-countries/learning/subregionLearningStore'
 import { useWorldCountriesGeographyRevision } from '@/features/world-countries/geography/geographyRefresh'
-import { deriveWorldCountriesCountryProgress, deriveWorldCountriesRecallSnapshot, type RecallProgressConfig } from '@/features/world-countries/learning/recallProgress'
+import { deriveCountryProgress, deriveRecallSnapshot, type RecallProgressConfig } from '@/features/world-countries/learning/recallProgress'
 import {
   createWorldCountriesEstablishedLearningReadinessByCountry,
   getWorldCountriesLearningStateList,
   isWorldCountriesLearningComplete,
   isWorldCountriesCountryLayerEstablished,
 } from '@/features/world-countries/learning/learningReadiness'
-import { loadWorldCountriesRecallHistory, type WorldCountriesRecallHistory } from '@/features/world-countries/learning/recallHistory'
-import { WORLD_COUNTRIES_CORE_RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
+import { loadRecallHistory, type RecallHistory } from '@/features/world-countries/learning/recallHistory'
+import { CORE_RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
 import { deriveWorldCountriesScopeProgress } from '@/features/world-countries/learning/scopeProgress'
 import { deriveWorldCountriesScopeStatus } from '@/features/world-countries/learning/scopeStatus'
 import { createWorldCountriesStatusMapPresentation } from '@/features/world-countries/learning/countryStatusMap'
@@ -53,7 +53,7 @@ export type WorldCountriesTodayNavigation =
   | { area: 'play' }
 type EvidenceState =
   | { status: 'loading' }
-  | { status: 'ready'; config: RecallProgressConfig; history: WorldCountriesRecallHistory }
+  | { status: 'ready'; config: RecallProgressConfig; history: RecallHistory }
   | { status: 'error' }
 
 interface LearningRun {
@@ -163,14 +163,14 @@ export function WorldCountriesToday({
   onOpenProgress?: () => void
 }) {
   const { settings } = useSettings()
-  const activeCountries = useWorldCountriesPopulation()
+  const activeCountries = useCountryPopulation()
   const scopedCountries = useMemo(
     () => continent ? activeCountries.filter(country => country.continent === continent) : activeCountries,
     [activeCountries, continent],
   )
   const recallConfig = useMemo<RecallProgressConfig>(() => ({
     countryIds: scopedCountries.map(country => country.id),
-    skills: WORLD_COUNTRIES_CORE_RECALL_SKILLS,
+    skills: CORE_RECALL_SKILLS,
   }), [scopedCountries])
   const [loadedEvidence, setEvidence] = useState<EvidenceState>({ status: 'loading' })
   const evidence = loadedEvidence.status === 'ready' && loadedEvidence.config !== recallConfig
@@ -207,7 +207,7 @@ export function WorldCountriesToday({
     setEvidence(loading)
     const evidenceStartedAt = import.meta.env.DEV ? performance.now() : 0
     try {
-      const history = await loadWorldCountriesRecallHistory(recallConfig)
+      const history = await loadRecallHistory(recallConfig)
       if (import.meta.env.DEV) {
         let attempts = 0
         for (const targetAttempts of history.values()) attempts += targetAttempts.length
@@ -256,7 +256,7 @@ export function WorldCountriesToday({
   const recallSnapshot = useMemo(() => {
     if (evidence.status !== 'ready') return null
     const progressStartedAt = import.meta.env.DEV ? performance.now() : 0
-    const snapshot = deriveWorldCountriesRecallSnapshot(recallConfig, evidence.history)
+    const snapshot = deriveRecallSnapshot(recallConfig, evidence.history)
     if (import.meta.env.DEV) {
       console.log('[WC perf] recall-progress', {
         scope: continent ?? 'world',
@@ -330,14 +330,14 @@ export function WorldCountriesToday({
       try {
         const worldRecallConfig = {
           countryIds: continentCompletionLookup.activeCountries.map(country => country.id),
-          skills: WORLD_COUNTRIES_CORE_RECALL_SKILLS,
+          skills: CORE_RECALL_SKILLS,
         }
-        const history = await loadWorldCountriesRecallHistory(worldRecallConfig)
+        const history = await loadRecallHistory(worldRecallConfig)
         if (cancelled || continentCompletionLookup.continent !== continent) return
         const worldOrder = getWorldCountriesInEffectiveOrder(continentCompletionLookup.activeCountries)
         const worldPlan = buildWorldCountriesTodayPlan({
           activeCountries: continentCompletionLookup.activeCountries,
-          recallSnapshot: deriveWorldCountriesRecallSnapshot(worldRecallConfig, history),
+          recallSnapshot: deriveRecallSnapshot(worldRecallConfig, history),
           learningStates: continentCompletionLookup.learningStates,
           effectiveCountries: worldOrder.countries,
           effectiveSubregionIds: worldOrder.subregionIds,
@@ -361,7 +361,7 @@ export function WorldCountriesToday({
   const countryProgressById = useMemo(
     () => new Map(scopedCountries.map(country => [
       country.id,
-      deriveWorldCountriesCountryProgress(country.id, recallProgress ?? new Map()),
+      deriveCountryProgress(country.id, recallProgress ?? new Map()),
     ] as const)),
     [recallProgress, scopedCountries],
   )

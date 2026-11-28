@@ -1,4 +1,4 @@
-import type { WorldCountriesRecallSkill } from '@/features/world-countries/learning/recallTargets'
+import type { RecallSkill } from '@/features/world-countries/learning/recallTargets'
 
 export type WorldCountriesPracticeMode =
   | 'locate-countries'
@@ -13,7 +13,7 @@ export interface WorldCountriesPracticeModeDefinition {
   id: WorldCountriesPracticeMode
   label: string
   description: string
-  skill: WorldCountriesRecallSkill
+  skill: RecallSkill
   /** Supported answer interactions, most natural first. */
   interactions: readonly WorldCountriesPracticeInteraction[]
 }
@@ -68,7 +68,7 @@ export function getPracticeModeDefinition(mode: WorldCountriesPracticeMode): Wor
   return definition
 }
 
-export function getPracticeModeSkill(mode: WorldCountriesPracticeMode): WorldCountriesRecallSkill {
+export function getPracticeModeSkill(mode: WorldCountriesPracticeMode): RecallSkill {
   return getPracticeModeDefinition(mode).skill
 }
 

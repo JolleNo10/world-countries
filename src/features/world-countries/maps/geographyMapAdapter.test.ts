@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { countries, type Country } from '@/features/world-countries/data/countries'
 import {
   createContinentHoverGroups,
@@ -16,6 +16,7 @@ import {
   sortCountriesByMapPosition,
   sortSubregionsByMapPosition,
 } from './geographyMapAdapter'
+import * as subregions from '@/features/world-countries/data/subregions'
 import { SUBREGION_DEFINITIONS, getSubregionDefinition } from '@/features/world-countries/data/subregions'
 import { getContinents } from '@/features/world-countries/geography/queries'
 
@@ -83,11 +84,23 @@ describe('World Countries geography map adapter', () => {
     ])
   })
 
-  it('groups Countries by stable Subregion ID regardless of their display label', () => {
-    const relabeledNorway = { ...norway, subregion: 'Alternate display label' }
-    expect(createSubregionHoverGroups('Europe', [relabeledNorway], ['Norway'])).toEqual([
-      { id: 'subregion-northern-europe', countryIds: ['Norway'] },
-    ])
+  it('groups Countries by stable Subregion ID when its registry label changes', () => {
+    const definition = subregions.getSubregionDefinition('northern-europe')
+    const alternateDefinition = {
+      ...definition,
+      label: 'Alternate display label' as typeof definition.label,
+    } as typeof definition
+    const getDefinitionSpy = vi.spyOn(subregions, 'getSubregionDefinition')
+      .mockReturnValue(alternateDefinition)
+
+    try {
+      expect(alternateDefinition.label).toBe('Alternate display label')
+      expect(createSubregionHoverGroups('Europe', [norway], ['Norway'])).toEqual([
+        { id: 'subregion-northern-europe', countryIds: ['Norway'] },
+      ])
+    } finally {
+      getDefinitionSpy.mockRestore()
+    }
   })
 
   it('derives hover groups and learned colors from domain records', () => {

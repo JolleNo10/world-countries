@@ -11,7 +11,7 @@ const useRailsMock = vi.hoisted(() => vi.fn())
 const countryLearningMapMock = vi.hoisted(() => vi.fn())
 
 vi.mock('@/features/world-countries/learning/recallProgress', () => ({
-  recordWorldCountriesAttempt: recordAttemptMock,
+  recordCountryRecallAttempt: recordAttemptMock,
 }))
 vi.mock('@/app/layout/PageLayoutContext', () => ({
   useRails: useRailsMock,

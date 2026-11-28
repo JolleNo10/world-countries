@@ -12,8 +12,8 @@ vi.mock('@/features/world-countries/learning/CountryLearningMap', () => ({ Count
 vi.mock('@/features/world-countries/learning/useWorldCountriesCountryColors', () => ({
   useWorldCountriesCountryColors: () => ({ recallProgress: undefined }),
 }))
-vi.mock('@/features/world-countries/WorldCountriesPopulationContext', () => ({
-  useWorldCountriesPopulation: () => [],
+vi.mock('@/features/world-countries/CountryPopulationContext', () => ({
+  useCountryPopulation: () => [],
 }))
 
 let root: Root | null = null

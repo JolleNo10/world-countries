@@ -5,8 +5,8 @@ import { getContinentsInEffectiveOrder, getSubregionsForContinentInEffectiveOrde
 import { getContinentMetadata } from '@/features/world-countries/geography/continentMetadataStore'
 import { saveContinentSubregionOrder, saveWorldContinentOrder } from '@/features/world-countries/geography/orderAuthoring'
 import { getWorldMetadata } from '@/features/world-countries/geography/worldMetadataStore'
-import { loadWorldCountriesRecallProgress, type RecallProgress } from '@/features/world-countries/learning/recallProgress'
-import { WORLD_COUNTRIES_RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
+import { loadRecallProgress, type RecallProgress } from '@/features/world-countries/learning/recallProgress'
+import { RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
 import { createWorldCountriesEstablishedLearningReadinessByCountry, getWorldCountriesLearningStateList, isWorldCountriesLearningComplete } from '@/features/world-countries/learning/learningReadiness'
 import { createWorldCountriesStatusMapPresentation } from '@/features/world-countries/learning/countryStatusMap'
 import type { LearningStates } from '@/features/world-countries/learning/learningProgress'
@@ -137,7 +137,7 @@ export function DrillSetup({
     let active = true
     setRecallProgress(null)
     setLoadedCountryKey(null)
-    void loadWorldCountriesRecallProgress({ countryIds: activeCountryIds, skills: [...WORLD_COUNTRIES_RECALL_SKILLS] }).then(progress => {
+    void loadRecallProgress({ countryIds: activeCountryIds, skills: [...RECALL_SKILLS] }).then(progress => {
       if (!active) return
       setRecallProgress(progress)
       setLoadedCountryKey(activeCountryKey)

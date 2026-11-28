@@ -3,7 +3,7 @@ import type { AnswerMode } from '@/core/types'
 import { useSettings } from '@/app/settings/SettingsContext'
 import type { Continent } from '@/features/world-countries/data/countries'
 import type { SubregionId } from '@/features/world-countries/data/subregions'
-import { useWorldCountriesPopulation } from '@/features/world-countries/WorldCountriesPopulationContext'
+import { useCountryPopulation } from '@/features/world-countries/CountryPopulationContext'
 import { useWorldCountriesGeographyRevision } from '@/features/world-countries/geography/geographyRefresh'
 import { getContinentMetadata } from '@/features/world-countries/geography/continentMetadataStore'
 import { getSubregionsForContinentInEffectiveOrder } from '@/features/world-countries/geography/queries'
@@ -34,7 +34,7 @@ type RecitePhase = 'setup' | 'session' | 'complete'
 
 export function WorldCountriesRecite({ answerMode: _answerMode, onExit }: { answerMode: AnswerMode; onExit?: () => void }) {
   const { settings } = useSettings()
-  const activeCountries = useWorldCountriesPopulation()
+  const activeCountries = useCountryPopulation()
   const geographyRevision = useWorldCountriesGeographyRevision()
   const [phase, setPhase] = useState<RecitePhase>('setup')
   const [selectedContinent, setSelectedContinent] = useState<Continent | null>(null)

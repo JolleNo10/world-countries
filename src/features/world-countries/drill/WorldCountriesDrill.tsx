@@ -3,12 +3,12 @@ import type { AnswerMode } from '@/core/types'
 import { useSettings } from '@/app/settings/SettingsContext'
 import type { Continent, CountryId } from '@/features/world-countries/data/countries'
 import { getSubregionDefinition, type SubregionId } from '@/features/world-countries/data/subregions'
-import { useWorldCountriesPopulation } from '@/features/world-countries/WorldCountriesPopulationContext'
+import { useCountryPopulation } from '@/features/world-countries/CountryPopulationContext'
 import { useWorldCountriesGeographyRevision } from '@/features/world-countries/geography/geographyRefresh'
 import { readWorldCountriesGeography } from '@/features/world-countries/geography/worldScope'
 import { getAllSubregionLearningStates, useWorldCountriesSubregionLearningRevision } from '@/features/world-countries/learning/subregionLearningStore'
 import { getDefaultPracticeInteraction, getPracticeModeSkill, resolvePracticeInteraction, type WorldCountriesPracticeInteraction, type WorldCountriesPracticeMode } from '@/features/world-countries/practice/practiceModes'
-import { recordWorldCountriesAttempt } from '@/features/world-countries/learning/recallProgress'
+import { recordCountryRecallAttempt } from '@/features/world-countries/learning/recallProgress'
 import { DrillResults } from './DrillResults'
 import { PracticeResults } from '@/features/world-countries/practice/PracticeResults'
 import { PracticeSession, type PracticeSessionAnswer, type PracticeSessionInteraction } from '@/features/world-countries/practice/PracticeSession'
@@ -59,7 +59,7 @@ export type WorldCountriesDrillInitialScope =
 /** Coordinator for shared geography setup, recorded Drill, and non-recording Practice. */
 export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { kind: 'drill' }, initialScope, onOpenPlayground }: { answerMode: AnswerMode; onExit?: () => void; initialActivity?: WorldCountriesSetupActivity; initialScope?: WorldCountriesDrillInitialScope; onOpenPlayground?: () => void }) {
   const { settings } = useSettings()
-  const activeCountries = useWorldCountriesPopulation()
+  const activeCountries = useCountryPopulation()
   const geographyRevision = useWorldCountriesGeographyRevision()
   const learningRevision = useWorldCountriesSubregionLearningRevision()
   const selectionMetadata = useMemo<DrillSelectionMetadata>(() => {
@@ -216,7 +216,7 @@ export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { ki
   const answer = useCallback((record: DrillAnswerRecord) => {
     setActiveRun(previous => previous ? { ...previous, answers: [...previous.answers, record] } : previous)
     if (!activeRunActivity || activeRunActivity === 'practice' || record.assisted) return
-    void recordWorldCountriesAttempt(record.countryId, record.skill, { at: record.at, ok: record.correct, ms: record.ms, evidenceKind: record.evidenceKind, attemptType: 'drill' })
+    void recordCountryRecallAttempt(record.countryId, record.skill, { at: record.at, ok: record.correct, ms: record.ms, evidenceKind: record.evidenceKind, attemptType: 'drill' })
   }, [activeRunActivity])
 
   const answerPractice = useCallback((record: PracticeSessionAnswer) => {

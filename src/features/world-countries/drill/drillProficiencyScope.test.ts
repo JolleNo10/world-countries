@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Country } from '@/features/world-countries/data/countries'
-import { deriveWorldCountriesRecallProgress } from '@/features/world-countries/learning/recallProgress'
-import { recallTargetIdFor, type WorldCountriesRecallSkill } from '@/features/world-countries/learning/recallTargets'
+import { deriveRecallProgress } from '@/features/world-countries/learning/recallProgress'
+import { recallTargetIdFor, type RecallSkill } from '@/features/world-countries/learning/recallTargets'
 import { resolveDrillProficiencyScope } from './drillProficiencyScope'
 
 const norway: Country = {
@@ -15,7 +15,7 @@ const sweden: Country = {
 
 function progressFor(
   countryId: Country['id'],
-  skill: WorldCountriesRecallSkill,
+  skill: RecallSkill,
   ok: boolean,
 ) {
   return {
@@ -30,7 +30,7 @@ function progressFor(
 
 describe('World Countries Drill proficiency scope', () => {
   it('uses the current Drill perspective and returns the selected union in geography order', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO', 'SE'],
       skills: ['location-to-country', 'country-to-capital'],
     }, [
@@ -53,7 +53,7 @@ describe('World Countries Drill proficiency scope', () => {
   })
 
   it('uses Country to Capital proficiency for Capitals Practice', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO', 'SE'],
       skills: ['location-to-country', 'country-to-capital'],
     }, [
@@ -76,7 +76,7 @@ describe('World Countries Drill proficiency scope', () => {
   })
 
   it('uses Capital to Country proficiency for Countries from Capitals Practice', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO', 'SE'],
       skills: ['location-to-country', 'capital-to-country'],
     }, [
@@ -98,7 +98,7 @@ describe('World Countries Drill proficiency scope', () => {
   })
 
   it('gives no proficiency reading to a Country that has not finished Learning', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO', 'SE'],
       skills: ['location-to-country'],
     }, [
@@ -124,7 +124,7 @@ describe('World Countries Drill proficiency scope', () => {
       id: 'IN', country: 'India', capital: 'New Delhi', continent: 'Asia' as const,
       subregionId: 'south-asia' as const, subregion: 'South Asia',
     }
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO', 'IN'],
       skills: ['location-to-country'],
     }, [
@@ -148,7 +148,7 @@ describe('World Countries Drill proficiency scope', () => {
     const scope = resolveDrillProficiencyScope({
       continent: 'Europe',
       selection: ['weak', 'developing'],
-      recallProgress: deriveWorldCountriesRecallProgress({ countryIds: ['NO'], skills: ['location-to-country'] }, []),
+      recallProgress: deriveRecallProgress({ countryIds: ['NO'], skills: ['location-to-country'] }, []),
       activity: { kind: 'practice', mode: 'locate-countries' },
       entries: [norway],
     })
@@ -158,7 +158,7 @@ describe('World Countries Drill proficiency scope', () => {
   })
 
   it('uses shape-to-country as the Country from Shape proficiency perspective', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO', 'SE'],
       skills: ['shape-to-country'],
     }, [progressFor('NO', 'shape-to-country', false)])

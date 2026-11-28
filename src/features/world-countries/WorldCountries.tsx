@@ -10,8 +10,8 @@ import { WorldCountriesRecite } from '@/features/world-countries/recite/WorldCou
 import { WorldCountriesToday } from '@/features/world-countries/today/WorldCountriesToday'
 import type { WorldCountriesTodayNavigation } from '@/features/world-countries/today/WorldCountriesToday'
 import { WorldCountriesQuiz } from '@/features/world-countries/practice/WorldCountriesQuiz'
-import { WorldCountriesPlay } from './WorldCountriesPlay'
-import { WorldCountriesPopulationProvider } from './WorldCountriesPopulationContext'
+import { Playground } from './Playground'
+import { CountryPopulationProvider } from './CountryPopulationContext'
 import type { WorldCountriesSetupActivity } from './drill/setupActivity'
 
 type WorldCountriesArea = 'home' | 'continent' | 'play' | 'drill' | 'recite' | 'quiz'
@@ -73,13 +73,13 @@ export function WorldCountries({ answerMode }: { answerMode: AnswerMode }) {
 
 
   return (
-    <WorldCountriesPopulationProvider countries={activeCountries}>
+    <CountryPopulationProvider countries={activeCountries}>
       {area === 'home' && <WorldCountriesToday answerMode={answerMode} onNavigate={openTodayNavigation} onSelectContinent={goToContinent} />}
       {area === 'continent' && continent && <WorldCountriesToday answerMode={answerMode} continent={continent} worldJourneyContinent={worldJourneyContinent} onNavigate={openTodayNavigation} onSelectContinent={goToContinent} onWorld={goHome} />}
-      {area === 'play' && <WorldCountriesPlay scopeLabel={continent ?? 'World'} scopeContinent={continent ?? undefined} onBack={goToScope} onOpenRecite={() => openWorkflow('recite')} onOpenQuiz={() => openWorkflow('quiz')} onOpenPractice={mode => openDrillEntry({ activity: { kind: 'practice', mode } })} onOpenCustomDrill={() => openDrillEntry({ activity: { kind: 'drill' } })} />}
+      {area === 'play' && <Playground scopeLabel={continent ?? 'World'} scopeContinent={continent ?? undefined} onBack={goToScope} onOpenRecite={() => openWorkflow('recite')} onOpenQuiz={() => openWorkflow('quiz')} onOpenPractice={mode => openDrillEntry({ activity: { kind: 'practice', mode } })} onOpenCustomDrill={() => openDrillEntry({ activity: { kind: 'drill' } })} />}
       {area === 'drill' && <WorldCountriesDrill answerMode={answerMode} onExit={goToScope} initialActivity={drillEntry?.activity} initialScope={drillEntry?.initialScope} onOpenPlayground={openPlay} />}
       {area === 'recite' && <WorldCountriesRecite answerMode={answerMode} onExit={goToScope} />}
       {area === 'quiz' && <WorldCountriesQuiz answerMode={answerMode} onExit={goToScope} />}
-    </WorldCountriesPopulationProvider>
+    </CountryPopulationProvider>
   )
 }

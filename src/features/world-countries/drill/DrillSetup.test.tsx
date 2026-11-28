@@ -3,8 +3,8 @@
 import { act, createElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { deriveWorldCountriesRecallProgress } from '@/features/world-countries/learning/recallProgress'
-import { recallTargetIdFor, WORLD_COUNTRIES_RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
+import { deriveRecallProgress } from '@/features/world-countries/learning/recallProgress'
+import { recallTargetIdFor, RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
 import { createDrillSelection, selectAllDrillSubregions } from './drillSelection'
 import { DrillSetup } from './DrillSetup'
 import { WORLD_METADATA_STORAGE_KEY, setWorldMetadata } from '@/features/world-countries/geography/worldMetadataStore'
@@ -16,7 +16,7 @@ const loadRecallProgressMock = vi.hoisted(() => vi.fn(async () => new Map()))
 const proficiencyScopeMock = vi.hoisted(() => vi.fn(() => ({ counts: { weak: 0, developing: 0 }, countryIds: [], countries: [] })))
 vi.mock('@/app/layout/PageLayoutContext', () => ({ useRails: useRailsMock, usePageLayoutPresentation: vi.fn() }))
 vi.mock('@/features/world-countries/maps/GeographyOverviewMap', () => ({ GeographyOverviewMap: (props: Record<string, unknown>) => { mapMock(props); return createElement('div', { 'data-testid': 'map' }) } }))
-vi.mock('@/features/world-countries/learning/recallProgress', async importOriginal => ({ ...await importOriginal<typeof import('@/features/world-countries/learning/recallProgress')>(), loadWorldCountriesRecallProgress: loadRecallProgressMock }))
+vi.mock('@/features/world-countries/learning/recallProgress', async importOriginal => ({ ...await importOriginal<typeof import('@/features/world-countries/learning/recallProgress')>(), loadRecallProgress: loadRecallProgressMock }))
 vi.mock('./drillProficiencyScope', async importOriginal => ({ ...await importOriginal<typeof import('./drillProficiencyScope')>(), resolveDrillProficiencyScope: proficiencyScopeMock }))
 
 let root: Root | null = null
@@ -110,7 +110,7 @@ describe('DrillSetup activity boundary', () => {
       id: 'NO', country: 'Norway', capital: 'Oslo', continent: 'Europe' as const,
       subregionId: 'northern-europe' as const, subregion: 'Northern Europe',
     }
-    loadRecallProgressMock.mockResolvedValue(deriveWorldCountriesRecallProgress({
+    loadRecallProgressMock.mockResolvedValue(deriveRecallProgress({
       countryIds: ['NO'], skills: ['location-to-country', 'country-to-capital'],
     }, [
       { itemId: recallTargetIdFor('NO', 'location-to-country'), at: 1, ok: true, ms: 500, evidenceKind: 'recall', attemptType: 'drill' },
@@ -124,7 +124,7 @@ describe('DrillSetup activity boundary', () => {
     })
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
 
-    expect(loadRecallProgressMock).toHaveBeenCalledWith({ countryIds: ['NO'], skills: [...WORLD_COUNTRIES_RECALL_SKILLS] })
+    expect(loadRecallProgressMock).toHaveBeenCalledWith({ countryIds: ['NO'], skills: [...RECALL_SKILLS] })
     const latestMapProps = mapMock.mock.calls[mapMock.mock.calls.length - 1]?.[0] as {
       countryAccessibleDescriptionsById: Map<string, string>
       countryColorsById: Map<string, string>

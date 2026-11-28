@@ -1,11 +1,11 @@
 import { countries, type Continent, type Country, type CountryId } from '@/features/world-countries/data/countries'
 import type { SubregionId } from '@/features/world-countries/data/subregions'
 import type {
-  WorldCountriesCountryCoreState,
-  WorldCountriesCountryProgress,
+  CountryCoreState,
+  CountryProgress,
   RecallProgress,
 } from './recallProgress'
-import { deriveWorldCountriesCountryProgress } from './recallProgress'
+import { deriveCountryProgress } from './recallProgress'
 import { isWorldCountriesSkillLearned, type WorldCountriesLearningReadiness } from './learningReadiness'
 import { WORLD_COUNTRIES_SKILL_STATUSES, type WorldCountriesSkillStatus } from './progressPresentation'
 
@@ -15,7 +15,7 @@ export const WORLD_COUNTRIES_COUNTRY_CORE_STATES = [
   'developing',
   'strong',
   'complete',
-] as const satisfies readonly WorldCountriesCountryCoreState[]
+] as const satisfies readonly CountryCoreState[]
 
 export interface WorldCountriesScopeProgress {
   scopeId: string
@@ -27,7 +27,7 @@ export interface WorldCountriesScopeProgress {
   coreSkillCount: number
   coreMasteryRatio: number
   complete: boolean
-  countryStateCounts: Readonly<Record<WorldCountriesCountryCoreState, number>>
+  countryStateCounts: Readonly<Record<CountryCoreState, number>>
   locationToCountryMasteredCountries: number
   locationToCountryMasteryRatio: number
   countryToCapitalMasteredCountries: number
@@ -39,7 +39,7 @@ export interface WorldCountriesScopeProgress {
   additionalMasteryRatio: number
 }
 
-function emptyStateCounts(): Record<WorldCountriesCountryCoreState, number> {
+function emptyStateCounts(): Record<CountryCoreState, number> {
   return {
     learned: 0,
     weak: 0,
@@ -59,7 +59,7 @@ function emptyAtomicStateCounts(): Record<WorldCountriesSkillStatus, number> {
 export function deriveWorldCountriesScopeProgress(
   scopeId: string,
   countryIds: readonly CountryId[],
-  countryProgress: ReadonlyMap<CountryId, WorldCountriesCountryProgress>,
+  countryProgress: ReadonlyMap<CountryId, CountryProgress>,
   /**
    * Supply Learning Readiness to report a skill below its own Learning layer
    * as `NOT_LEARNED` instead of the `learned` floor. Without it every skill
@@ -157,7 +157,7 @@ export function deriveWorldCountriesScopeProgressFromEvidence(
   const countryProgress = new Map(
     [...new Set(countryIds)].map(countryId => [
       countryId,
-      deriveWorldCountriesCountryProgress(countryId, itemProgress),
+      deriveCountryProgress(countryId, itemProgress),
     ]),
   )
   return deriveWorldCountriesScopeProgress(scopeId, countryIds, countryProgress, readinessByCountry)

@@ -7,7 +7,7 @@ import { PageLayout } from '@/app/layout/PageLayout'
 import { PageLayoutProvider } from '@/app/layout/PageLayoutContext'
 import { SettingsProvider } from '@/app/settings/SettingsContext'
 import { countries } from '@/features/world-countries/data/countries'
-import { WorldCountriesPopulationProvider } from '@/features/world-countries/WorldCountriesPopulationContext'
+import { CountryPopulationProvider } from '@/features/world-countries/CountryPopulationContext'
 import { CONTINENT_METADATA_STORAGE_KEY, setContinentMetadata } from '@/features/world-countries/geography/continentMetadataStore'
 import { RECITE_PROGRESS_STORAGE_KEY } from './reciteProgress'
 import { WorldCountriesRecite } from './WorldCountriesRecite'
@@ -49,7 +49,7 @@ async function renderRecite(entries = countries.filter(country => country.id ===
     root.render(createElement(SettingsProvider, null,
       createElement(PageLayoutProvider, null,
         createElement(PageLayout, null,
-          createElement(WorldCountriesPopulationProvider, {
+          createElement(CountryPopulationProvider, {
             countries: entries,
             children: createElement(WorldCountriesRecite, { answerMode: 'multiple-choice' }),
           }),

@@ -1,6 +1,6 @@
 import type { CountryId } from '@/features/world-countries/data/countries'
-import { recordWorldCountriesAttempt } from './recallProgress'
-import type { WorldCountriesCoreRecallSkill } from './recallTargets'
+import { recordCountryRecallAttempt } from './recallProgress'
+import type { CoreRecallSkill } from './recallTargets'
 
 /**
  * An asserted pass has no measured answer time. Both median-latency consumers
@@ -12,12 +12,12 @@ export const WORLD_COUNTRIES_UNTIMED_ATTEMPT_MS = Number.NaN
 /** Record one answered whole-scope Final recall prompt. */
 export function recordWorldCountriesFinalRecallAnswer(
   countryId: CountryId,
-  skill: WorldCountriesCoreRecallSkill,
+  skill: CoreRecallSkill,
   correct: boolean,
   latencyMs: number,
   at = Date.now(),
 ): Promise<void> {
-  return recordWorldCountriesAttempt(countryId, skill, {
+  return recordCountryRecallAttempt(countryId, skill, {
     at,
     ok: correct,
     ms: latencyMs,
@@ -33,10 +33,10 @@ export function recordWorldCountriesFinalRecallAnswer(
  */
 export function recordWorldCountriesFinalRecallPass(
   countryIds: readonly CountryId[],
-  skill: WorldCountriesCoreRecallSkill,
+  skill: CoreRecallSkill,
   at = Date.now(),
 ): Promise<void> {
-  return Promise.all([...new Set(countryIds)].map(countryId => recordWorldCountriesAttempt(
+  return Promise.all([...new Set(countryIds)].map(countryId => recordCountryRecallAttempt(
     countryId,
     skill,
     { at, ok: true, ms: WORLD_COUNTRIES_UNTIMED_ATTEMPT_MS, evidenceKind: 'recall', attemptType: 'learning' },

@@ -1,38 +1,38 @@
 import type { CountryId } from '@/features/world-countries/data/countries'
-import type { WorldCountriesRecallSkill } from './recallTargets'
+import type { RecallSkill } from './recallTargets'
 
-export interface WorldCountriesRecallSessionConfig {
+export interface RecallSessionConfig {
   countryIds: readonly CountryId[]
-  skills: readonly WorldCountriesRecallSkill[]
+  skills: readonly RecallSkill[]
   /** Optional order supplied by the workflow that owns the run. */
   countryOrder?: readonly CountryId[]
 }
 
-export interface WorldCountriesRecallSessionState {
+export interface RecallSessionState {
   countryIds: readonly CountryId[]
   countryOrder: readonly CountryId[]
-  skills: readonly WorldCountriesRecallSkill[]
+  skills: readonly RecallSkill[]
   countryIndex: number
   stepIndex: number
   phase: 'active' | 'complete'
 }
 
-export interface WorldCountriesRecallStep {
+export interface RecallStep {
   countryId: CountryId
-  skill: WorldCountriesRecallSkill
+  skill: RecallSkill
 }
 
-export interface WorldCountriesRecallAdvanceResult {
-  state: WorldCountriesRecallSessionState
-  step: WorldCountriesRecallStep | null
+export interface RecallAdvanceResult {
+  state: RecallSessionState
+  step: RecallStep | null
   completedCountryNow: boolean
   completedNow: boolean
 }
 
 /** Create the finite Country/skill cursor shared by Drill and Practice. */
 export function createRecallSession(
-  config: WorldCountriesRecallSessionConfig,
-): WorldCountriesRecallSessionState {
+  config: RecallSessionConfig,
+): RecallSessionState {
   const countryIds = [...new Set(config.countryIds)]
   const allowed = new Set(countryIds)
   const proposedOrder = [...new Set(config.countryOrder ?? countryIds)]
@@ -53,22 +53,22 @@ export function createRecallSession(
 }
 
 export function getCurrentRecallStep(
-  state: WorldCountriesRecallSessionState,
-): WorldCountriesRecallStep | null {
+  state: RecallSessionState,
+): RecallStep | null {
   if (state.phase === 'complete') return null
   const countryId = state.countryOrder[state.countryIndex]
   const skill = state.skills[state.stepIndex]
   return countryId === undefined || skill === undefined ? null : { countryId, skill }
 }
 
-export function getRecallSessionTotalSteps(state: WorldCountriesRecallSessionState): number {
+export function getRecallSessionTotalSteps(state: RecallSessionState): number {
   return state.countryOrder.length * state.skills.length
 }
 
 /** Advance the cursor one finite step; answer scoring stays with the caller. */
 export function advanceRecallStep(
-  state: WorldCountriesRecallSessionState,
-): WorldCountriesRecallAdvanceResult {
+  state: RecallSessionState,
+): RecallAdvanceResult {
   const step = getCurrentRecallStep(state)
   if (!step) {
     return { state, step: null, completedCountryNow: false, completedNow: false }

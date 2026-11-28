@@ -6,20 +6,20 @@ import {
 } from './reviewSchedule'
 import { isWorldCountriesAttemptType } from './attemptTypes'
 import {
-  parseWorldCountriesRecallTargetId,
-  WORLD_COUNTRIES_CORE_RECALL_SKILLS,
+  parseRecallTargetId,
+  CORE_RECALL_SKILLS,
 } from './recallTargets'
 import type { WorldCountriesAttemptType } from './attemptTypes'
 
 /** Semantic proficiency for one atomic World Countries recall skill. */
-export type WorldCountriesProficiency =
+export type RecallProficiency =
   | 'learned'
   | 'weak'
   | 'developing'
   | 'strong'
   | 'mastered'
 
-export interface WorldCountriesAtomicProgress {
+export interface AtomicRecallProgress {
   itemId: RecallItemId
   attempts: number
   correct: number
@@ -29,13 +29,16 @@ export interface WorldCountriesAtomicProgress {
   lastAttemptAt: number | null
   medianMs: number | null
   mastered: boolean
+  /** Whether retained history has ever met the explicit recall evidence requirement,
+   * independent of current proficiency after subsequent failures.
+   */
   hasEverMastered: boolean
-  proficiency: WorldCountriesProficiency
+  proficiency: RecallProficiency
 }
 
-export type WorldCountriesAttemptEvaluationKind = 'acquisition' | 'performance'
+export type AttemptEvaluationKind = 'acquisition' | 'performance'
 
-export interface WorldCountriesAttemptEvaluationStep {
+export interface AttemptEvaluationStep {
   at: number
   ms: number
   localDate?: string
@@ -45,19 +48,19 @@ export interface WorldCountriesAttemptEvaluationStep {
   attemptType?: string
   /** The compatibility interpretation used by the evaluator. */
   effectiveAttemptType: WorldCountriesAttemptType
-  evaluatedAs: WorldCountriesAttemptEvaluationKind
+  evaluatedAs: AttemptEvaluationKind
   masteryEligibleRecall: boolean
-  proficiencyAfter: WorldCountriesProficiency
+  proficiencyAfter: RecallProficiency
   masteredAfter: boolean
 }
 
-export interface WorldCountriesAtomicProgressEvaluation {
-  progress: WorldCountriesAtomicProgress
-  steps: readonly WorldCountriesAttemptEvaluationStep[]
+export interface AtomicRecallProgressEvaluation {
+  progress: AtomicRecallProgress
+  steps: readonly AttemptEvaluationStep[]
   masteryQualifyingRecallDates: readonly string[]
 }
 
-const WORLD_COUNTRIES_MASTERY_RECALL_DATES = 3
+const MASTERY_RECALL_DATES = 3
 
 function sortAttempts(input: readonly Attempt[]): Attempt[] {
   return input
@@ -73,7 +76,7 @@ function isQualifyingRecallSuccess(attempt: Attempt): boolean {
 }
 
 function meetsMasteryEvidenceDateRequirement(dates: ReadonlySet<string>): boolean {
-  return dates.size >= WORLD_COUNTRIES_MASTERY_RECALL_DATES
+  return dates.size >= MASTERY_RECALL_DATES
 }
 
 /**
@@ -94,7 +97,7 @@ function hasEverMasteryEvidence(attempts: readonly Attempt[]): boolean {
   return false
 }
 
-const PROFICIENCY_RANK: Readonly<Record<WorldCountriesProficiency, number>> = {
+const PROFICIENCY_RANK: Readonly<Record<RecallProficiency, number>> = {
   learned: 0,
   weak: 1,
   developing: 2,
@@ -103,13 +106,13 @@ const PROFICIENCY_RANK: Readonly<Record<WorldCountriesProficiency, number>> = {
 }
 
 function strongerProficiency(
-  left: WorldCountriesProficiency,
-  right: WorldCountriesProficiency,
-): WorldCountriesProficiency {
+  left: RecallProficiency,
+  right: RecallProficiency,
+): RecallProficiency {
   return PROFICIENCY_RANK[left] >= PROFICIENCY_RANK[right] ? left : right
 }
 
-function lowerProficiency(proficiency: WorldCountriesProficiency): WorldCountriesProficiency {
+function lowerProficiency(proficiency: RecallProficiency): RecallProficiency {
   switch (proficiency) {
     case 'mastered': return 'strong'
     case 'strong': return 'developing'
@@ -120,9 +123,9 @@ function lowerProficiency(proficiency: WorldCountriesProficiency): WorldCountrie
 }
 
 function isCoreTarget(itemId: RecallItemId): boolean {
-  const target = parseWorldCountriesRecallTargetId(itemId)
+  const target = parseRecallTargetId(itemId)
   return target !== null
-    && (WORLD_COUNTRIES_CORE_RECALL_SKILLS as readonly string[]).includes(target.skill)
+    && (CORE_RECALL_SKILLS as readonly string[]).includes(target.skill)
 }
 
 /** The fallback date is used only to group old evidence, never for mastery. */
@@ -141,7 +144,7 @@ interface AttemptProjection {
 interface AttemptClassification {
   attempt: Attempt
   effectiveAttemptType: WorldCountriesAttemptType
-  evaluatedAs: WorldCountriesAttemptEvaluationKind
+  evaluatedAs: AttemptEvaluationKind
 }
 
 function effectiveAttemptType(attempt: Attempt): WorldCountriesAttemptType {
@@ -167,7 +170,7 @@ function projectAttempts(
 
   for (const attempt of sorted) {
     const attemptType = effectiveAttemptType(attempt)
-    let evaluatedAs: WorldCountriesAttemptEvaluationKind = 'performance'
+    let evaluatedAs: AttemptEvaluationKind = 'performance'
 
     if (core && attemptType === 'learning') {
       acquisition.push(attempt)
@@ -214,9 +217,9 @@ function projectionFromClassifications(
  */
 function deriveCurrentProficiency(
   attempts: readonly Attempt[],
-  initialProficiency: WorldCountriesProficiency,
+  initialProficiency: RecallProficiency,
 ): {
-  proficiency: WorldCountriesProficiency
+  proficiency: RecallProficiency
   mastered: boolean
   masteryQualifyingRecallDates: readonly string[]
 } {
@@ -261,7 +264,7 @@ function deriveCurrentProficiency(
     }
 
     postFailureSuccesses += 1
-    const successProficiency: WorldCountriesProficiency = postFailureSuccesses >= 2
+    const successProficiency: RecallProficiency = postFailureSuccesses >= 2
       ? 'strong'
       : 'developing'
     const localDate = isValidWorldCountriesLocalDate(attempt.localDate)
@@ -297,7 +300,7 @@ function deriveCurrentProficiency(
 }
 
 interface DerivedProjection {
-  progress: WorldCountriesAtomicProgress
+  progress: AtomicRecallProgress
   masteryQualifyingRecallDates: readonly string[]
 }
 
@@ -354,10 +357,10 @@ function deriveProgressFromProjection(
  * consulted: they describe curriculum completion, while retained attempts
  * are the sole proficiency source.
  */
-export function deriveWorldCountriesAtomicProgressEvaluation(
+export function evaluateAtomicRecallProgress(
   itemId: RecallItemId,
   inputAttempts: readonly Attempt[],
-): WorldCountriesAtomicProgressEvaluation {
+): AtomicRecallProgressEvaluation {
   const attempts = sortAttempts(inputAttempts)
   const projection = projectAttempts(itemId, attempts)
   const final = deriveProgressFromProjection(itemId, attempts, projection)
@@ -393,10 +396,10 @@ export function deriveWorldCountriesAtomicProgressEvaluation(
   }
 }
 
-export function deriveWorldCountriesAtomicProgress(
+export function deriveAtomicRecallProgress(
   itemId: RecallItemId,
   inputAttempts: readonly Attempt[],
-): WorldCountriesAtomicProgress {
+): AtomicRecallProgress {
   const attempts = sortAttempts(inputAttempts)
   const projection = projectAttempts(itemId, attempts)
   return deriveProgressFromProjection(itemId, attempts, projection).progress

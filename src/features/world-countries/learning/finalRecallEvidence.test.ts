@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { deriveWorldCountriesAtomicProgress } from './recallMastery'
+import { deriveAtomicRecallProgress } from './recallMastery'
 import { recallTargetIdFor } from './recallTargets'
 import {
   WORLD_COUNTRIES_UNTIMED_ATTEMPT_MS,
@@ -42,7 +42,7 @@ describe('World Countries Final recall evidence', () => {
 
   it('keeps an asserted Learning pass out of median latency without qualifying for mastery', () => {
     const itemId = recallTargetIdFor('NO', 'country-to-capital')
-    const progress = deriveWorldCountriesAtomicProgress(itemId, [
+    const progress = deriveAtomicRecallProgress(itemId, [
       { at: 1, ok: true, ms: WORLD_COUNTRIES_UNTIMED_ATTEMPT_MS, evidenceKind: 'recall', localDate: '2026-09-12', attemptType: 'learning' },
       { at: 2, ok: true, ms: 2000, evidenceKind: 'recall', localDate: '2026-09-13', attemptType: 'learning' },
       { at: 3, ok: true, ms: 3000, evidenceKind: 'recall', localDate: '2026-09-14', attemptType: 'learning' },

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { deriveWorldCountriesIntroducedness } from './todayIntroduction'
-import { deriveWorldCountriesRecallHistory } from './recallHistory'
+import { deriveRecallHistory } from './recallHistory'
 
 describe('World Countries Today introduction', () => {
   it('introduces successful manual evidence without requiring a milestone', () => {
-    const history = deriveWorldCountriesRecallHistory({ countryIds: ['NO'], skills: ['location-to-country', 'country-to-capital'] }, [
+    const history = deriveRecallHistory({ countryIds: ['NO'], skills: ['location-to-country', 'country-to-capital'] }, [
       { itemId: 'world-countries:location-to-country:NO', at: 1, ok: true, ms: 100, evidenceKind: 'recognition' },
     ])
     const introductions = deriveWorldCountriesIntroducedness([

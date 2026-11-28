@@ -1,19 +1,19 @@
 import type { CountryId } from '@/features/world-countries/data/countries'
 import type { AttemptEvidenceKind } from '@/core/learning'
-import type { WorldCountriesRecallSkill } from '@/features/world-countries/learning/recallTargets'
+import type { RecallSkill } from '@/features/world-countries/learning/recallTargets'
 import {
   advanceRecallStep,
   createRecallSession,
   getCurrentRecallStep,
   getRecallSessionTotalSteps,
-  type WorldCountriesRecallSessionState,
-  type WorldCountriesRecallStep,
+  type RecallSessionState,
+  type RecallStep,
 } from '@/features/world-countries/learning/recallSession'
 import { getSkillsForDrillMode, type WorldCountriesDrillMode } from './drillModes'
 
 export interface DrillAnswerRecord {
   countryId: CountryId
-  skill: WorldCountriesRecallSkill
+  skill: RecallSkill
   answer: string
   correct: boolean
   at: number
@@ -28,16 +28,16 @@ export interface DrillSessionConfig {
   mode: WorldCountriesDrillMode
   countryIds: readonly CountryId[]
   /** Shared mechanics may run a narrower skill set for non-recording Practice. */
-  skills?: readonly WorldCountriesRecallSkill[]
+  skills?: readonly RecallSkill[]
   /** Optional pre-ranked order supplied by the Drill workflow. */
   countryOrder?: readonly CountryId[]
 }
 
-export interface DrillSessionState extends WorldCountriesRecallSessionState {
+export interface DrillSessionState extends RecallSessionState {
   mode: WorldCountriesDrillMode
 }
 
-export type DrillSessionStep = WorldCountriesRecallStep
+export type DrillSessionStep = RecallStep
 
 export interface DrillSessionResult {
   state: DrillSessionState
@@ -58,7 +58,7 @@ export function createDrillSession(config: DrillSessionConfig): DrillSessionStat
   }
 }
 
-export function getDrillSessionSkills(state: DrillSessionState): readonly WorldCountriesRecallSkill[] {
+export function getDrillSessionSkills(state: DrillSessionState): readonly RecallSkill[] {
   return state.skills
 }
 

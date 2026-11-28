@@ -1279,7 +1279,7 @@ flowchart TD
 ## Source anchors
 
 - `src/features/world-countries/WorldCountries.tsx`
-- `src/features/world-countries/WorldCountriesPlay.tsx`
+- `src/features/world-countries/Playground.tsx`
 - `src/features/world-countries/drill/WorldCountriesDrill.tsx`
 - `src/features/world-countries/drill/DrillSetup.tsx`
 - `src/features/world-countries/ui/WorldMasterySummary.tsx`

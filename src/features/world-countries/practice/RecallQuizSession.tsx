@@ -2,14 +2,14 @@ import { useMemo } from 'react'
 import { useRails } from '@/app/layout/PageLayoutContext'
 import { evaluateRecallAnswer } from '@/features/world-countries/learning/recallAnswerEvaluation'
 import { deriveRecallTaskPresentation } from '@/features/world-countries/learning/recallTaskPresentation'
-import { getCurrentRecallStep, getRecallSessionTotalSteps, type WorldCountriesRecallSessionState } from '@/features/world-countries/learning/recallSession'
+import { getCurrentRecallStep, getRecallSessionTotalSteps, type RecallSessionState } from '@/features/world-countries/learning/recallSession'
 import { WorldCountriesTypedAnswer, type WorldCountriesTypedAnswerEvaluation, type WorldCountriesTypedAnswerResult } from '@/features/world-countries/ui/WorldCountriesTypedAnswer'
 import { WorldCountriesPanel } from '@/features/world-countries/ui/WorldCountriesPanel'
 import type { PracticeRecallAnswer, PracticeQuizRun } from './practiceRun'
 
 export function RecallQuizSession({ run, session, fuzzyMatching, correctCount, onAnswer, onAdvance, onExit }: {
   run: PracticeQuizRun
-  session: WorldCountriesRecallSessionState
+  session: RecallSessionState
   fuzzyMatching: boolean
   correctCount: number
   onAnswer: (answer: PracticeRecallAnswer) => void

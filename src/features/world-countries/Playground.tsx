@@ -5,7 +5,7 @@ import { GeographyBreadcrumbs } from '@/features/world-countries/ui/GeographyBre
 import { WorldCountriesPanel } from '@/features/world-countries/ui/WorldCountriesPanel'
 import { WORLD_COUNTRIES_PRACTICE_MODES, type WorldCountriesPracticeMode } from '@/features/world-countries/practice/practiceModes'
 
-export function WorldCountriesPlay({
+export function Playground({
   scopeLabel,
   scopeContinent,
   onBack,

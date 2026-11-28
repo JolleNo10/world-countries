@@ -4,7 +4,7 @@ import type { Country } from '@/features/world-countries/data/countries'
 import { getSubregionDefinition } from '@/features/world-countries/data/subregions'
 import { getSubregionScopeLabel, type WorldCountriesSubregionScope } from '@/features/world-countries/geography/subregionScope'
 import { getRecallSkillLabel } from '@/features/world-countries/learning/recallLabels'
-import type { WorldCountriesRecallSessionState } from '@/features/world-countries/learning/recallSession'
+import type { RecallSessionState } from '@/features/world-countries/learning/recallSession'
 import { deriveRecallSessionProgress } from '@/features/world-countries/learning/recallSessionProgress'
 import type { LearningStates } from '@/features/world-countries/learning/learningProgress'
 import { deriveWorldCountriesLearningReadiness, getWorldCountriesLearningReadinessLabel, getWorldCountriesLearningStateList } from '@/features/world-countries/learning/learningReadiness'
@@ -14,7 +14,7 @@ export function PracticeSessionRails({ selection, scopeLabel: providedScopeLabel
   selection: WorldCountriesSubregionScope
   scopeLabel?: string
   proficiencySelection?: readonly string[]
-  state: WorldCountriesRecallSessionState
+  state: RecallSessionState
   onExit: () => void
   entries: readonly Country[]
   learningStates: LearningStates

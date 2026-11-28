@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import {
   deriveCountryRecallProgress,
-  deriveWorldCountriesRecallProgress,
-  deriveWorldCountriesRecallProgressFromHistory,
-  deriveWorldCountriesRecallSnapshot,
-  deriveWorldCountriesCountryProgress,
+  deriveRecallProgress,
+  deriveRecallProgressFromHistory,
+  deriveRecallSnapshot,
+  deriveCountryProgress,
 } from './recallProgress'
-import { deriveWorldCountriesRecallHistory } from './recallHistory'
-import { deriveWorldCountriesAtomicProgress } from './recallMastery'
-import { recallTargetIdFor, WORLD_COUNTRIES_RECALL_SKILLS } from './recallTargets'
+import { deriveRecallHistory } from './recallHistory'
+import { deriveAtomicRecallProgress } from './recallMastery'
+import { recallTargetIdFor, RECALL_SKILLS } from './recallTargets'
 
 function attempt(
   countryId: string,
-  skill: (typeof WORLD_COUNTRIES_RECALL_SKILLS)[number],
+  skill: (typeof RECALL_SKILLS)[number],
   at: number,
   ok: boolean,
   localDate?: string,
@@ -44,14 +44,14 @@ describe('World Countries recall progress', () => {
     const other = Object.freeze({ itemId: se, at: 8, ok: true, ms: 200 })
     const ignored = { ...other, itemId: recallTargetIdFor('FI', 'country-to-capital') }
     const attempts = Object.freeze([first, other, tied, ignored, early, tied])
-    const history = deriveWorldCountriesRecallHistory(config, attempts)
+    const history = deriveRecallHistory(config, attempts)
     for (const entries of history.values()) Object.freeze(entries)
 
-    const grouped = deriveWorldCountriesRecallProgressFromHistory(config, history)
-    const snapshot = deriveWorldCountriesRecallSnapshot(config, history)
+    const grouped = deriveRecallProgressFromHistory(config, history)
+    const snapshot = deriveRecallSnapshot(config, history)
     expect(snapshot.history).toBe(history)
     expect(snapshot.progress).toEqual(grouped)
-    expect(deriveWorldCountriesRecallProgress(config, attempts)).toEqual(grouped)
+    expect(deriveRecallProgress(config, attempts)).toEqual(grouped)
     expect([...grouped.keys()]).toEqual([
       no, recallTargetIdFor('NO', 'country-to-capital'),
       recallTargetIdFor('SE', 'location-to-country'), se,
@@ -64,16 +64,16 @@ describe('World Countries recall progress', () => {
   })
 
   it('reports no attempts as Learned', () => {
-    const progress = deriveWorldCountriesRecallProgress({ countryIds: ['NO'], skills: ['location-to-country'] }, [])
+    const progress = deriveRecallProgress({ countryIds: ['NO'], skills: ['location-to-country'] }, [])
       .get(recallTargetIdFor('NO', 'location-to-country'))!
     expect(progress.proficiency).toBe('learned')
   })
 
   it('keeps one or many Learning successes at Learned', () => {
-    const one = deriveWorldCountriesAtomicProgress(recallTargetIdFor('NO', 'location-to-country'), [
+    const one = deriveAtomicRecallProgress(recallTargetIdFor('NO', 'location-to-country'), [
       attempt('NO', 'location-to-country', 1, true, '2026-08-10', 'recall', 'learning'),
     ])
-    const many = deriveWorldCountriesAtomicProgress(recallTargetIdFor('NO', 'location-to-country'), [
+    const many = deriveAtomicRecallProgress(recallTargetIdFor('NO', 'location-to-country'), [
       attempt('NO', 'location-to-country', 1, true, '2026-08-10', 'recall', 'learning'),
       attempt('NO', 'location-to-country', 2, true, '2026-08-11', 'recall', 'learning'),
       attempt('NO', 'location-to-country', 3, true, '2026-08-12', 'recall', 'learning'),
@@ -86,7 +86,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('keeps Learning failures, retries, and repair repetitions at Learned', () => {
-    const progress = deriveWorldCountriesAtomicProgress(recallTargetIdFor('NO', 'location-to-country'), [
+    const progress = deriveAtomicRecallProgress(recallTargetIdFor('NO', 'location-to-country'), [
       attempt('NO', 'location-to-country', 1, false, '2026-08-10', 'recall', 'learning'),
       attempt('NO', 'location-to-country', 2, true, '2026-08-10', 'recall', 'learning'),
       attempt('NO', 'location-to-country', 3, false, '2026-08-11', 'recall', 'learning'),
@@ -98,11 +98,11 @@ describe('World Countries recall progress', () => {
 
   it('leaves Learned for Developing on a success and for Weak on a failure', () => {
     const taught = [attempt('NO', 'location-to-country', 1, true, '2026-08-10', 'recall', 'learning')] as const
-    const success = deriveWorldCountriesAtomicProgress(recallTargetIdFor('NO', 'location-to-country'), [
+    const success = deriveAtomicRecallProgress(recallTargetIdFor('NO', 'location-to-country'), [
       ...taught,
       attempt('NO', 'location-to-country', 2, true, '2026-08-11', 'recall', 'review'),
     ])
-    const failure = deriveWorldCountriesAtomicProgress(recallTargetIdFor('NO', 'location-to-country'), [
+    const failure = deriveAtomicRecallProgress(recallTargetIdFor('NO', 'location-to-country'), [
       ...taught,
       attempt('NO', 'location-to-country', 2, false, '2026-08-11', 'recall', 'review'),
     ])
@@ -117,19 +117,19 @@ describe('World Countries recall progress', () => {
     ['strengthen', 'strengthen'],
     ['drill', 'drill'],
   ] as const)('allows a first %s success without Learning', (_label, attemptType) => {
-    const progress = deriveWorldCountriesAtomicProgress(recallTargetIdFor('NO', 'country-to-capital'), [
+    const progress = deriveAtomicRecallProgress(recallTargetIdFor('NO', 'country-to-capital'), [
       attempt('NO', 'country-to-capital', 1, true, '2026-08-10', 'recall', attemptType),
     ])
     expect(progress.proficiency).toBe('developing')
   })
 
   it('does not let Learning advance or downgrade performance proficiency', () => {
-    const performanceFirst = deriveWorldCountriesAtomicProgress(recallTargetIdFor('NO', 'country-to-capital'), [
+    const performanceFirst = deriveAtomicRecallProgress(recallTargetIdFor('NO', 'country-to-capital'), [
       attempt('NO', 'country-to-capital', 1, true, '2026-08-10', 'recall', 'review'),
       attempt('NO', 'country-to-capital', 2, true, '2026-08-11', 'recall', 'learning'),
       attempt('NO', 'country-to-capital', 3, false, '2026-08-12', 'recall', 'learning'),
     ])
-    const strongThenRelearn = deriveWorldCountriesAtomicProgress(recallTargetIdFor('NO', 'country-to-capital'), [
+    const strongThenRelearn = deriveAtomicRecallProgress(recallTargetIdFor('NO', 'country-to-capital'), [
       attempt('NO', 'country-to-capital', 1, true, '2026-08-10', 'recall', 'review'),
       attempt('NO', 'country-to-capital', 2, true, '2026-08-11', 'recall', 'review'),
       attempt('NO', 'country-to-capital', 3, true, '2026-08-12', 'recall', 'learning'),
@@ -140,11 +140,11 @@ describe('World Countries recall progress', () => {
   })
 
   it('uses further performance evidence for Strong and three performance recall dates for Mastered', () => {
-    const strong = deriveWorldCountriesAtomicProgress(recallTargetIdFor('NO', 'country-to-capital'), [
+    const strong = deriveAtomicRecallProgress(recallTargetIdFor('NO', 'country-to-capital'), [
       attempt('NO', 'country-to-capital', 1, true, '2026-08-10', 'recall', 'review'),
       attempt('NO', 'country-to-capital', 2, true, '2026-08-11', 'recall', 'review'),
     ])
-    const mastered = deriveWorldCountriesAtomicProgress(recallTargetIdFor('NO', 'country-to-capital'), [
+    const mastered = deriveAtomicRecallProgress(recallTargetIdFor('NO', 'country-to-capital'), [
       attempt('NO', 'country-to-capital', 1, true, '2026-08-10', 'recall', 'review'),
       attempt('NO', 'country-to-capital', 2, true, '2026-08-11', 'recall', 'strengthen'),
       attempt('NO', 'country-to-capital', 3, true, '2026-08-12', 'recall', 'drill'),
@@ -155,7 +155,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('keeps missing evidence kind positive but ineligible for mastery', () => {
-    const progress = deriveWorldCountriesAtomicProgress(recallTargetIdFor('NO', 'country-to-capital'), [
+    const progress = deriveAtomicRecallProgress(recallTargetIdFor('NO', 'country-to-capital'), [
       { at: 1, ok: true, ms: 500, localDate: '2026-08-10', attemptType: 'review' },
       { at: 2, ok: true, ms: 500, localDate: '2026-08-11', attemptType: 'review' },
       { at: 3, ok: true, ms: 500, localDate: '2026-08-12', attemptType: 'review' },
@@ -165,7 +165,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('does not let a later Learning failure clear current or historical mastery', () => {
-    const progress = deriveWorldCountriesAtomicProgress(recallTargetIdFor('NO', 'country-to-capital'), [
+    const progress = deriveAtomicRecallProgress(recallTargetIdFor('NO', 'country-to-capital'), [
       attempt('NO', 'country-to-capital', 1, true, '2026-08-10', 'recall', 'review'),
       attempt('NO', 'country-to-capital', 2, true, '2026-08-11', 'recall', 'review'),
       attempt('NO', 'country-to-capital', 3, true, '2026-08-12', 'recall', 'review'),
@@ -177,11 +177,11 @@ describe('World Countries recall progress', () => {
   })
 
   it('treats later legacy clusters as performance evidence for core skills', () => {
-    const developing = deriveWorldCountriesAtomicProgress(recallTargetIdFor('NO', 'location-to-country'), [
+    const developing = deriveAtomicRecallProgress(recallTargetIdFor('NO', 'location-to-country'), [
       { at: 1, ok: true, ms: 500, localDate: '2026-08-10', evidenceKind: 'recall', attemptType: 'legacy' },
       { at: 2, ok: true, ms: 500, localDate: '2026-08-11', evidenceKind: 'recall', attemptType: 'legacy' },
     ])
-    const strong = deriveWorldCountriesAtomicProgress(recallTargetIdFor('NO', 'location-to-country'), [
+    const strong = deriveAtomicRecallProgress(recallTargetIdFor('NO', 'location-to-country'), [
       { at: 1, ok: true, ms: 500, localDate: '2026-08-10', evidenceKind: 'recall', attemptType: 'legacy' },
       { at: 2, ok: true, ms: 500, localDate: '2026-08-11', evidenceKind: 'recall', attemptType: 'legacy' },
       { at: 3, ok: true, ms: 500, localDate: '2026-08-12', evidenceKind: 'recall', attemptType: 'legacy' },
@@ -191,7 +191,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('uses only later qualifying legacy recall dates for mastery', () => {
-    const progress = deriveWorldCountriesAtomicProgress(recallTargetIdFor('NO', 'location-to-country'), [
+    const progress = deriveAtomicRecallProgress(recallTargetIdFor('NO', 'location-to-country'), [
       { at: 1, ok: true, ms: 500, localDate: '2026-08-10', evidenceKind: 'recall', attemptType: 'legacy' },
       { at: 2, ok: true, ms: 500, localDate: '2026-08-11', evidenceKind: 'recall', attemptType: 'legacy' },
       { at: 3, ok: true, ms: 500, localDate: '2026-08-12', evidenceKind: 'recall', attemptType: 'legacy' },
@@ -202,7 +202,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('uses timestamp dates to group missing-localDate legacy evidence but not to qualify mastery', () => {
-    const progress = deriveWorldCountriesAtomicProgress(recallTargetIdFor('NO', 'location-to-country'), [
+    const progress = deriveAtomicRecallProgress(recallTargetIdFor('NO', 'location-to-country'), [
       { at: Date.parse('2026-08-10T10:00:00Z'), ok: true, ms: 500, evidenceKind: 'recall', attemptType: 'legacy' },
       { at: Date.parse('2026-08-11T10:00:00Z'), ok: true, ms: 500, evidenceKind: 'recall', attemptType: 'legacy' },
       { at: Date.parse('2026-08-12T10:00:00Z'), ok: true, ms: 500, evidenceKind: 'recall', attemptType: 'legacy' },
@@ -212,7 +212,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('keeps additional-skill legacy evidence on ordinary performance semantics', () => {
-    const progress = deriveWorldCountriesAtomicProgress(recallTargetIdFor('NO', 'capital-to-country'), [
+    const progress = deriveAtomicRecallProgress(recallTargetIdFor('NO', 'capital-to-country'), [
       { at: 1, ok: true, ms: 500, localDate: '2026-08-10', attemptType: 'legacy' },
       { at: 2, ok: true, ms: 500, localDate: '2026-08-10', attemptType: 'legacy' },
     ])
@@ -220,7 +220,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('derives independent evidence for each atomic skill', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['location-to-country', 'country-to-capital'],
     }, [
@@ -238,7 +238,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('requires explicit free recall on three recorded calendar dates for mastery', () => {
-    const sameDay = deriveWorldCountriesRecallProgress({
+    const sameDay = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['country-to-capital'],
     }, [
@@ -250,7 +250,7 @@ describe('World Countries recall progress', () => {
     expect(sameDay.mastered).toBe(false)
     expect(sameDay.hasEverMastered).toBe(false)
 
-    const developing = deriveWorldCountriesRecallProgress({
+    const developing = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['country-to-capital'],
     }, [
@@ -260,7 +260,7 @@ describe('World Countries recall progress', () => {
     expect(developing.mastered).toBe(false)
     expect(developing.hasEverMastered).toBe(false)
 
-    const strong = deriveWorldCountriesRecallProgress({
+    const strong = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['country-to-capital'],
     }, [
@@ -271,7 +271,7 @@ describe('World Countries recall progress', () => {
     expect(strong.mastered).toBe(false)
     expect(strong.hasEverMastered).toBe(false)
 
-    const mastered = deriveWorldCountriesRecallProgress({
+    const mastered = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['country-to-capital'],
     }, [
@@ -285,7 +285,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('lets recognition improve proficiency without establishing mastery', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['country-to-capital'],
     }, [
@@ -300,7 +300,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('treats the first legacy cluster as acquisition evidence', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['country-to-capital'],
     }, [
@@ -314,7 +314,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('degrades an isolated lapse from Mastered to Strong and starts a new mastery boundary', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['country-to-capital'],
     }, [
@@ -329,7 +329,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('collapses repeated failures on one local date into one proficiency lapse', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['country-to-capital'],
     }, [
@@ -347,7 +347,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('steps repeated difficulty from Strong through Developing to Weak', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['country-to-capital'],
     }, [
@@ -361,7 +361,7 @@ describe('World Countries recall progress', () => {
 
     expect(progress.proficiency).toBe('developing')
 
-    const weak = deriveWorldCountriesRecallProgress({
+    const weak = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['country-to-capital'],
     }, [
@@ -379,7 +379,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('does not instantly restore Mastered after a same-session retry', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['country-to-capital'],
     }, [
@@ -396,7 +396,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('retains historical mastery evidence while current mastery regresses after a failure', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['country-to-capital'],
     }, [
@@ -412,7 +412,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('does not combine recall evidence across a failure for historical mastery', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['location-to-country'],
     }, [
@@ -426,7 +426,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('restores Mastered after an isolated lapse only on a later qualifying date', () => {
-    const sameDayRetry = deriveWorldCountriesRecallProgress({
+    const sameDayRetry = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['country-to-capital'],
     }, [
@@ -440,7 +440,7 @@ describe('World Countries recall progress', () => {
     expect(sameDayRetry.mastered).toBe(false)
     expect(sameDayRetry.hasEverMastered).toBe(true)
 
-    const recovered = deriveWorldCountriesRecallProgress({
+    const recovered = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['country-to-capital'],
     }, [
@@ -457,7 +457,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('cancels accelerated recovery after a repeated lapse before restoration', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['country-to-capital'],
     }, [
@@ -473,7 +473,7 @@ describe('World Countries recall progress', () => {
     expect(progress.mastered).toBe(false)
     expect(progress.hasEverMastered).toBe(true)
 
-    const rebuilt = deriveWorldCountriesRecallProgress({
+    const rebuilt = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['country-to-capital'],
     }, [
@@ -490,7 +490,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('does not use accelerated recovery when a mastered lapse has no valid local date', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['country-to-capital'],
     }, [
@@ -507,7 +507,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('degrades only the atomic skill that was answered incorrectly', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['location-to-country', 'country-to-capital'],
     }, [
@@ -525,7 +525,7 @@ describe('World Countries recall progress', () => {
   })
 
   it('counts successful evidence between qualifying dates and preserves response-time statistics separately', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO'],
       skills: ['country-to-capital'],
     }, [
@@ -539,9 +539,9 @@ describe('World Countries recall progress', () => {
   })
 
   it('separates core Country completeness from additional skill progress', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO'],
-      skills: [...WORLD_COUNTRIES_RECALL_SKILLS],
+      skills: [...RECALL_SKILLS],
     }, [
       attempt('NO', 'location-to-country', 1, true, '2026-08-10'),
       attempt('NO', 'location-to-country', 2, true, '2026-08-11'),
@@ -552,7 +552,7 @@ describe('World Countries recall progress', () => {
       attempt('NO', 'capital-to-country', 7, false, '2026-08-13'),
     ])
 
-    const country = deriveWorldCountriesCountryProgress('NO', progress)
+    const country = deriveCountryProgress('NO', progress)
     expect(country.coreState).toBe('complete')
     expect(country.complete).toBe(true)
     expect(country.additionalMasteredSkills).toBe(0)
@@ -561,9 +561,9 @@ describe('World Countries recall progress', () => {
   })
 
   it('reports additional mastery without changing core completion', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO'],
-      skills: [...WORLD_COUNTRIES_RECALL_SKILLS],
+      skills: [...RECALL_SKILLS],
     }, [
       ...[
         ['location-to-country', 1], ['location-to-country', 2], ['location-to-country', 3],
@@ -571,45 +571,45 @@ describe('World Countries recall progress', () => {
         ['capital-to-country', 7], ['capital-to-country', 8], ['capital-to-country', 9],
         ['shape-to-country', 10], ['shape-to-country', 11], ['shape-to-country', 12],
       ].map(([skill, at], index) => attempt(
-        'NO', skill as (typeof WORLD_COUNTRIES_RECALL_SKILLS)[number], at as number,
+        'NO', skill as (typeof RECALL_SKILLS)[number], at as number,
         true, `2026-08-${String(10 + (index % 3)).padStart(2, '0')}`,
       )),
     ])
 
-    const country = deriveWorldCountriesCountryProgress('NO', progress)
+    const country = deriveCountryProgress('NO', progress)
     expect(country.coreState).toBe('complete')
     expect(country.additionalMasteredSkills).toBe(2)
     expect(country.additionalMasteryRatio).toBe(1)
   })
 
   it('derives Country core bands independently from additional skills', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO'],
-      skills: [...WORLD_COUNTRIES_RECALL_SKILLS],
+      skills: [...RECALL_SKILLS],
     }, [
       attempt('NO', 'location-to-country', 1, true, '2026-08-10'),
       attempt('NO', 'location-to-country', 2, true, '2026-08-11'),
     ])
 
-    const country = deriveWorldCountriesCountryProgress('NO', progress)
+    const country = deriveCountryProgress('NO', progress)
     expect(country.coreState).toBe('developing')
     expect(country.complete).toBe(false)
     expect(country.skills.get('capital-to-country')?.proficiency).toBe('learned')
   })
 
   it('derives the requested Country aggregation without recursively averaging scopes', () => {
-    const progress = deriveWorldCountriesRecallProgress({
+    const progress = deriveRecallProgress({
       countryIds: ['NO', 'SE'],
       skills: ['location-to-country', 'country-to-capital'],
     }, [])
-    const no = deriveWorldCountriesCountryProgress('NO', progress)
-    const se = deriveWorldCountriesCountryProgress('SE', progress)
+    const no = deriveCountryProgress('NO', progress)
+    const se = deriveCountryProgress('SE', progress)
     expect(no.complete).toBe(false)
     expect(se.complete).toBe(false)
   })
 
   it('creates only atomic IDs for combined skills', () => {
-    const progress = deriveWorldCountriesRecallProgress({ countryIds: ['NO', 'SE'], skills: ['location-to-country', 'country-to-capital'] }, [])
+    const progress = deriveRecallProgress({ countryIds: ['NO', 'SE'], skills: ['location-to-country', 'country-to-capital'] }, [])
     expect([...progress.keys()].sort()).toEqual([
       recallTargetIdFor('NO', 'country-to-capital'),
       recallTargetIdFor('NO', 'location-to-country'),

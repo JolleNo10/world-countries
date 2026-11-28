@@ -2,73 +2,73 @@ import type { Attempt, AttemptEntry, AttemptEvidenceKind } from '@/core/learning
 import { recordAttempt, recordAttemptOrThrow } from '@/core/learning'
 import type { CountryId } from '@/features/world-countries/data/countries'
 import {
-  WORLD_COUNTRIES_ADDITIONAL_RECALL_SKILLS,
-  WORLD_COUNTRIES_CORE_RECALL_SKILLS,
-  WORLD_COUNTRIES_RECALL_SKILLS,
+  ADDITIONAL_RECALL_SKILLS,
+  CORE_RECALL_SKILLS,
+  RECALL_SKILLS,
   recallTargetIdFor,
-  type WorldCountriesAdditionalRecallSkill,
-  type WorldCountriesCoreRecallSkill,
-  type WorldCountriesRecallSkill,
+  type AdditionalRecallSkill,
+  type CoreRecallSkill,
+  type RecallSkill,
 } from './recallTargets'
 import type { WorldCountriesAttemptType } from './attemptTypes'
 import {
-  deriveWorldCountriesRecallHistory,
+  deriveRecallHistory,
   type RecallHistoryConfig,
-  type WorldCountriesRecallHistory,
-  loadWorldCountriesRecallHistory,
+  type RecallHistory,
+  loadRecallHistory,
 } from './recallHistory'
 import {
-  deriveWorldCountriesAtomicProgress,
-  type WorldCountriesAtomicProgress,
-  type WorldCountriesProficiency,
+  deriveAtomicRecallProgress,
+  type AtomicRecallProgress,
+  type RecallProficiency,
 } from './recallMastery'
 
-export type RecallProgress = ReadonlyMap<string, WorldCountriesAtomicProgress>
+export type RecallProgress = ReadonlyMap<string, AtomicRecallProgress>
 
 export type RecallProgressConfig = RecallHistoryConfig
 
-export interface WorldCountriesRecallSnapshot {
-  readonly history: WorldCountriesRecallHistory
+export interface RecallSnapshot {
+  readonly history: RecallHistory
   readonly progress: RecallProgress
 }
 
 /** Derive requested World Countries progress from raw atomic attempts. */
-export function deriveWorldCountriesRecallProgress(
+export function deriveRecallProgress(
   config: RecallProgressConfig,
   attempts: readonly AttemptEntry[],
-): Map<string, WorldCountriesAtomicProgress> {
-  return deriveWorldCountriesRecallProgressFromHistory(config, deriveWorldCountriesRecallHistory(config, attempts))
+): Map<string, AtomicRecallProgress> {
+  return deriveRecallProgressFromHistory(config, deriveRecallHistory(config, attempts))
 }
 
 /** Derive atomic progress for each requested recall target. */
-export function deriveWorldCountriesRecallProgressFromHistory(
+export function deriveRecallProgressFromHistory(
   config: RecallProgressConfig,
-  history: WorldCountriesRecallHistory,
-): Map<string, WorldCountriesAtomicProgress> {
-  const result = new Map<string, WorldCountriesAtomicProgress>()
+  history: RecallHistory,
+): Map<string, AtomicRecallProgress> {
+  const result = new Map<string, AtomicRecallProgress>()
   const skills = [...new Set(config.skills)]
   for (const countryId of [...new Set(config.countryIds)]) {
     for (const skill of skills) {
       const itemId = recallTargetIdFor(countryId, skill)
-      result.set(itemId, deriveWorldCountriesAtomicProgress(itemId, history.get(itemId) ?? []))
+      result.set(itemId, deriveAtomicRecallProgress(itemId, history.get(itemId) ?? []))
     }
   }
   return result
 }
 
-export function deriveWorldCountriesRecallSnapshot(
+export function deriveRecallSnapshot(
   config: RecallProgressConfig,
-  history: WorldCountriesRecallHistory,
-): WorldCountriesRecallSnapshot {
-  return { history, progress: deriveWorldCountriesRecallProgressFromHistory(config, history) }
+  history: RecallHistory,
+): RecallSnapshot {
+  return { history, progress: deriveRecallProgressFromHistory(config, history) }
 }
 
 /** Load the retained shared evidence needed for a World Countries view. */
-export async function loadWorldCountriesRecallProgress(
+export async function loadRecallProgress(
   config: RecallProgressConfig,
-): Promise<Map<string, WorldCountriesAtomicProgress>> {
-  const history = await loadWorldCountriesRecallHistory(config)
-  return deriveWorldCountriesRecallProgressFromHistory(config, history)
+): Promise<Map<string, AtomicRecallProgress>> {
+  const history = await loadRecallHistory(config)
+  return deriveRecallProgressFromHistory(config, history)
 }
 
 function localDateForTimestamp(at: number): string {
@@ -79,7 +79,7 @@ function localDateForTimestamp(at: number): string {
   return `${year}-${month}-${day}`
 }
 
-export interface RecordWorldCountriesAttempt extends Attempt {
+export interface RecordCountryRecallAttempt extends Attempt {
   /** New World Countries callers must identify their activity. */
   attemptType: WorldCountriesAttemptType
   /** New callers should provide this; omitted values remain legacy/unknown. */
@@ -88,7 +88,7 @@ export interface RecordWorldCountriesAttempt extends Attempt {
   localDate?: string
 }
 
-function buildWorldCountriesAttempt(attempt: RecordWorldCountriesAttempt): Attempt {
+function buildCountryRecallAttempt(attempt: RecordCountryRecallAttempt): Attempt {
   const { evidenceKind, attemptType, ...attemptWithoutMetadata } = attempt
   return {
     ...attemptWithoutMetadata,
@@ -102,12 +102,12 @@ function buildWorldCountriesAttempt(attempt: RecordWorldCountriesAttempt): Attem
  * Record one atomic Country + skill attempt. Metadata is captured before the
  * shared adapter is called so later timezone changes cannot reclassify it.
  */
-export function recordWorldCountriesAttempt(
+export function recordCountryRecallAttempt(
   countryId: CountryId,
-  skill: WorldCountriesRecallSkill,
-  attempt: RecordWorldCountriesAttempt,
+  skill: RecallSkill,
+  attempt: RecordCountryRecallAttempt,
 ): Promise<void> {
-  const recordedAttempt = buildWorldCountriesAttempt(attempt)
+  const recordedAttempt = buildCountryRecallAttempt(attempt)
   return recordAttempt(
     recallTargetIdFor(countryId, skill),
     recordedAttempt,
@@ -115,35 +115,35 @@ export function recordWorldCountriesAttempt(
 }
 
 /** Record migration-owned durable evidence while propagating storage failures. */
-export function recordWorldCountriesAttemptOrThrow(
+export function recordCountryRecallAttemptOrThrow(
   countryId: CountryId,
-  skill: WorldCountriesRecallSkill,
-  attempt: RecordWorldCountriesAttempt,
+  skill: RecallSkill,
+  attempt: RecordCountryRecallAttempt,
 ): Promise<void> {
   return recordAttemptOrThrow(
     recallTargetIdFor(countryId, skill),
-    buildWorldCountriesAttempt(attempt),
+    buildCountryRecallAttempt(attempt),
   )
 }
 
-export type WorldCountriesCountryCoreState =
+export type CountryCoreState =
   | 'learned'
   | 'weak'
   | 'developing'
   | 'strong'
   | 'complete'
 
-export interface WorldCountriesCountryProgress {
+export interface CountryProgress {
   countryId: CountryId
-  skills: ReadonlyMap<WorldCountriesRecallSkill, WorldCountriesAtomicProgress>
-  coreSkills: ReadonlyMap<WorldCountriesCoreRecallSkill, WorldCountriesAtomicProgress>
-  additionalSkills: ReadonlyMap<WorldCountriesAdditionalRecallSkill, WorldCountriesAtomicProgress>
+  skills: ReadonlyMap<RecallSkill, AtomicRecallProgress>
+  coreSkills: ReadonlyMap<CoreRecallSkill, AtomicRecallProgress>
+  additionalSkills: ReadonlyMap<AdditionalRecallSkill, AtomicRecallProgress>
 
   attempts: number
   coreMasteredSkills: number
   coreSkillCount: number
   coreMasteryRatio: number
-  coreState: WorldCountriesCountryCoreState
+  coreState: CountryCoreState
   complete: boolean
 
   additionalMasteredSkills: number
@@ -152,22 +152,22 @@ export interface WorldCountriesCountryProgress {
   additionalMastered: boolean
 }
 
-function uniqueSkills(skills: readonly WorldCountriesRecallSkill[]): WorldCountriesRecallSkill[] {
+function uniqueSkills(skills: readonly RecallSkill[]): RecallSkill[] {
   return [...new Set(skills)]
 }
 
 function progressFor(
   countryId: CountryId,
-  skill: WorldCountriesRecallSkill,
+  skill: RecallSkill,
   progress: RecallProgress,
-): WorldCountriesAtomicProgress {
+): AtomicRecallProgress {
   const itemId = recallTargetIdFor(countryId, skill)
-  return progress.get(itemId) ?? deriveWorldCountriesAtomicProgress(itemId, [])
+  return progress.get(itemId) ?? deriveAtomicRecallProgress(itemId, [])
 }
 
 function deriveCoreState(
-  coreSkills: readonly WorldCountriesAtomicProgress[],
-): WorldCountriesCountryCoreState {
+  coreSkills: readonly AtomicRecallProgress[],
+): CountryCoreState {
   if (coreSkills.length === 0 || coreSkills.every(skill => skill.proficiency === 'learned')) {
     return 'learned'
   }
@@ -185,21 +185,21 @@ function deriveCoreState(
  */
 export function deriveCountryRecallProgress(
   countryId: CountryId,
-  skills: readonly WorldCountriesRecallSkill[],
+  skills: readonly RecallSkill[],
   progress: RecallProgress,
-): WorldCountriesCountryProgress {
+): CountryProgress {
   const requestedSkills = uniqueSkills([
-    ...WORLD_COUNTRIES_CORE_RECALL_SKILLS,
-    ...skills.filter(skill => (WORLD_COUNTRIES_ADDITIONAL_RECALL_SKILLS as readonly string[]).includes(skill)),
+    ...CORE_RECALL_SKILLS,
+    ...skills.filter(skill => (ADDITIONAL_RECALL_SKILLS as readonly string[]).includes(skill)),
   ])
-  const skillProgress = new Map<WorldCountriesRecallSkill, WorldCountriesAtomicProgress>(
+  const skillProgress = new Map<RecallSkill, AtomicRecallProgress>(
     requestedSkills.map(skill => [skill, progressFor(countryId, skill, progress)]),
   )
-  const coreSkills = new Map<WorldCountriesCoreRecallSkill, WorldCountriesAtomicProgress>(
-    WORLD_COUNTRIES_CORE_RECALL_SKILLS.map(skill => [skill, skillProgress.get(skill)!]),
+  const coreSkills = new Map<CoreRecallSkill, AtomicRecallProgress>(
+    CORE_RECALL_SKILLS.map(skill => [skill, skillProgress.get(skill)!]),
   )
-  const additionalSkills = new Map<WorldCountriesAdditionalRecallSkill, WorldCountriesAtomicProgress>(
-    WORLD_COUNTRIES_ADDITIONAL_RECALL_SKILLS
+  const additionalSkills = new Map<AdditionalRecallSkill, AtomicRecallProgress>(
+    ADDITIONAL_RECALL_SKILLS
       .filter(skill => skills.includes(skill))
       .map(skill => [skill, skillProgress.get(skill)!]),
   )
@@ -229,11 +229,11 @@ export function deriveCountryRecallProgress(
 }
 
 /** Aggregate all currently defined atomic skills for one Country. */
-export function deriveWorldCountriesCountryProgress(
+export function deriveCountryProgress(
   countryId: CountryId,
   progress: RecallProgress,
-): WorldCountriesCountryProgress {
-  return deriveCountryRecallProgress(countryId, WORLD_COUNTRIES_RECALL_SKILLS, progress)
+): CountryProgress {
+  return deriveCountryRecallProgress(countryId, RECALL_SKILLS, progress)
 }
 
-export type { WorldCountriesAtomicProgress, WorldCountriesProficiency }
+export type { AtomicRecallProgress, RecallProficiency }

@@ -2,7 +2,7 @@ import type { Country } from '@/features/world-countries/data/countries'
 import type { SubregionId } from '@/features/world-countries/data/subregions'
 import { isWorldCountriesCapitalLayerEstablished, isWorldCountriesCapitalRecallMastered, isWorldCountriesCountryLayerEstablished, isWorldCountriesCountryRecallMastered } from '@/features/world-countries/learning/learningReadiness'
 import { isSubregionCapitalsLearned, isSubregionCountriesLearned, type SubregionLearningState } from '@/features/world-countries/learning/subregionLearningState'
-import { deriveWorldCountriesCountryProgress, type RecallProgress } from '@/features/world-countries/learning/recallProgress'
+import { deriveCountryProgress, type RecallProgress } from '@/features/world-countries/learning/recallProgress'
 
 export const WORLD_COUNTRIES_JOURNEY_STAGES = [
   { id: 'countries', label: 'Countries' },
@@ -56,7 +56,7 @@ export function deriveWorldCountriesJourneyPresentation({
 }): WorldCountriesJourneyPresentation {
   const countryProgress = entries
     .filter(country => country.subregionId === subregionId)
-    .map(country => deriveWorldCountriesCountryProgress(country.id, recallProgress))
+    .map(country => deriveCountryProgress(country.id, recallProgress))
   const countriesLearned = isSubregionCountriesLearned(learningState)
   const capitalsLearned = isSubregionCapitalsLearned(learningState)
   const countryRecallMastered = isWorldCountriesCountryRecallMastered(entries, subregionId, recallProgress)

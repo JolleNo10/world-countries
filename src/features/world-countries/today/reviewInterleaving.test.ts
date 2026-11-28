@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { countries } from '@/features/world-countries/data/countries'
 import { deriveWorldCountriesReviewSchedule } from '@/features/world-countries/learning/reviewSchedule'
-import type { WorldCountriesCoreRecallSkill } from '@/features/world-countries/learning/recallTargets'
+import type { CoreRecallSkill } from '@/features/world-countries/learning/recallTargets'
 import {
   interleaveWorldCountriesTodayReviewCandidates,
 } from './reviewInterleaving'
@@ -9,7 +9,7 @@ import type { WorldCountriesTodayReviewCandidate } from './todayPlan'
 
 function candidate(
   countryId: string,
-  skill: WorldCountriesCoreRecallSkill = 'location-to-country',
+  skill: CoreRecallSkill = 'location-to-country',
   tier: 1 | 2 | 3 = 1,
 ): WorldCountriesTodayReviewCandidate {
   const country = countries.find(entry => entry.id === countryId)!

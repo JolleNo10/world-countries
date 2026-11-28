@@ -11,9 +11,9 @@ import {
   getCountryProgressColor,
   WORLD_COUNTRIES_PROGRESS_LABELS,
 } from './progressPresentation'
-import { deriveWorldCountriesCountryProgress, type RecallProgress } from './recallProgress'
-import type { WorldCountriesProficiency } from './recallMastery'
-import type { WorldCountriesRecallSkill } from './recallTargets'
+import { deriveCountryProgress, type RecallProgress } from './recallProgress'
+import type { RecallProficiency } from './recallMastery'
+import type { RecallSkill } from './recallTargets'
 
 export interface WorldCountriesStatusMapInput {
   countries: readonly { id: CountryId }[]
@@ -74,8 +74,8 @@ export function createWorldCountriesStatusMapPresentation({
 export function getWorldCountriesCountryRecallStates(
   countryId: CountryId,
   recallProgress: RecallProgress,
-): { countryState: WorldCountriesProficiency; capitalState: WorldCountriesProficiency } {
-  const progress = deriveWorldCountriesCountryProgress(countryId, recallProgress)
+): { countryState: RecallProficiency; capitalState: RecallProficiency } {
+  const progress = deriveCountryProgress(countryId, recallProgress)
   return {
     countryState: progress.skills.get('location-to-country')?.proficiency ?? 'learned',
     capitalState: progress.skills.get('country-to-capital')?.proficiency ?? 'learned',
@@ -87,7 +87,7 @@ export function getWorldCountriesCountryRecallStates(
  * come first, then the `learned` floor, which is an absence of recall evidence
  * rather than a deficiency.
  */
-const RECALL_HEALTH_SEVERITY: readonly WorldCountriesProficiency[] = [
+const RECALL_HEALTH_SEVERITY: readonly RecallProficiency[] = [
   'weak',
   'developing',
   'learned',
@@ -101,22 +101,22 @@ const RECALL_HEALTH_SEVERITY: readonly WorldCountriesProficiency[] = [
  */
 export function getWorldCountriesSkillRecallHealth(
   countryId: CountryId,
-  skill: WorldCountriesRecallSkill,
+  skill: RecallSkill,
   readiness: WorldCountriesLearningReadiness,
   recallProgress: RecallProgress,
-): WorldCountriesProficiency | null {
+): RecallProficiency | null {
   if (readiness !== 'COUNTRIES_AND_CAPITALS_LEARNED') return null
-  return deriveWorldCountriesCountryProgress(countryId, recallProgress).skills.get(skill)?.proficiency ?? 'learned'
+  return deriveCountryProgress(countryId, recallProgress).skills.get(skill)?.proficiency ?? 'learned'
 }
 
 /** Reduce several skills to the one reading that most needs attention. */
 export function getWorldCountriesWorstRecallHealth(
   countryId: CountryId,
-  skills: readonly WorldCountriesRecallSkill[],
+  skills: readonly RecallSkill[],
   readiness: WorldCountriesLearningReadiness,
   recallProgress: RecallProgress,
-): WorldCountriesProficiency | null {
-  let worst: WorldCountriesProficiency | null = null
+): RecallProficiency | null {
+  let worst: RecallProficiency | null = null
   for (const skill of skills) {
     const health = getWorldCountriesSkillRecallHealth(countryId, skill, readiness, recallProgress)
     if (!health) return null

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deriveWorldCountriesRecallProgress } from './recallProgress'
+import { deriveRecallProgress } from './recallProgress'
 import { recallTargetIdFor } from './recallTargets'
 import { createWorldCountriesLearningPattern, createWorldCountriesLearningPatternsByCountry, createWorldCountriesLearningReadinessByCountry, deriveWorldCountriesLearningReadiness, getLearningReadinessBySubregion, getLearningReadinessForCountry, isWorldCountriesCapitalLayerEstablished, isWorldCountriesCapitalRecallMastered, isWorldCountriesCountryLayerEstablished, isWorldCountriesCountryRecallMastered, WORLD_COUNTRIES_LEARNING_BASE, WORLD_COUNTRIES_LEARNING_PATTERN_BASE, WORLD_COUNTRIES_LEARNING_PATTERN_LINE, WORLD_COUNTRIES_LEARNING_PATTERN_PITCH, WORLD_COUNTRIES_LEARNING_PATTERN_WIDTH, WORLD_COUNTRIES_LEARNING_READINESS_LEGEND_ENTRIES, WORLD_COUNTRIES_LEARNING_READINESS_STATES } from './learningReadiness'
 
@@ -58,18 +58,18 @@ describe('World Countries Learning Readiness', () => {
 
   it('only treats complete Country recall as the already-known curriculum fallback', () => {
     const entries = [{ id: 'NO', subregionId: 'northern-europe' as const }]
-    const partial = deriveWorldCountriesRecallProgress(
+    const partial = deriveRecallProgress(
       { countryIds: ['NO'], skills: ['location-to-country'] },
       [{ itemId: recallTargetIdFor('NO', 'location-to-country'), at: 1, ok: true, ms: 500, evidenceKind: 'recall', attemptType: 'review', localDate: '2026-08-10' }],
     )
-    const strong = deriveWorldCountriesRecallProgress(
+    const strong = deriveRecallProgress(
       { countryIds: ['NO'], skills: ['location-to-country'] },
       [
         { itemId: recallTargetIdFor('NO', 'location-to-country'), at: 1, ok: true, ms: 500, evidenceKind: 'recall', attemptType: 'review', localDate: '2026-08-10' },
         { itemId: recallTargetIdFor('NO', 'location-to-country'), at: 2, ok: true, ms: 500, evidenceKind: 'recall', attemptType: 'review', localDate: '2026-08-11' },
       ],
     )
-    const complete = deriveWorldCountriesRecallProgress(
+    const complete = deriveRecallProgress(
       { countryIds: ['NO'], skills: ['location-to-country'] },
       [
         { itemId: recallTargetIdFor('NO', 'location-to-country'), at: 1, ok: true, ms: 500, evidenceKind: 'recall', attemptType: 'review', localDate: '2026-08-10' },
@@ -87,7 +87,7 @@ describe('World Countries Learning Readiness', () => {
 
   it('keeps the Country fallback established after a later recall failure', () => {
     const entries = [{ id: 'NO', subregionId: 'northern-europe' as const }]
-    const progress = deriveWorldCountriesRecallProgress(
+    const progress = deriveRecallProgress(
       { countryIds: ['NO'], skills: ['location-to-country'] },
       [
         { itemId: recallTargetIdFor('NO', 'location-to-country'), at: 1, ok: true, ms: 500, evidenceKind: 'recall', attemptType: 'review', localDate: '2026-08-10' },
@@ -107,7 +107,7 @@ describe('World Countries Learning Readiness', () => {
       { id: 'NO', subregionId: 'northern-europe' as const },
       { id: 'SE', subregionId: 'northern-europe' as const },
     ]
-    const incidental = deriveWorldCountriesRecallProgress(
+    const incidental = deriveRecallProgress(
       { countryIds: ['NO', 'SE'], skills: ['country-to-capital'] },
       entries.flatMap((entry, index) => [
         {
@@ -130,7 +130,7 @@ describe('World Countries Learning Readiness', () => {
         },
       ]),
     )
-    const mastered = deriveWorldCountriesRecallProgress(
+    const mastered = deriveRecallProgress(
       { countryIds: ['NO', 'SE'], skills: ['country-to-capital'] },
       entries.flatMap((entry, index) => [
         { itemId: recallTargetIdFor(entry.id, 'country-to-capital'), at: index + 1, ok: true, ms: 500, evidenceKind: 'recall' as const, attemptType: 'review' as const, localDate: '2026-08-10' },
@@ -148,7 +148,7 @@ describe('World Countries Learning Readiness', () => {
 
   it('keeps the Capital fallback established after a later recall failure', () => {
     const entries = [{ id: 'NO', subregionId: 'northern-europe' as const }]
-    const progress = deriveWorldCountriesRecallProgress(
+    const progress = deriveRecallProgress(
       { countryIds: ['NO'], skills: ['country-to-capital'] },
       [
         { itemId: recallTargetIdFor('NO', 'country-to-capital'), at: 1, ok: true, ms: 500, evidenceKind: 'recall', attemptType: 'review', localDate: '2026-08-10' },

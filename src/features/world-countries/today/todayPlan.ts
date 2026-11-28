@@ -1,6 +1,6 @@
 import type { Country, CountryId } from '@/features/world-countries/data/countries'
 import { continentIdFor, type ContinentId, type SubregionId } from '@/features/world-countries/data/subregions'
-import type { WorldCountriesRecallHistory } from '@/features/world-countries/learning/recallHistory'
+import type { RecallHistory } from '@/features/world-countries/learning/recallHistory'
 import { deriveWorldCountriesIntroducedness, type WorldCountriesTargetIntroduction } from '@/features/world-countries/learning/todayIntroduction'
 import { getSubregionDefinition } from '@/features/world-countries/data/subregions'
 import type { SubregionLearningState } from '@/features/world-countries/learning/subregionLearningState'
@@ -13,11 +13,11 @@ import {
 } from '@/features/world-countries/learning/reviewSchedule'
 import {
   recallTargetIdFor,
-  WORLD_COUNTRIES_CORE_RECALL_SKILLS,
-  type WorldCountriesCoreRecallSkill,
+  CORE_RECALL_SKILLS,
+  type CoreRecallSkill,
 } from '@/features/world-countries/learning/recallTargets'
-import type { WorldCountriesProficiency } from '@/features/world-countries/learning/recallMastery'
-import type { RecallProgress, WorldCountriesRecallSnapshot } from '@/features/world-countries/learning/recallProgress'
+import type { RecallProficiency } from '@/features/world-countries/learning/recallMastery'
+import type { RecallProgress, RecallSnapshot } from '@/features/world-countries/learning/recallProgress'
 import {
   summarizeWorldCountriesTodayReviewReasons,
   type WorldCountriesTodayReviewReasonSummary,
@@ -32,7 +32,7 @@ const WORLD_COUNTRIES_TODAY_HIGH_CONSOLIDATION_MIN_FRAGILE_TARGETS = 16
 export type WorldCountriesTodayLearningTrack = 'learn-countries' | 'learn-capitals'
 
 export interface WorldCountriesTodayReviewCandidate {
-  target: { countryId: CountryId; skill: WorldCountriesCoreRecallSkill }
+  target: { countryId: CountryId; skill: CoreRecallSkill }
   country: Country
   schedule: WorldCountriesReviewSchedule
   purpose?: 'review' | 'consolidation'
@@ -85,7 +85,7 @@ export interface WorldCountriesTodayPlan {
 
 export interface WorldCountriesTodayPlanInput {
   activeCountries: readonly Country[]
-  recallSnapshot: WorldCountriesRecallSnapshot
+  recallSnapshot: RecallSnapshot
   learningStates?: readonly SubregionLearningState[]
   /** Effective World -> Continent -> Subregion -> Country order. */
   effectiveCountries?: readonly Country[]
@@ -95,8 +95,8 @@ export interface WorldCountriesTodayPlanInput {
   localDate?: string
 }
 
-function skillIndex(skill: WorldCountriesCoreRecallSkill): number {
-  return WORLD_COUNTRIES_CORE_RECALL_SKILLS.indexOf(skill)
+function skillIndex(skill: CoreRecallSkill): number {
+  return CORE_RECALL_SKILLS.indexOf(skill)
 }
 
 function orderedActiveCountries(
@@ -114,8 +114,8 @@ function orderedActiveCountries(
 
 function createCandidate(
   country: Country,
-  skill: WorldCountriesCoreRecallSkill,
-  history: WorldCountriesRecallHistory,
+  skill: CoreRecallSkill,
+  history: RecallHistory,
   reviewEligible: boolean,
   milestoneAt: number | null,
   options: Pick<WorldCountriesTodayPlanInput, 'now' | 'localDate'>,
@@ -131,7 +131,7 @@ function createCandidate(
 }
 
 function isTargetEstablishedForReadiness(
-  skill: WorldCountriesCoreRecallSkill,
+  skill: CoreRecallSkill,
   readiness: WorldCountriesLearningReadiness,
 ): boolean {
   return skill === 'location-to-country'
@@ -139,7 +139,7 @@ function isTargetEstablishedForReadiness(
     : readiness === 'COUNTRIES_AND_CAPITALS_LEARNED'
 }
 
-function createsConsolidationPressure(proficiency: WorldCountriesProficiency): boolean {
+function createsConsolidationPressure(proficiency: RecallProficiency): boolean {
   return proficiency === 'learned'
     || proficiency === 'weak'
     || proficiency === 'developing'
@@ -174,7 +174,7 @@ function deriveConsolidationPressure({
 
   for (const country of countries) {
     const readiness = establishedReadinessByCountry.get(country.id) ?? 'NOT_LEARNED'
-    for (const skill of WORLD_COUNTRIES_CORE_RECALL_SKILLS) {
+    for (const skill of CORE_RECALL_SKILLS) {
       if (!isTargetEstablishedForReadiness(skill, readiness)) continue
       const progress = progressByTarget.get(recallTargetIdFor(country.id, skill))
       if (!progress || progress.mastered) continue
@@ -230,7 +230,7 @@ function compareCandidates(
   return skillIndex(left.target.skill) - skillIndex(right.target.skill)
 }
 
-function proficiencyIndex(proficiency: WorldCountriesProficiency): number {
+function proficiencyIndex(proficiency: RecallProficiency): number {
   switch (proficiency) {
     case 'learned': return 0
     case 'weak': return 1
@@ -376,7 +376,7 @@ export function buildWorldCountriesTodayPlan(
   const dueCandidates: WorldCountriesTodayReviewCandidate[] = []
   const consolidationCandidates: WorldCountriesTodayReviewCandidate[] = []
   const incompleteCountries = new Set(
-    effectiveCountries.filter(country => WORLD_COUNTRIES_CORE_RECALL_SKILLS.some(skill => (
+    effectiveCountries.filter(country => CORE_RECALL_SKILLS.some(skill => (
       !progressByTarget.get(recallTargetIdFor(country.id, skill))?.mastered
     ))).map(country => country.id),
   )
@@ -388,7 +388,7 @@ export function buildWorldCountriesTodayPlan(
   )
 
   for (const country of effectiveCountries) {
-    for (const skill of WORLD_COUNTRIES_CORE_RECALL_SKILLS) {
+    for (const skill of CORE_RECALL_SKILLS) {
       const itemId = recallTargetIdFor(country.id, skill)
       const readiness = establishedReadinessByCountry.get(country.id) ?? 'NOT_LEARNED'
       const reviewEligible = isTargetEstablishedForReadiness(skill, readiness)

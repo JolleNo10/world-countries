@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { CountryId } from '@/features/world-countries/data/countries'
-import { deriveWorldCountriesCountryProgress, deriveWorldCountriesRecallProgress } from './recallProgress'
-import { WORLD_COUNTRIES_CORE_RECALL_SKILLS, recallTargetIdFor } from './recallTargets'
+import { deriveCountryProgress, deriveRecallProgress } from './recallProgress'
+import { CORE_RECALL_SKILLS, recallTargetIdFor } from './recallTargets'
 import type { WorldCountriesLearningReadiness } from './learningReadiness'
 import {
   WORLD_COUNTRIES_STATUSES,
@@ -140,11 +140,11 @@ describe('deriveWorldCountriesScopeStatus over Country evidence', () => {
   it('holds a Country on its Learning rung no matter how strong its recall evidence is', () => {
     // Recall health is gated behind the durable Learning ladder, so evidence
     // alone must not promote a Country that has not been learned.
-    const recallProgress = deriveWorldCountriesRecallProgress(
-      { countryIds: ['NO'], skills: WORLD_COUNTRIES_CORE_RECALL_SKILLS },
+    const recallProgress = deriveRecallProgress(
+      { countryIds: ['NO'], skills: CORE_RECALL_SKILLS },
       masteredAttempts('NO'),
     )
-    const progressByCountry = new Map([['NO' as CountryId, deriveWorldCountriesCountryProgress('NO', recallProgress)]])
+    const progressByCountry = new Map([['NO' as CountryId, deriveCountryProgress('NO', recallProgress)]])
     const readiness = new Map<CountryId, WorldCountriesLearningReadiness>([['NO', 'NOT_LEARNED']])
 
     const status = deriveWorldCountriesScopeStatus(['NO'], readiness, progressByCountry)
@@ -154,11 +154,11 @@ describe('deriveWorldCountriesScopeStatus over Country evidence', () => {
   })
 
   it('reads recall health once the Country has learned both tracks', () => {
-    const recallProgress = deriveWorldCountriesRecallProgress(
-      { countryIds: ['NO'], skills: WORLD_COUNTRIES_CORE_RECALL_SKILLS },
+    const recallProgress = deriveRecallProgress(
+      { countryIds: ['NO'], skills: CORE_RECALL_SKILLS },
       masteredAttempts('NO'),
     )
-    const progressByCountry = new Map([['NO' as CountryId, deriveWorldCountriesCountryProgress('NO', recallProgress)]])
+    const progressByCountry = new Map([['NO' as CountryId, deriveCountryProgress('NO', recallProgress)]])
     const readiness = new Map<CountryId, WorldCountriesLearningReadiness>([['NO', 'COUNTRIES_AND_CAPITALS_LEARNED']])
 
     const status = deriveWorldCountriesScopeStatus(['NO'], readiness, progressByCountry)

@@ -10,7 +10,7 @@ vi.mock('@/core/learning', () => ({
   recordAttemptOrThrow: recordAttemptOrThrowMock,
 }))
 
-import { recordWorldCountriesAttempt, recordWorldCountriesAttemptOrThrow } from './recallProgress'
+import { recordCountryRecallAttempt, recordCountryRecallAttemptOrThrow } from './recallProgress'
 
 describe('World Countries attempt evidence adapter', () => {
 beforeEach(() => {
@@ -19,7 +19,7 @@ beforeEach(() => {
 })
 
   it('persists the cognitive evidence kind and answer-time local date', async () => {
-    await recordWorldCountriesAttempt('NO', 'country-to-capital', {
+    await recordCountryRecallAttempt('NO', 'country-to-capital', {
       at: Date.UTC(2026, 7, 10, 18),
       ok: true,
       ms: 1200,
@@ -39,7 +39,7 @@ beforeEach(() => {
   })
 
   it('does not promote records with omitted evidence kind to mastery evidence', async () => {
-    await recordWorldCountriesAttempt('NO', 'location-to-country', {
+    await recordCountryRecallAttempt('NO', 'location-to-country', {
       at: Date.UTC(2026, 7, 10, 18),
       ok: true,
       ms: 1200,
@@ -66,7 +66,7 @@ beforeEach(() => {
       evidenceKind: 'recall' as const,
     }
 
-    await recordWorldCountriesAttemptOrThrow('NO', 'location-to-country', input)
+    await recordCountryRecallAttemptOrThrow('NO', 'location-to-country', input)
 
     expect(recordAttemptOrThrowMock).toHaveBeenCalledWith(
       'world-countries:location-to-country:NO',

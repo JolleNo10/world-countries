@@ -2,8 +2,8 @@ import type { Continent, Country, CountryId } from '@/features/world-countries/d
 import { getAllSubregionMetadata } from '@/features/world-countries/geography/subregionMetadataStore'
 import { getAllContinentMetadata } from '@/features/world-countries/geography/continentMetadataStore'
 import { getWorldMetadata } from '@/features/world-countries/geography/worldMetadataStore'
-import { loadWorldCountriesRecallProgress } from '@/features/world-countries/learning/recallProgress'
-import type { WorldCountriesRecallSkill } from '@/features/world-countries/learning/recallTargets'
+import { loadRecallProgress } from '@/features/world-countries/learning/recallProgress'
+import type { RecallSkill } from '@/features/world-countries/learning/recallTargets'
 import type { WorldCountriesPracticeMode } from '@/features/world-countries/practice/practiceModes'
 import { createDrillCountryOrder, getWorldCountriesSessionOrder } from './drillOrder'
 import { getSkillsForDrillMode } from './drillModes'
@@ -18,7 +18,7 @@ export interface ResolveDrillSessionLaunchOptions {
   proficiencySelection: WorldCountriesProficiencySelection
   interaction?: PracticeSessionInteraction
   activity?: 'drill' | 'practice'
-  skills?: readonly WorldCountriesRecallSkill[]
+  skills?: readonly RecallSkill[]
   practiceMode?: WorldCountriesPracticeMode
   /** A transient Country subset for a retry; it never changes preferences. */
   countryIds?: readonly CountryId[]
@@ -34,7 +34,7 @@ export interface WorldCountriesDrillSessionLaunch {
   entries: readonly Country[]
   countryIds: readonly CountryId[]
   countryOrder: readonly CountryId[]
-  skills?: readonly WorldCountriesRecallSkill[]
+  skills?: readonly RecallSkill[]
   interaction: PracticeSessionInteraction
   activity: 'drill' | 'practice'
   practiceMode?: WorldCountriesPracticeMode
@@ -96,7 +96,7 @@ export function resolveDrillSessionLaunch({
 
   if (!countryIds && proficiencySelection.length > 0) {
     const proficiencySkills = skills ?? [...getSkillsForDrillMode(startPreferences.mode)]
-    return loadWorldCountriesRecallProgress({
+    return loadRecallProgress({
       countryIds: activeCountries.map(country => country.id),
       skills: proficiencySkills,
     }).then(progress => {

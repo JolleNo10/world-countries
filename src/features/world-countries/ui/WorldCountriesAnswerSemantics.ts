@@ -1,4 +1,4 @@
-import type { WorldCountriesRecallSkill } from '@/features/world-countries/learning/recallTargets'
+import type { RecallSkill } from '@/features/world-countries/learning/recallTargets'
 
 export type WorldCountriesAnswerKind = 'country' | 'capital'
 
@@ -34,7 +34,7 @@ const WORLD_COUNTRIES_ANSWER_ACCENTS: Record<WorldCountriesAnswerKind, WorldCoun
 }
 
 /** Derive the domain of the answer the learner must provide for a recall skill. */
-export function getWorldCountriesAnswerKind(skill: WorldCountriesRecallSkill): WorldCountriesAnswerKind {
+export function getWorldCountriesAnswerKind(skill: RecallSkill): WorldCountriesAnswerKind {
   return skill === 'country-to-capital' ? 'capital' : 'country'
 }
 

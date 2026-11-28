@@ -13,7 +13,7 @@ const recordAttemptMock = vi.hoisted(() => vi.fn(() => Promise.resolve()))
 vi.mock('@/app/layout/PageLayoutContext', () => ({ useRails: useRailsMock }))
 vi.mock('@/features/world-countries/learning/recallProgress', async importOriginal => ({
   ...(await importOriginal<typeof import('@/features/world-countries/learning/recallProgress')>()),
-  recordWorldCountriesAttempt: recordAttemptMock,
+  recordCountryRecallAttempt: recordAttemptMock,
 }))
 vi.mock('./LearningMapSurface', () => ({ LearningMapSurface: (props: { context: ReactNode; mapMeta?: ReactNode; children: ReactNode }) => { learningMapSurfaceMock(props); return createElement('div', null, props.mapMeta, props.context, props.children) } }))
 vi.mock('./StagedWalkthroughStep', () => ({

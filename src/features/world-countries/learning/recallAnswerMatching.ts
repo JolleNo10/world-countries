@@ -4,7 +4,7 @@ import {
   classifyPlaceName,
   type PlaceMatchKind,
 } from './answerMatching'
-import type { WorldCountriesRecallSkill } from './recallTargets'
+import type { RecallSkill } from './recallTargets'
 
 export type RecallAnswerMatchKind = PlaceMatchKind | 'wrong-kind'
 
@@ -17,7 +17,7 @@ export interface RecallAnswerOptions {
 
 /** Evaluate a typed answer against the relationship represented by a skill. */
 export function classifyRecallAnswer(
-  skill: WorldCountriesRecallSkill,
+  skill: RecallSkill,
   value: string,
   country: Country,
   options: RecallAnswerOptions = {},
@@ -46,7 +46,7 @@ export function classifyRecallAnswer(
 }
 
 /** Describe the neutral retry shown when the opposite side of the pair is entered. */
-export function getRecallAnswerKindMistakeMessage(skill: WorldCountriesRecallSkill): string {
+export function getRecallAnswerKindMistakeMessage(skill: RecallSkill): string {
   return skill === 'country-to-capital'
     ? "That's the Country — enter its Capital."
     : "That's the Capital — enter the Country."

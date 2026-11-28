@@ -25,15 +25,15 @@ vi.mock('@/app/settings/SettingsContext', () => ({
   useSettings: () => ({ settings: { worldCountriesFuzzyAnswerMatching: false, worldCountriesNewItemsPerSet: 3 } }),
 }))
 vi.mock('@/app/layout/PageLayoutContext', () => ({ usePageLayoutPresentation: vi.fn(), useRails: useRailsMock }))
-vi.mock('@/features/world-countries/WorldCountriesPopulationContext', () => ({
-  useWorldCountriesPopulation: () => activeCountries,
+vi.mock('@/features/world-countries/CountryPopulationContext', () => ({
+  useCountryPopulation: () => activeCountries,
 }))
 vi.mock('@/features/world-countries/geography/effectiveOrder', () => ({
   getWorldCountriesInEffectiveOrder: (population: readonly { subregionId: string }[] = activeCountries) => ({ countries: population, subregionIds: [...new Set(population.map(country => country.subregionId))] }),
 }))
 vi.mock('@/features/world-countries/learning/recallHistory', async importOriginal => ({
   ...await importOriginal<typeof import('@/features/world-countries/learning/recallHistory')>(),
-  loadWorldCountriesRecallHistory: loadHistoryMock,
+  loadRecallHistory: loadHistoryMock,
 }))
 vi.mock('@/features/world-countries/maps/GeographyOverviewMap', () => ({
   GeographyOverviewMap: (props: Record<string, unknown>) => {

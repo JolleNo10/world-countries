@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { countries } from '@/features/world-countries/data/countries'
-import { deriveWorldCountriesRecallProgress } from '@/features/world-countries/learning/recallProgress'
+import { deriveRecallProgress } from '@/features/world-countries/learning/recallProgress'
 import { deriveWorldCountriesJourneyPresentation } from './journeyPresentation'
 
 const norway = countries.filter(country => country.id === 'NO')
 
 function progressFor(attempts: readonly { itemId: string; at: number; ok: boolean }[]) {
-  return deriveWorldCountriesRecallProgress(
+  return deriveRecallProgress(
     { countryIds: ['NO'], skills: ['location-to-country', 'country-to-capital'] },
     attempts.map((attempt, index) => ({ ...attempt, ms: 100, localDate: `2026-08-${10 + index}`, evidenceKind: 'recall' as const, attemptType: 'review' as const })),
   )

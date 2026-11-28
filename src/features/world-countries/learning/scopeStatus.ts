@@ -1,7 +1,7 @@
 import type { CountryId } from '@/features/world-countries/data/countries'
 import type { WorldCountriesLearningReadiness } from './learningReadiness'
 import { deriveWorldCountriesPrimaryStatus, WORLD_COUNTRIES_PROGRESS_LABELS } from './progressPresentation'
-import type { WorldCountriesCountryProgress } from './recallProgress'
+import type { CountryProgress } from './recallProgress'
 
 /**
  * The seven statuses a Country or scope can hold, lowest first.
@@ -70,7 +70,7 @@ export function isWorldCountriesLearningStatus(status: WorldCountriesStatus): bo
 /** Place one Country on the status list; recall health is gated behind Learning. */
 export function getWorldCountriesCountryStatus(
   readiness: WorldCountriesLearningReadiness,
-  progress: WorldCountriesCountryProgress,
+  progress: CountryProgress,
 ): WorldCountriesStatus {
   const status = deriveWorldCountriesPrimaryStatus(readiness, progress)
   if (status.kind === 'learning') {
@@ -85,7 +85,7 @@ export function getWorldCountriesCountryStatus(
 export function countWorldCountriesStatuses(
   countryIds: readonly CountryId[],
   readinessByCountry: ReadonlyMap<CountryId, WorldCountriesLearningReadiness>,
-  progressByCountry: ReadonlyMap<CountryId, WorldCountriesCountryProgress>,
+  progressByCountry: ReadonlyMap<CountryId, CountryProgress>,
 ): Record<WorldCountriesStatus, number> {
   const counts = Object.fromEntries(
     WORLD_COUNTRIES_STATUSES.map(status => [status, 0]),
@@ -152,7 +152,7 @@ export function deriveWorldCountriesScopeStatusFromCounts(
 export function deriveWorldCountriesScopeStatus(
   countryIds: readonly CountryId[],
   readinessByCountry: ReadonlyMap<CountryId, WorldCountriesLearningReadiness>,
-  progressByCountry: ReadonlyMap<CountryId, WorldCountriesCountryProgress>,
+  progressByCountry: ReadonlyMap<CountryId, CountryProgress>,
 ): WorldCountriesScopeStatus {
   const uniqueCountryIds = [...new Set(countryIds)]
   return deriveWorldCountriesScopeStatusFromCounts(

@@ -2,12 +2,12 @@ import type { Attempt } from '@/core/learning'
 import { getAllAttemptsOrThrow, rewriteAttemptsForItem } from '@/core/learning'
 import { countries } from '@/features/world-countries/data/countries'
 import { getAllRetainedSubregionLearningSnapshots } from './subregionLearningStore'
-import { recordWorldCountriesAttemptOrThrow } from './recallProgress'
+import { recordCountryRecallAttemptOrThrow } from './recallProgress'
 import {
-  parseWorldCountriesRecallTargetId,
+  parseRecallTargetId,
   recallTargetIdFor,
-  WORLD_COUNTRIES_CORE_RECALL_SKILLS,
-  type WorldCountriesCoreRecallSkill,
+  CORE_RECALL_SKILLS,
+  type CoreRecallSkill,
 } from './recallTargets'
 import { isWorldCountriesAttemptType } from './attemptTypes'
 import { isValidWorldCountriesLocalDate, worldCountriesLocalDateForTimestamp } from './reviewSchedule'
@@ -29,7 +29,7 @@ let migrationQueue: Promise<void> = Promise.resolve()
 const canonicalCountryIds = new Set(countries.map(country => country.id))
 
 function isRecognizedWorldCountriesItemId(itemId: string): boolean {
-  const target = parseWorldCountriesRecallTargetId(itemId)
+  const target = parseRecallTargetId(itemId)
   return target !== null && canonicalCountryIds.has(target.countryId)
 }
 
@@ -42,7 +42,7 @@ function effectiveCandidateDate(attempt: Attempt): string {
 function learningMilestones(): Map<string, LearningMilestone[]> {
   const milestones = new Map<string, LearningMilestone[]>()
   for (const snapshot of getAllRetainedSubregionLearningSnapshots()) {
-    const entries: Array<[WorldCountriesCoreRecallSkill, number | undefined]> = [
+    const entries: Array<[CoreRecallSkill, number | undefined]> = [
       ['location-to-country', snapshot.countriesLearnedAt],
       ['country-to-capital', snapshot.capitalsLearnedAt],
     ]
@@ -133,10 +133,10 @@ async function runWorldCountriesAttemptProvenanceMigration(): Promise<WorldCount
   let synthetic = 0
   for (const [itemId, candidates] of milestones) {
     if (learningItemIds.has(itemId)) continue
-    const target = parseWorldCountriesRecallTargetId(itemId)
+    const target = parseRecallTargetId(itemId)
     const earliestMilestone = candidates[0]
     if (!target || !earliestMilestone) continue
-    await recordWorldCountriesAttemptOrThrow(target.countryId, target.skill, {
+    await recordCountryRecallAttemptOrThrow(target.countryId, target.skill, {
       at: earliestMilestone.learnedAt,
       ok: true,
       ms: WORLD_COUNTRIES_UNTIMED_ATTEMPT_MS,

@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, createElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import type { Country } from '@/features/world-countries/data/countries'
-import { deriveWorldCountriesRecallProgress, type RecallProgress } from '@/features/world-countries/learning/recallProgress'
-import { WORLD_COUNTRIES_CORE_RECALL_SKILLS, recallTargetIdFor } from '@/features/world-countries/learning/recallTargets'
+import { deriveRecallProgress, type RecallProgress } from '@/features/world-countries/learning/recallProgress'
+import { CORE_RECALL_SKILLS, recallTargetIdFor } from '@/features/world-countries/learning/recallTargets'
 import { getSubregionLearningState } from '@/features/world-countries/learning/subregionLearningStore'
 import { CapitalLearningFlow } from './CapitalLearningFlow'
 
@@ -14,7 +14,7 @@ const learningMapSurfaceMock = vi.hoisted(() => vi.fn())
 const recordAttemptMock = vi.hoisted(() => vi.fn(() => Promise.resolve()))
 vi.mock('@/features/world-countries/learning/recallProgress', async importOriginal => ({
   ...(await importOriginal<typeof import('@/features/world-countries/learning/recallProgress')>()),
-  recordWorldCountriesAttempt: recordAttemptMock,
+  recordCountryRecallAttempt: recordAttemptMock,
 }))
 vi.mock('@/app/layout/PageLayoutContext', () => ({ useRails: useRailsMock }))
 vi.mock('./LearningMapSurface', () => ({ LearningMapSurface: (props: { context: ReactNode; mapMeta?: ReactNode; children: ReactNode }) => { learningMapSurfaceMock(props); return createElement('div', null, props.mapMeta, props.context, props.children) } }))
@@ -102,7 +102,7 @@ function reachCapitalFinalGate(container: HTMLDivElement): HTMLDivElement {
 }
 
 function strongRecallProgress(): RecallProgress {
-  return deriveWorldCountriesRecallProgress({ countryIds: ['NO'], skills: [...WORLD_COUNTRIES_CORE_RECALL_SKILLS] }, WORLD_COUNTRIES_CORE_RECALL_SKILLS.flatMap((skill, index) => [
+  return deriveRecallProgress({ countryIds: ['NO'], skills: [...CORE_RECALL_SKILLS] }, CORE_RECALL_SKILLS.flatMap((skill, index) => [
     { itemId: recallTargetIdFor('NO', skill), at: index * 2 + 1, ok: true, ms: 500, evidenceKind: 'recall' as const, attemptType: 'review' as const, localDate: '2026-08-10' },
     { itemId: recallTargetIdFor('NO', skill), at: index * 2 + 2, ok: true, ms: 500, evidenceKind: 'recall' as const, attemptType: 'review' as const, localDate: '2026-08-10' },
   ]))

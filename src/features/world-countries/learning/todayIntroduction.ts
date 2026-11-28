@@ -3,27 +3,27 @@ import type { Country, CountryId } from '@/features/world-countries/data/countri
 import type { SubregionLearningState } from './subregionLearningState'
 import {
   recallTargetIdFor,
-  WORLD_COUNTRIES_CORE_RECALL_SKILLS,
-  type WorldCountriesCoreRecallSkill,
-  type WorldCountriesRecallTarget,
+  CORE_RECALL_SKILLS,
+  type CoreRecallSkill,
+  type RecallTarget,
 } from './recallTargets'
 
 export type WorldCountriesIntroductionSource = 'attempt' | 'milestone' | 'none'
 
 export interface WorldCountriesTargetIntroduction {
-  target: WorldCountriesRecallTarget
+  target: RecallTarget
   introduced: boolean
   source: WorldCountriesIntroductionSource
   milestoneAt: number | null
 }
 
-function milestoneFieldForSkill(skill: WorldCountriesCoreRecallSkill): keyof SubregionLearningState {
+function milestoneFieldForSkill(skill: CoreRecallSkill): keyof SubregionLearningState {
   return skill === 'location-to-country' ? 'countriesLearnedAt' : 'capitalsLearnedAt'
 }
 
 function validMilestoneAt(
   state: SubregionLearningState | undefined,
-  skill: WorldCountriesCoreRecallSkill,
+  skill: CoreRecallSkill,
 ): number | null {
   const value = state?.[milestoneFieldForSkill(skill)]
   return typeof value === 'number' && Number.isFinite(value) ? value : null
@@ -31,7 +31,7 @@ function validMilestoneAt(
 
 /** Derive planner-only introduction for one core target. */
 export function deriveWorldCountriesTargetIntroduction(
-  target: WorldCountriesRecallTarget,
+  target: RecallTarget,
   history: readonly Attempt[],
   learningState?: SubregionLearningState,
 ): WorldCountriesTargetIntroduction {
@@ -58,7 +58,7 @@ export function deriveWorldCountriesIntroducedness(
   const result = new Map<string, WorldCountriesTargetIntroduction>()
 
   for (const country of activeCountries) {
-    for (const skill of WORLD_COUNTRIES_CORE_RECALL_SKILLS) {
+    for (const skill of CORE_RECALL_SKILLS) {
       const target = { countryId: country.id as CountryId, skill }
       const itemId = recallTargetIdFor(country.id, skill)
       result.set(itemId, deriveWorldCountriesTargetIntroduction(

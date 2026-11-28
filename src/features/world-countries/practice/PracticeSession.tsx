@@ -7,8 +7,8 @@ import type { Country, CountryId } from '@/features/world-countries/data/countri
 import { classifyRecallAnswer, type RecallAnswerMatchKind } from '@/features/world-countries/learning/recallAnswerMatching'
 import { evaluateRecallAnswer } from '@/features/world-countries/learning/recallAnswerEvaluation'
 import { deriveRecallTaskPresentation } from '@/features/world-countries/learning/recallTaskPresentation'
-import { getCurrentRecallStep, type WorldCountriesRecallSessionState } from '@/features/world-countries/learning/recallSession'
-import type { WorldCountriesRecallSkill } from '@/features/world-countries/learning/recallTargets'
+import { getCurrentRecallStep, type RecallSessionState } from '@/features/world-countries/learning/recallSession'
+import type { RecallSkill } from '@/features/world-countries/learning/recallTargets'
 import type { WorldCountriesSubregionScope } from '@/features/world-countries/geography/subregionScope'
 import type { WorldCountriesPracticeInteraction } from './practiceModes'
 import { CountryLearningMap } from '@/features/world-countries/learning/CountryLearningMap'
@@ -23,7 +23,7 @@ import { SUCCESS_FEEDBACK_DURATION_MS, CORRECTION_FEEDBACK_DURATION_MS } from '@
 
 export interface PracticeSessionAnswer {
   countryId: CountryId
-  skill: WorldCountriesRecallSkill
+  skill: RecallSkill
   answer: string
   correct: boolean
 }
@@ -44,7 +44,7 @@ interface StepFeedback {
 export function PracticeSession({ answerMode, fuzzyMatching, state, selection, scopeLabel, entries, onAnswer, onContinue, onExit, interaction = 'recall', proficiencySelection = [], learningStates, activeCountries }: {
   answerMode: AnswerMode
   fuzzyMatching: boolean
-  state: WorldCountriesRecallSessionState
+  state: RecallSessionState
   selection: WorldCountriesSubregionScope
   scopeLabel?: string
   entries: readonly Country[]

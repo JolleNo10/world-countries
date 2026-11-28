@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  deriveWorldCountriesAtomicProgress,
-  deriveWorldCountriesAtomicProgressEvaluation,
+  deriveAtomicRecallProgress,
+  evaluateAtomicRecallProgress,
 } from './recallMastery'
 import { recallTargetIdFor } from './recallTargets'
 
@@ -29,7 +29,7 @@ describe('World Countries atomic mastery evaluation', () => {
       ...attempt(index + 1, '2026-09-01', 'review'),
       evidenceKind: 'recognition' as const,
     }))
-    expect(deriveWorldCountriesAtomicProgress(itemId, evidence)).toMatchObject({
+    expect(deriveAtomicRecallProgress(itemId, evidence)).toMatchObject({
       correct: 512, consecutiveCorrect: 512, proficiency: 'strong', mastered: false, hasEverMastered: false,
     })
   })
@@ -49,26 +49,26 @@ describe('World Countries atomic mastery evaluation', () => {
       attempt(11, '2026-09-08', 'review'),
     ]
 
-    const evaluation = deriveWorldCountriesAtomicProgressEvaluation(itemId, evidence)
+    const evaluation = evaluateAtomicRecallProgress(itemId, evidence)
     expect(evaluation.steps.map(step => step.proficiencyAfter)).toEqual([
       'learned', 'weak', 'developing', 'developing', 'strong',
       'developing', 'developing', 'strong', 'mastered', 'strong', 'mastered',
     ])
     expect(evaluation.masteryQualifyingRecallDates).toEqual(['2026-09-08'])
-    expect(evaluation.progress).toEqual(deriveWorldCountriesAtomicProgress(itemId, evidence))
+    expect(evaluation.progress).toEqual(deriveAtomicRecallProgress(itemId, evidence))
   })
 
   it('treats all Legacy evidence as performance once explicit Learning exists', () => {
-    const developing = deriveWorldCountriesAtomicProgress(itemId, [
+    const developing = deriveAtomicRecallProgress(itemId, [
       attempt(1, '2026-09-01', 'learning'),
       attempt(2, '2026-09-02', 'legacy'),
     ])
-    const strong = deriveWorldCountriesAtomicProgress(itemId, [
+    const strong = deriveAtomicRecallProgress(itemId, [
       attempt(1, '2026-09-01', 'learning'),
       attempt(2, '2026-09-02', 'legacy'),
       attempt(3, '2026-09-03', 'legacy'),
     ])
-    const mastered = deriveWorldCountriesAtomicProgress(itemId, [
+    const mastered = deriveAtomicRecallProgress(itemId, [
       attempt(1, '2026-09-01', 'learning'),
       attempt(2, '2026-09-02', 'legacy'),
       attempt(3, '2026-09-03', 'legacy'),
@@ -82,16 +82,16 @@ describe('World Countries atomic mastery evaluation', () => {
   })
 
   it('keeps the first Legacy cluster as acquisition when Learning is absent', () => {
-    const developing = deriveWorldCountriesAtomicProgress(itemId, [
+    const developing = deriveAtomicRecallProgress(itemId, [
       attempt(1, '2026-09-01', 'legacy'),
       attempt(2, '2026-09-02', 'legacy'),
     ])
-    const strong = deriveWorldCountriesAtomicProgress(itemId, [
+    const strong = deriveAtomicRecallProgress(itemId, [
       attempt(1, '2026-09-01', 'legacy'),
       attempt(2, '2026-09-02', 'legacy'),
       attempt(3, '2026-09-03', 'legacy'),
     ])
-    const mastered = deriveWorldCountriesAtomicProgress(itemId, [
+    const mastered = deriveAtomicRecallProgress(itemId, [
       attempt(1, '2026-09-01', 'legacy'),
       attempt(2, '2026-09-02', 'legacy'),
       attempt(3, '2026-09-03', 'legacy'),
@@ -105,7 +105,7 @@ describe('World Countries atomic mastery evaluation', () => {
 
   it('applies the same explicit Learning rule independently to Capital targets', () => {
     const capitalId = recallTargetIdFor('NO', 'country-to-capital')
-    const progress = deriveWorldCountriesAtomicProgress(capitalId, [
+    const progress = deriveAtomicRecallProgress(capitalId, [
       attempt(1, '2026-09-01', 'learning'),
       attempt(2, '2026-09-02', 'legacy'),
       attempt(3, '2026-09-03', 'legacy'),
@@ -115,13 +115,13 @@ describe('World Countries atomic mastery evaluation', () => {
   })
 
   it('treats a later Legacy failure as performance, while Learning failures remain acquisition-only', () => {
-    const performanceFailure = deriveWorldCountriesAtomicProgress(itemId, [
+    const performanceFailure = deriveAtomicRecallProgress(itemId, [
       attempt(1, '2026-09-01', 'learning'),
       attempt(2, '2026-09-02', 'legacy'),
       attempt(3, '2026-09-03', 'legacy'),
       attempt(4, '2026-09-04', 'legacy', false),
     ])
-    const learningFailure = deriveWorldCountriesAtomicProgress(itemId, [
+    const learningFailure = deriveAtomicRecallProgress(itemId, [
       attempt(1, '2026-09-01', 'learning', false),
       attempt(2, '2026-09-02', 'learning', true),
     ])
@@ -131,11 +131,11 @@ describe('World Countries atomic mastery evaluation', () => {
   })
 
   it('keeps untyped and unknown provenance on the Legacy compatibility path', () => {
-    const untyped = deriveWorldCountriesAtomicProgress(itemId, [
+    const untyped = deriveAtomicRecallProgress(itemId, [
       attempt(1, '2026-09-01', undefined),
       attempt(2, '2026-09-02', undefined),
     ])
-    const unknown = deriveWorldCountriesAtomicProgress(itemId, [
+    const unknown = deriveAtomicRecallProgress(itemId, [
       attempt(1, '2026-09-01', 'future-activity'),
       attempt(2, '2026-09-02', 'future-activity'),
     ])
@@ -151,8 +151,8 @@ describe('World Countries atomic mastery evaluation', () => {
       attempt(3, '2026-09-03', 'legacy'),
       attempt(4, '2026-09-04', 'legacy'),
     ]
-    const evaluation = deriveWorldCountriesAtomicProgressEvaluation(itemId, attempts)
-    const progress = deriveWorldCountriesAtomicProgress(itemId, attempts)
+    const evaluation = evaluateAtomicRecallProgress(itemId, attempts)
+    const progress = deriveAtomicRecallProgress(itemId, attempts)
 
     expect(evaluation.progress).toEqual(progress)
     expect(evaluation.steps.map(step => [step.evaluatedAs, step.proficiencyAfter, step.masteredAfter])).toEqual([
@@ -170,7 +170,7 @@ describe('World Countries atomic mastery evaluation', () => {
   })
 
   it('shows raw missing provenance separately from effective Legacy classification', () => {
-    const evaluation = deriveWorldCountriesAtomicProgressEvaluation(itemId, [
+    const evaluation = evaluateAtomicRecallProgress(itemId, [
       attempt(1, '2026-09-01', undefined),
       attempt(2, '2026-09-02', 'legacy'),
     ])

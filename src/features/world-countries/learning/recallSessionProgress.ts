@@ -1,4 +1,4 @@
-import { getRecallSessionTotalSteps, type WorldCountriesRecallSessionState } from './recallSession'
+import { getRecallSessionTotalSteps, type RecallSessionState } from './recallSession'
 
 export interface RecallSessionProgress {
   totalSteps: number
@@ -11,7 +11,7 @@ export interface RecallSessionProgress {
  * The Drill session has its own `deriveDrillSessionProgress` because it reads
  * skills via `getDrillSessionSkills` rather than from `state.skills` directly.
  */
-export function deriveRecallSessionProgress(state: WorldCountriesRecallSessionState): RecallSessionProgress {
+export function deriveRecallSessionProgress(state: RecallSessionState): RecallSessionProgress {
   const totalSteps = getRecallSessionTotalSteps(state)
   const completedSteps = state.countryIndex * state.skills.length + state.stepIndex
   return {

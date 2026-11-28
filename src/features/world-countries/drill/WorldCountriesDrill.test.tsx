@@ -4,7 +4,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SettingsProvider } from '@/app/settings/SettingsContext'
-import { WorldCountriesPopulationProvider } from '@/features/world-countries/WorldCountriesPopulationContext'
+import { CountryPopulationProvider } from '@/features/world-countries/CountryPopulationContext'
 import { countries, type Country } from '@/features/world-countries/data/countries'
 import { WorldCountriesDrill } from './WorldCountriesDrill'
 import { getCurrentDrillStep, getDrillSessionSkills, type DrillAnswerRecord, type DrillSessionState } from './drillSessionState'
@@ -15,7 +15,7 @@ const drillResultsProps = vi.hoisted(() => ({ current: null as Record<string, un
 const practiceResultsProps = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
 const drillSetupProps = vi.hoisted(() => ({ current: null as Record<string, unknown> | null }))
 const loadRecallProgressMock = vi.hoisted(() => vi.fn(async () => new Map()))
-const recordWorldCountriesAttemptMock = vi.hoisted(() => vi.fn(() => Promise.resolve()))
+const recordCountryRecallAttemptMock = vi.hoisted(() => vi.fn(() => Promise.resolve()))
 const resolveProficiencyScopeMock = vi.hoisted(() => vi.fn(() => ({ counts: { weak: 0, developing: 0 }, countryIds: [], countries: [] })))
 
 vi.mock('./DrillSetup', () => ({
@@ -64,8 +64,8 @@ vi.mock('@/features/world-countries/practice/PracticeResults', () => ({
 
 vi.mock('@/features/world-countries/learning/recallProgress', async importOriginal => ({
   ...await importOriginal<typeof import('@/features/world-countries/learning/recallProgress')>(),
-  loadWorldCountriesRecallProgress: loadRecallProgressMock,
-  recordWorldCountriesAttempt: recordWorldCountriesAttemptMock,
+  loadRecallProgress: loadRecallProgressMock,
+  recordCountryRecallAttempt: recordCountryRecallAttemptMock,
 }))
 vi.mock('./drillProficiencyScope', async importOriginal => ({ ...await importOriginal<typeof import('./drillProficiencyScope')>(), resolveDrillProficiencyScope: resolveProficiencyScopeMock }))
 
@@ -100,7 +100,7 @@ afterEach(() => {
   drillSetupProps.current = null
   document.body.replaceChildren()
   loadRecallProgressMock.mockClear()
-  recordWorldCountriesAttemptMock.mockClear()
+  recordCountryRecallAttemptMock.mockClear()
   resolveProficiencyScopeMock.mockReset()
   resolveProficiencyScopeMock.mockImplementation(() => ({ counts: { weak: 0, developing: 0 }, countryIds: [], countries: [] }))
   localStorage.clear()
@@ -142,11 +142,11 @@ describe('WorldCountriesDrill activity integration', () => {
     act(() => mount.querySelector<HTMLButtonElement>('[data-testid="start-drill"]')!.click())
     const onAnswer = drillSessionProps.current?.onAnswer as (record: Record<string, unknown>) => void
     act(() => onAnswer({ countryId: 'NO', skill: 'location-to-country', answer: 'Norway', correct: true, at: 1, ms: 100, assisted: true }))
-    expect(recordWorldCountriesAttemptMock).not.toHaveBeenCalled()
+    expect(recordCountryRecallAttemptMock).not.toHaveBeenCalled()
 
     act(() => onAnswer({ countryId: 'NO', skill: 'location-to-country', answer: 'Norway', correct: true, at: 2, ms: 100 }))
-    expect(recordWorldCountriesAttemptMock).toHaveBeenCalledTimes(1)
-    expect(recordWorldCountriesAttemptMock).toHaveBeenCalledWith('NO', 'location-to-country', expect.objectContaining({ attemptType: 'drill' }))
+    expect(recordCountryRecallAttemptMock).toHaveBeenCalledTimes(1)
+    expect(recordCountryRecallAttemptMock).toHaveBeenCalledWith('NO', 'location-to-country', expect.objectContaining({ attemptType: 'drill' }))
   })
 
   it('opens the first setup view in Drill with the Countries + Capitals perspective', () => {
@@ -211,7 +211,7 @@ describe('WorldCountriesDrill activity integration', () => {
     act(() => (drillSessionProps.current?.onAnswer as (record: { countryId: string; skill: string; answer: string; correct: boolean }) => void)({
       countryId: 'NO', skill: 'shape-to-country', answer: 'Norway', correct: true,
     }))
-    expect(recordWorldCountriesAttemptMock).not.toHaveBeenCalled()
+    expect(recordCountryRecallAttemptMock).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -239,7 +239,7 @@ describe('WorldCountriesDrill activity integration', () => {
     expect(drillSessionProps.current?.interaction).toBe(interaction)
     expect((drillSessionProps.current?.state as { skills?: readonly string[] }).skills).toEqual([skill])
     act(() => (drillSessionProps.current?.onAnswer as (record: Record<string, unknown>) => void)({ countryId: 'NO', skill, answer: 'Norway', correct: true }))
-    expect(recordWorldCountriesAttemptMock).not.toHaveBeenCalled()
+    expect(recordCountryRecallAttemptMock).not.toHaveBeenCalled()
   })
 
   it('switches Countries from Capitals Practice between the map and typed answers', () => {
@@ -445,7 +445,7 @@ function renderActivity(runCountries: readonly Country[] = retryCountries, initi
   act(() => {
     root = createRoot(mount)
     root.render(createElement(SettingsProvider, null,
-      createElement(WorldCountriesPopulationProvider, {
+      createElement(CountryPopulationProvider, {
         countries: runCountries,
         children: createElement(WorldCountriesDrill, { answerMode: 'typing', initialActivity }),
       }),
@@ -504,7 +504,7 @@ describe('WorldCountriesDrill Practice lifecycle', () => {
 
     completePracticeRun()
     expect((practiceResultsProps.current?.answers as readonly DrillAnswerRecord[])).toHaveLength(3)
-    expect(recordWorldCountriesAttemptMock).not.toHaveBeenCalled()
+    expect(recordCountryRecallAttemptMock).not.toHaveBeenCalled()
 
     act(() => (practiceResultsProps.current?.onAgain as () => void)())
     expect(drillSessionProps.current?.interaction).toBe('location-click')
@@ -512,7 +512,7 @@ describe('WorldCountriesDrill Practice lifecycle', () => {
 
     completePracticeRun()
     expect((practiceResultsProps.current?.answers as readonly DrillAnswerRecord[])).toHaveLength(3)
-    expect(recordWorldCountriesAttemptMock).not.toHaveBeenCalled()
+    expect(recordCountryRecallAttemptMock).not.toHaveBeenCalled()
   })
 })
 
@@ -605,7 +605,7 @@ describe('WorldCountriesDrill failed-Country retry', () => {
 
     act(() => {
       root!.render(createElement(SettingsProvider, null,
-        createElement(WorldCountriesPopulationProvider, {
+        createElement(CountryPopulationProvider, {
           countries: retryCountries.slice(0, 2),
           children: createElement(WorldCountriesDrill, { answerMode: 'typing' }),
         }),

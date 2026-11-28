@@ -1,13 +1,13 @@
 import type { Country, CountryId } from '@/features/world-countries/data/countries'
-import { createRecallSession, type WorldCountriesRecallSessionState } from '@/features/world-countries/learning/recallSession'
+import { createRecallSession, type RecallSessionState } from '@/features/world-countries/learning/recallSession'
 import { summarizeRecallAnswers, type RecallResultSummary } from '@/features/world-countries/learning/recallSummary'
-import type { WorldCountriesRecallSkill } from '@/features/world-countries/learning/recallTargets'
+import type { RecallSkill } from '@/features/world-countries/learning/recallTargets'
 import { snapshotPracticeCountries, shufflePracticeItems } from './practiceRunUtils'
 
 export type PracticeRecallOutcome = 'exact' | 'fuzzy' | 'incorrect' | 'revealed'
 
 /** Recall skills supported by the single-answer Practice Quiz seam. */
-export type PracticeQuizSkill = Extract<WorldCountriesRecallSkill, 'country-to-capital' | 'capital-to-country'>
+export type PracticeQuizSkill = Extract<RecallSkill, 'country-to-capital' | 'capital-to-country'>
 
 export interface PracticeRecallAnswer {
   countryId: CountryId
@@ -19,7 +19,7 @@ export interface PracticeRecallAnswer {
 /** Shape accepted by the existing map-backed Practice results surface. */
 export interface PracticeResultAnswer {
   countryId: CountryId
-  skill: WorldCountriesRecallSkill
+  skill: RecallSkill
   correct: boolean
   answer?: string
   submittedAnswer?: string
@@ -34,7 +34,7 @@ export interface PracticeQuizRun {
   countryIds: readonly CountryId[]
   skill: PracticeQuizSkill
   questionCount: PracticeQuestionCount
-  session: WorldCountriesRecallSessionState
+  session: RecallSessionState
 }
 
 export function getDefaultPracticeQuestionCount(countryCount: number): PracticeQuestionCount {

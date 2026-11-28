@@ -1,4 +1,4 @@
-import type { WorldCountriesRecallSkill } from '@/features/world-countries/learning/recallTargets'
+import type { RecallSkill } from '@/features/world-countries/learning/recallTargets'
 import { getRecallSkillLabel } from '@/features/world-countries/learning/recallLabels'
 
 export type WorldCountriesDrillMode =
@@ -14,7 +14,7 @@ export interface DrillModeDefinition {
   label: string
   description: string
   tier: WorldCountriesDrillModeTier
-  skills: readonly WorldCountriesRecallSkill[]
+  skills: readonly RecallSkill[]
 }
 
 /**
@@ -67,10 +67,10 @@ export function getDrillModeDefinition(mode: WorldCountriesDrillMode): DrillMode
   return definition
 }
 
-export function getSkillsForDrillMode(mode: WorldCountriesDrillMode): readonly WorldCountriesRecallSkill[] {
+export function getSkillsForDrillMode(mode: WorldCountriesDrillMode): readonly RecallSkill[] {
   return getDrillModeDefinition(mode).skills
 }
 
-export function getDrillSkillLabel(skill: WorldCountriesRecallSkill): string {
+export function getDrillSkillLabel(skill: RecallSkill): string {
   return getRecallSkillLabel(skill)
 }

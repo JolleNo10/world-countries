@@ -8,7 +8,7 @@ import { DRILL_PREFERENCES_STORAGE_KEY } from './drill/drillPreferences'
 import { CONTINENT_METADATA_STORAGE_KEY } from './geography/continentMetadataStore'
 import { SUBREGION_METADATA_STORAGE_KEY } from './geography/subregionMetadataStore'
 import { WORLD_METADATA_STORAGE_KEY } from './geography/worldMetadataStore'
-import { parseWorldCountriesRecallTargetId } from './learning/recallTargets'
+import { parseRecallTargetId } from './learning/recallTargets'
 import { isValidWorldCountriesLocalDate } from './learning/reviewSchedule'
 import type { LearningSetMaximum } from './learning/stagedLearningPlan'
 import {
@@ -40,7 +40,7 @@ interface TransferSettings {
 }
 
 function ownsRecallTarget(itemId: string): boolean {
-  return Boolean(parseWorldCountriesRecallTargetId(itemId)?.countryId.trim())
+  return Boolean(parseRecallTargetId(itemId)?.countryId.trim())
 }
 
 /** Export retained feature state and the applicable settings supplied by the app. */
@@ -72,7 +72,7 @@ export async function exportWorldCountriesData(
   ])
 
   const attempts = storedAttempts
-    .filter(attempt => parseWorldCountriesRecallTargetId(attempt.itemId) !== null)
+    .filter(attempt => parseRecallTargetId(attempt.itemId) !== null)
     .map(attempt => ({
       ...attempt,
       ms: Number.isFinite(attempt.ms) ? attempt.ms : String(attempt.ms),

@@ -8,8 +8,8 @@ import {
 import { getWorldCountriesWorstRecallHealth } from '@/features/world-countries/learning/countryStatusMap'
 import type { WorldCountriesLearningReadiness } from '@/features/world-countries/learning/learningReadiness'
 import type { RecallProgress } from '@/features/world-countries/learning/recallProgress'
-import type { WorldCountriesProficiency } from '@/features/world-countries/learning/recallMastery'
-import type { WorldCountriesRecallSkill } from '@/features/world-countries/learning/recallTargets'
+import type { RecallProficiency } from '@/features/world-countries/learning/recallMastery'
+import type { RecallSkill } from '@/features/world-countries/learning/recallTargets'
 import { getSkillsForDrillMode, type WorldCountriesDrillMode } from './drillModes'
 import { getPracticeModeSkill, type WorldCountriesPracticeMode } from '@/features/world-countries/practice/practiceModes'
 
@@ -43,7 +43,7 @@ export interface WorldCountriesProficiencyScopeInput {
 
 export const WORLD_COUNTRIES_PROFICIENCY_FILTERS: readonly WorldCountriesProficiencyFilter[] = ['weak', 'developing']
 
-function getActivitySkills(activity: WorldCountriesProficiencyActivity): readonly WorldCountriesRecallSkill[] {
+function getActivitySkills(activity: WorldCountriesProficiencyActivity): readonly RecallSkill[] {
   return activity.kind === 'drill' ? getSkillsForDrillMode(activity.mode) : [getPracticeModeSkill(activity.mode)]
 }
 
@@ -70,7 +70,7 @@ export function resolveDrillProficiencyScope({
     : selectAllDrillSubregions(entries, selectionMetadata)
   const countriesInOrder = getCountriesForDrillSelectionInEffectiveOrder(searchSelection, entries, selectionMetadata)
   const skills = getActivitySkills(activity)
-  const stateByCountry = new Map<CountryId, WorldCountriesProficiency | null>(countriesInOrder.map(country => [
+  const stateByCountry = new Map<CountryId, RecallProficiency | null>(countriesInOrder.map(country => [
     country.id,
     getWorldCountriesWorstRecallHealth(
       country.id,

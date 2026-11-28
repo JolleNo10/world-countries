@@ -1,11 +1,11 @@
 import type { Country, CountryId } from '@/features/world-countries/data/countries'
-import { deriveWorldCountriesCountryProgress, type WorldCountriesCountryCoreState, type WorldCountriesCountryProgress, type RecallProgress } from './recallProgress'
-import type { WorldCountriesProficiency } from './recallMastery'
-import type { WorldCountriesRecallSkill } from './recallTargets'
+import { deriveCountryProgress, type CountryCoreState, type CountryProgress, type RecallProgress } from './recallProgress'
+import type { RecallProficiency } from './recallMastery'
+import type { RecallSkill } from './recallTargets'
 import { createWorldCountriesEstablishedLearningReadinessByCountry, getWorldCountriesLearningReadinessLabel, getWorldCountriesLearningStateList, WORLD_COUNTRIES_LEARNING_BASE, WORLD_COUNTRIES_LEARNING_COUNTRIES_COLOR, type WorldCountriesLearningReadiness, type WorldCountriesLearningStates } from './learningReadiness'
 
-export type WorldCountriesProgressPerspective = 'core' | WorldCountriesRecallSkill
-export type WorldCountriesProgressState = WorldCountriesCountryCoreState | WorldCountriesProficiency
+export type WorldCountriesProgressPerspective = 'core' | RecallSkill
+export type WorldCountriesProgressState = CountryCoreState | RecallProficiency
 export type WorldCountriesProgressLegendKind = 'core' | 'skill'
 
 export const WORLD_COUNTRIES_ATOMIC_PROFICIENCY_STATES = [
@@ -14,7 +14,7 @@ export const WORLD_COUNTRIES_ATOMIC_PROFICIENCY_STATES = [
   'developing',
   'strong',
   'mastered',
-] as const satisfies readonly WorldCountriesProficiency[]
+] as const satisfies readonly RecallProficiency[]
 
 export type WorldCountriesPrimaryStatus =
   | { kind: 'learning'; readiness: WorldCountriesLearningReadiness }
@@ -44,7 +44,7 @@ export const WORLD_COUNTRIES_PROGRESS_LABELS: Readonly<Record<WorldCountriesProg
  * floor means "taught, never recalled", which is a claim we cannot make about
  * a Country the learner has never seen.
  */
-export type WorldCountriesSkillStatus = 'NOT_LEARNED' | WorldCountriesProficiency
+export type WorldCountriesSkillStatus = 'NOT_LEARNED' | RecallProficiency
 
 export const WORLD_COUNTRIES_SKILL_STATUSES = [
   'NOT_LEARNED',
@@ -67,7 +67,7 @@ export const WORLD_COUNTRIES_RECALL_HEALTH_STATES = [
   'developing',
   'strong',
   'mastered',
-] as const satisfies readonly WorldCountriesProficiency[]
+] as const satisfies readonly RecallProficiency[]
 
 export function getWorldCountriesSkillStatusLabel(status: WorldCountriesSkillStatus): string {
   return status === 'NOT_LEARNED' ? 'Not learned' : WORLD_COUNTRIES_PROGRESS_LABELS[status]
@@ -93,7 +93,7 @@ const SKILL_PROGRESS_LEGEND = 'Learned · Weak · Developing · Strong · Master
 
 /** Return the semantic state a map should render for a Country. */
 export function getCountryProgressState(
-  progress: WorldCountriesCountryProgress,
+  progress: CountryProgress,
   perspective: WorldCountriesProgressPerspective = 'core',
 ): WorldCountriesProgressState {
   if (perspective === 'core') return progress.coreState
@@ -111,14 +111,14 @@ export function createWorldCountriesRecallColorsByCountry(
 ): Map<CountryId, string> {
   return new Map(countries.map(country => [
     country.id,
-    getCountryProgressColor(getCountryProgressState(deriveWorldCountriesCountryProgress(country.id, recallProgress))),
+    getCountryProgressColor(getCountryProgressState(deriveCountryProgress(country.id, recallProgress))),
   ]))
 }
 
 /** Gate recall-health labels behind the durable Learning ladder. */
 export function deriveWorldCountriesPrimaryStatus(
   readiness: WorldCountriesLearningReadiness,
-  progress: WorldCountriesCountryProgress,
+  progress: CountryProgress,
 ): WorldCountriesPrimaryStatus {
   return readiness === 'COUNTRIES_AND_CAPITALS_LEARNED'
     ? { kind: 'recall', state: progress.coreState }
@@ -155,7 +155,7 @@ export function deriveWorldCountriesPrimaryStatusCounts(
   for (const country of countries) {
     const status = deriveWorldCountriesPrimaryStatus(
       readinessByCountry.get(country.id) ?? 'NOT_LEARNED',
-      deriveWorldCountriesCountryProgress(country.id, recallProgress),
+      deriveCountryProgress(country.id, recallProgress),
     )
     const key = status.kind === 'learning' ? status.readiness : status.state
     const count = ensure(

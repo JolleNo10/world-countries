@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Country } from '@/features/world-countries/data/countries'
 import {
   deriveCountryRecallProgress,
-  deriveWorldCountriesCountryProgress,
-  loadWorldCountriesRecallProgress,
+  deriveCountryProgress,
+  loadRecallProgress,
   type RecallProgress,
 } from './recallProgress'
 import {
@@ -11,11 +11,11 @@ import {
   getCountryProgressState,
   type WorldCountriesProgressPerspective,
 } from './progressPresentation'
-import type { WorldCountriesRecallSkill } from './recallTargets'
+import type { RecallSkill } from './recallTargets'
 
 export interface WorldCountriesCountryColorsOptions {
   countries: readonly Country[]
-  skills: readonly WorldCountriesRecallSkill[]
+  skills: readonly RecallSkill[]
   perspective?: WorldCountriesProgressPerspective
   refreshKey?: unknown
 }
@@ -38,7 +38,7 @@ export function useWorldCountriesCountryColors({
   useEffect(() => {
     let active = true
     setRecallProgress(null)
-    void loadWorldCountriesRecallProgress({ countryIds, skills }).then(progress => {
+    void loadRecallProgress({ countryIds, skills }).then(progress => {
       if (active) setRecallProgress(progress)
     })
     return () => { active = false }
@@ -48,7 +48,7 @@ export function useWorldCountriesCountryColors({
     if (!recallProgress) return undefined
     return new Map(countries.map(country => {
       const progress = perspective === 'core'
-        ? deriveWorldCountriesCountryProgress(country.id, recallProgress)
+        ? deriveCountryProgress(country.id, recallProgress)
         : deriveCountryRecallProgress(country.id, skills, recallProgress)
       const state = getCountryProgressState(progress, perspective)
       return [country.id, getCountryProgressColor(state)] as const

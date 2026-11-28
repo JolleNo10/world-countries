@@ -1,6 +1,6 @@
 import type { Country } from '@/features/world-countries/data/countries'
 import { classifyRecallAnswer, getRecallAnswerKindMistakeMessage } from './recallAnswerMatching'
-import type { WorldCountriesRecallSkill } from './recallTargets'
+import type { RecallSkill } from './recallTargets'
 
 export interface RecallAnswerEvaluation {
   outcome: 'exact' | 'fuzzy' | 'incorrect' | 'wrong-kind'
@@ -29,7 +29,7 @@ export function evaluateRecallAnswer({
   capitalCandidates,
   incorrectMessage,
 }: {
-  skill: WorldCountriesRecallSkill
+  skill: RecallSkill
   answer: string
   country: Country
   fuzzy: boolean

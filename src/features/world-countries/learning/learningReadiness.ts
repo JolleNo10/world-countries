@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { Country, CountryId } from '@/features/world-countries/data/countries'
 import type { SubregionId } from '@/features/world-countries/data/subregions'
-import { recallTargetIdFor, type WorldCountriesCoreRecallSkill } from './recallTargets'
+import { recallTargetIdFor, type CoreRecallSkill } from './recallTargets'
 import type { RecallProgress } from './recallProgress'
 import type { SubregionLearningState } from './subregionLearningState'
 import { isSubregionCountriesLearned, isSubregionCapitalsLearned } from './subregionLearningState'
@@ -113,7 +113,7 @@ export const WORLD_COUNTRIES_LEARNING_READINESS_LEGEND_ENTRIES: readonly Progres
  * skill below its layer has no recall health to report yet.
  */
 export function isWorldCountriesSkillLearned(
-  skill: WorldCountriesCoreRecallSkill,
+  skill: CoreRecallSkill,
   readiness: WorldCountriesLearningReadiness,
 ): boolean {
   return skill === 'location-to-country'
@@ -181,7 +181,7 @@ function isWorldCountriesRecallSkillMastered(
   entries: readonly Pick<Country, 'id' | 'subregionId'>[],
   subregionId: SubregionId,
   recallProgress: RecallProgress,
-  skill: WorldCountriesCoreRecallSkill,
+  skill: CoreRecallSkill,
 ): boolean {
   const subregionEntries = entries.filter(entry => entry.subregionId === subregionId)
   return subregionEntries.length > 0 && subregionEntries.every(entry => (

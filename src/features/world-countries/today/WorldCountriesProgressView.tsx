@@ -4,7 +4,7 @@ import type { Continent, Country, CountryId } from '@/features/world-countries/d
 import { getContinentMetadata } from '@/features/world-countries/geography/continentMetadataStore'
 import { getContinentsInEffectiveOrder, getSubregionsForContinentInEffectiveOrder } from '@/features/world-countries/geography/queries'
 import { getWorldMetadata } from '@/features/world-countries/geography/worldMetadataStore'
-import type { RecallProgress, WorldCountriesCountryProgress } from '@/features/world-countries/learning/recallProgress'
+import type { RecallProgress, CountryProgress } from '@/features/world-countries/learning/recallProgress'
 import { deriveWorldCountriesScopeProgress, type WorldCountriesScopeProgress } from '@/features/world-countries/learning/scopeProgress'
 import { deriveWorldCountriesScopeStatus, formatWorldCountriesScopeStatus, type WorldCountriesScopeStatus } from '@/features/world-countries/learning/scopeStatus'
 import type { LearningStates } from '@/features/world-countries/learning/learningProgress'
@@ -44,7 +44,7 @@ export function WorldCountriesProgressView({
   scopeContinent?: Continent
   scopeCountries: readonly Country[]
   progress: WorldCountriesScopeProgress | null
-  countryProgressById: ReadonlyMap<CountryId, WorldCountriesCountryProgress>
+  countryProgressById: ReadonlyMap<CountryId, CountryProgress>
   readinessByCountry: ReadonlyMap<CountryId, WorldCountriesLearningReadiness>
   recallProgress: RecallProgress | null
   learningStates: LearningStates

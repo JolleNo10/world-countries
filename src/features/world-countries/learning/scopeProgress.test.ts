@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { countries } from '@/features/world-countries/data/countries'
 import {
-  deriveWorldCountriesCountryProgress,
-  deriveWorldCountriesRecallProgress,
+  deriveCountryProgress,
+  deriveRecallProgress,
 } from './recallProgress'
 import {
   deriveWorldCountriesScopeProgress,
@@ -10,11 +10,11 @@ import {
   getWorldCountriesScopeDisplayedMasteryRatio,
   deriveWorldCountriesSubregionProgress,
 } from './scopeProgress'
-import { recallTargetIdFor, WORLD_COUNTRIES_RECALL_SKILLS } from './recallTargets'
+import { recallTargetIdFor, RECALL_SKILLS } from './recallTargets'
 
 function attempt(
   countryId: string,
-  skill: (typeof WORLD_COUNTRIES_RECALL_SKILLS)[number],
+  skill: (typeof RECALL_SKILLS)[number],
   at: number,
   ok: boolean,
   localDate: string,
@@ -45,14 +45,14 @@ describe('World Countries scope progress', () => {
       attempt('DK', 'country-to-capital', 31, false, '2026-08-10'),
       attempt('FI', 'location-to-country', 40, false, '2026-08-10'),
     ]
-    const itemProgress = deriveWorldCountriesRecallProgress({
+    const itemProgress = deriveRecallProgress({
       countryIds: ['NO', 'SE', 'DK', 'FI'],
-      skills: [...WORLD_COUNTRIES_RECALL_SKILLS],
+      skills: [...RECALL_SKILLS],
     }, attempts)
     const countryProgress = new Map(
       ['NO', 'SE', 'DK', 'FI'].map(countryId => [
         countryId,
-        deriveWorldCountriesCountryProgress(countryId, itemProgress),
+        deriveCountryProgress(countryId, itemProgress),
       ]),
     )
 
@@ -87,12 +87,12 @@ describe('World Countries scope progress', () => {
       attempt('NO', 'country-to-capital', 6, true, '2026-08-12'),
       attempt('NO', 'capital-to-country', 7, false, '2026-08-13'),
     ]
-    const itemProgress = deriveWorldCountriesRecallProgress({
+    const itemProgress = deriveRecallProgress({
       countryIds: ['NO'],
-      skills: [...WORLD_COUNTRIES_RECALL_SKILLS],
+      skills: [...RECALL_SKILLS],
     }, attempts)
     const progress = deriveWorldCountriesScopeProgress('subregion:northern-europe', ['NO'], new Map([
-      ['NO', deriveWorldCountriesCountryProgress('NO', itemProgress)],
+      ['NO', deriveCountryProgress('NO', itemProgress)],
     ]))
 
     expect(progress.completeCountries).toBe(1)
@@ -100,9 +100,9 @@ describe('World Countries scope progress', () => {
   })
 
   it('does not let mastered Capital → Country evidence complete a Country', () => {
-    const itemProgress = deriveWorldCountriesRecallProgress({
+    const itemProgress = deriveRecallProgress({
       countryIds: ['NO'],
-      skills: [...WORLD_COUNTRIES_RECALL_SKILLS],
+      skills: [...RECALL_SKILLS],
     }, [
       attempt('NO', 'capital-to-country', 1, true, '2026-08-10'),
       attempt('NO', 'capital-to-country', 2, true, '2026-08-11'),
@@ -141,9 +141,9 @@ describe('World Countries scope progress', () => {
       attempt('DK', 'country-to-capital', 11, true, '2026-08-11'),
       attempt('DK', 'country-to-capital', 12, true, '2026-08-12'),
     ]
-    const itemProgress = deriveWorldCountriesRecallProgress({
+    const itemProgress = deriveRecallProgress({
       countryIds: ['NO', 'SE', 'DK'],
-      skills: [...WORLD_COUNTRIES_RECALL_SKILLS],
+      skills: [...RECALL_SKILLS],
     }, attempts)
     const activeEntries = countries.filter(country => country.id === 'NO' || country.id === 'SE')
 
@@ -175,13 +175,13 @@ describe('World Countries scope progress', () => {
       ...scopeCountries.slice(0, 3).flatMap((country, index) => [1, 2, 3].map((day, offset) => attempt(country.id, 'location-to-country', index * 10 + offset + 1, true, `2026-08-${String(day).padStart(2, '0')}`))),
       ...scopeCountries.slice(1).flatMap((country, index) => [1, 2, 3].map((day, offset) => attempt(country.id, 'country-to-capital', index * 10 + offset + 101, true, `2026-08-${String(day).padStart(2, '0')}`))),
     ]
-    const recallProgress = deriveWorldCountriesRecallProgress({
+    const recallProgress = deriveRecallProgress({
       countryIds: scopeCountries.map(country => country.id),
-      skills: [...WORLD_COUNTRIES_RECALL_SKILLS],
+      skills: [...RECALL_SKILLS],
     }, attempts)
     const countryProgress = new Map(scopeCountries.map(country => [
       country.id,
-      deriveWorldCountriesCountryProgress(country.id, recallProgress),
+      deriveCountryProgress(country.id, recallProgress),
     ] as const))
 
     const progress = deriveWorldCountriesScopeProgress('world', scopeCountries.map(country => country.id), countryProgress)

@@ -4,7 +4,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it } from 'vitest'
 import { countries } from '@/features/world-countries/data/countries'
-import { deriveWorldCountriesCountryProgress, deriveWorldCountriesRecallProgress } from '@/features/world-countries/learning/recallProgress'
+import { deriveCountryProgress, deriveRecallProgress } from '@/features/world-countries/learning/recallProgress'
 import { deriveWorldCountriesScopeProgressForCountries } from '@/features/world-countries/learning/scopeProgress'
 import { deriveWorldCountriesScopeStatus } from '@/features/world-countries/learning/scopeStatus'
 import type { WorldCountriesLearningReadiness } from '@/features/world-countries/learning/learningReadiness'
@@ -36,7 +36,7 @@ function renderSummary() {
       localDate: `2026-08-${String(day).padStart(2, '0')}`,
     })))
   })
-  const recallProgress = deriveWorldCountriesRecallProgress({
+  const recallProgress = deriveRecallProgress({
     countryIds: scopeCountries.map(country => country.id),
     skills: ['location-to-country', 'country-to-capital'],
   }, attempts.map(attempt => ({ attemptType: 'review' as const, ...attempt })))
@@ -44,7 +44,7 @@ function renderSummary() {
   const scopeStatus = deriveWorldCountriesScopeStatus(
     scopeCountries.map(country => country.id),
     new Map(scopeCountries.map(country => [country.id, 'COUNTRIES_AND_CAPITALS_LEARNED' as WorldCountriesLearningReadiness])),
-    new Map(scopeCountries.map(country => [country.id, deriveWorldCountriesCountryProgress(country.id, recallProgress)])),
+    new Map(scopeCountries.map(country => [country.id, deriveCountryProgress(country.id, recallProgress)])),
   )
   const mount = document.createElement('div')
   document.body.append(mount)

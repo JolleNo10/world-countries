@@ -6,7 +6,7 @@ import { shuffle } from '@/core/scoring/quiz'
 import type { Country } from '@/features/world-countries/data/countries'
 import { classifyRecallAnswer, type RecallAnswerMatchKind } from '@/features/world-countries/learning/recallAnswerMatching'
 import { evaluateRecallAnswer } from '@/features/world-countries/learning/recallAnswerEvaluation'
-import type { WorldCountriesRecallSkill } from '@/features/world-countries/learning/recallTargets'
+import type { RecallSkill } from '@/features/world-countries/learning/recallTargets'
 import { CountryLearningMap } from '@/features/world-countries/learning/CountryLearningMap'
 import type { WorldCountriesMapCameraIntent } from '@/features/world-countries/maps/cameraIntent'
 import { TaskDock } from '@/features/world-countries/ui/MapSurface'
@@ -36,7 +36,7 @@ interface StepFeedback {
   answerKind: WorldCountriesAnswerKind
 }
 
-function answerValues(skill: WorldCountriesRecallSkill, entries: readonly Country[]): string[] {
+function answerValues(skill: RecallSkill, entries: readonly Country[]): string[] {
   return entries.map(entry => skill === 'country-to-capital' ? entry.capital : entry.country)
 }
 

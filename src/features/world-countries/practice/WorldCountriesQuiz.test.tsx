@@ -7,7 +7,7 @@ import { PageLayout } from '@/app/layout/PageLayout'
 import { PageLayoutProvider } from '@/app/layout/PageLayoutContext'
 import { SettingsProvider, useSettings } from '@/app/settings/SettingsContext'
 import { countries, type Country } from '@/features/world-countries/data/countries'
-import { WorldCountriesPopulationProvider } from '@/features/world-countries/WorldCountriesPopulationContext'
+import { CountryPopulationProvider } from '@/features/world-countries/CountryPopulationContext'
 import { WorldCountriesQuiz } from './WorldCountriesQuiz'
 
 vi.mock('@/features/world-countries/maps/GeographyOverviewMap', () => ({
@@ -40,7 +40,7 @@ function quizTree(activeCountries: readonly Country[]) {
   return createElement(SettingsProvider, null,
     createElement(PageLayoutProvider, null,
       createElement(PageLayout, null,
-        createElement(WorldCountriesPopulationProvider, { countries: activeCountries, children: createElement(WorldCountriesQuiz, { answerMode: 'typing' }) }),
+        createElement(CountryPopulationProvider, { countries: activeCountries, children: createElement(WorldCountriesQuiz, { answerMode: 'typing' }) }),
       ),
     ),
   )
@@ -81,7 +81,7 @@ function SettingsControlAndQuiz({ activeCountries }: { activeCountries: readonly
     createElement('button', { type: 'button', onClick: () => update({ worldCountriesFuzzyAnswerMatching: false }) }, 'Disable fuzzy matching'),
     createElement(PageLayoutProvider, null,
       createElement(PageLayout, null,
-        createElement(WorldCountriesPopulationProvider, { countries: activeCountries, children: createElement(WorldCountriesQuiz, { answerMode: 'typing' }) }),
+        createElement(CountryPopulationProvider, { countries: activeCountries, children: createElement(WorldCountriesQuiz, { answerMode: 'typing' }) }),
       ),
     ),
   )

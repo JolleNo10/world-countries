@@ -2,8 +2,8 @@ import type { Attempt } from '@/core/learning'
 import { countries as canonicalCountries, type Country, type CountryId } from '@/features/world-countries/data/countries'
 import { getSubregionDefinition, type SubregionId } from '@/features/world-countries/data/subregions'
 import { WORLD_COUNTRIES_UNTIMED_ATTEMPT_MS } from './finalRecallEvidence'
-import { loadWorldCountriesRecallHistory } from './recallHistory'
-import { recordWorldCountriesAttemptOrThrow } from './recallProgress'
+import { loadRecallHistory } from './recallHistory'
+import { recordCountryRecallAttemptOrThrow } from './recallProgress'
 import { recallTargetIdFor } from './recallTargets'
 import { isValidWorldCountriesLocalDate, worldCountriesLocalDateForTimestamp } from './reviewSchedule'
 import { getAllSubregionLearningStates } from './subregionLearningStore'
@@ -75,7 +75,7 @@ export async function planWorldCountriesCapitalBackfill(
     return [{ subregionId: state.subregionId, learnedAt, localDate }]
   })
 
-  const history = await loadWorldCountriesRecallHistory({
+  const history = await loadRecallHistory({
     countryIds: activeCountries.map(country => country.id),
     skills: [BACKFILL_SKILL],
   })
@@ -123,7 +123,7 @@ export async function applyWorldCountriesCapitalBackfill(
   const plan = await planWorldCountriesCapitalBackfill(options)
 
   for (const entry of plan.pending) {
-    await recordWorldCountriesAttemptOrThrow(entry.countryId, BACKFILL_SKILL, {
+    await recordCountryRecallAttemptOrThrow(entry.countryId, BACKFILL_SKILL, {
       at: entry.learnedAt,
       ok: true,
       ms: WORLD_COUNTRIES_UNTIMED_ATTEMPT_MS,

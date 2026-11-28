@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { countries, type Country } from '@/features/world-countries/data/countries'
-import { deriveWorldCountriesRecallHistory, type WorldCountriesRecallHistory } from '@/features/world-countries/learning/recallHistory'
+import { deriveRecallHistory, type RecallHistory } from '@/features/world-countries/learning/recallHistory'
 import type { AttemptEntry } from '@/core/learning'
-import { deriveWorldCountriesRecallProgress, deriveWorldCountriesRecallSnapshot } from '@/features/world-countries/learning/recallProgress'
-import { recallTargetIdFor, WORLD_COUNTRIES_CORE_RECALL_SKILLS, type WorldCountriesCoreRecallSkill } from '@/features/world-countries/learning/recallTargets'
+import { deriveRecallProgress, deriveRecallSnapshot } from '@/features/world-countries/learning/recallProgress'
+import { recallTargetIdFor, CORE_RECALL_SKILLS, type CoreRecallSkill } from '@/features/world-countries/learning/recallTargets'
 import { buildWorldCountriesTodayPlan, type WorldCountriesTodayPlanInput } from './todayPlan'
 
 const TEST_NOW = Date.UTC(2026, 7, 19, 12)
@@ -13,19 +13,19 @@ const TEST_TWO_DAYS_AGO_LOCAL_DATE = '2026-08-17'
 
 function planForHistory({
   history, ...input
-}: Omit<WorldCountriesTodayPlanInput, 'recallSnapshot'> & { history: WorldCountriesRecallHistory }) {
-  const recallSnapshot = deriveWorldCountriesRecallSnapshot({
+}: Omit<WorldCountriesTodayPlanInput, 'recallSnapshot'> & { history: RecallHistory }) {
+  const recallSnapshot = deriveRecallSnapshot({
     countryIds: input.activeCountries.map(country => country.id),
-    skills: WORLD_COUNTRIES_CORE_RECALL_SKILLS,
+    skills: CORE_RECALL_SKILLS,
   }, history)
   return buildWorldCountriesTodayPlan({ ...input, recallSnapshot })
 }
 
 function deriveTestHistory(
-  config: { countryIds: readonly string[]; skills: readonly WorldCountriesCoreRecallSkill[] },
+  config: { countryIds: readonly string[]; skills: readonly CoreRecallSkill[] },
   attempts: readonly AttemptEntry[],
 ) {
-  return deriveWorldCountriesRecallHistory(config, attempts.map(attempt => ({
+  return deriveRecallHistory(config, attempts.map(attempt => ({
     attemptType: 'review' as const,
     ...attempt,
   })))
@@ -117,7 +117,7 @@ function countryLayerLearningStatesFor(
   }))
 }
 
-function candidateId(candidate: { target: { countryId: Country['id']; skill: WorldCountriesCoreRecallSkill } }): string {
+function candidateId(candidate: { target: { countryId: Country['id']; skill: CoreRecallSkill } }): string {
   return recallTargetIdFor(candidate.target.countryId, candidate.target.skill)
 }
 
@@ -448,7 +448,7 @@ describe('World Countries Today plan', () => {
       now: TEST_NOW,
       localDate: TEST_LOCAL_DATE,
     })
-    const progress = deriveWorldCountriesRecallProgress(
+    const progress = deriveRecallProgress(
       { countryIds: [country.id], skills: ['location-to-country'] },
       [...history.values()].flat(),
     )
@@ -742,7 +742,7 @@ describe('World Countries Today plan', () => {
     const history = historyFor([
       { itemId, at: 1, ok: true, evidenceKind: 'recall', localDate: '2026-08-18' },
     ])
-    const progress = deriveWorldCountriesRecallProgress(
+    const progress = deriveRecallProgress(
       { countryIds: ['NO'], skills: ['location-to-country'] },
       [...history.values()].flat(),
     )

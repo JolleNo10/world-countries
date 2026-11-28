@@ -2,17 +2,17 @@ import { getAllAttemptsOrThrow, type AttemptEntry } from '@/core/learning'
 import type { CountryId } from '@/features/world-countries/data/countries'
 import {
   recallTargetIdFor,
-  type WorldCountriesRecallSkill,
+  type RecallSkill,
 } from './recallTargets'
 
-export type WorldCountriesRecallHistory = ReadonlyMap<
+export type RecallHistory = ReadonlyMap<
   string,
   readonly AttemptEntry[]
 >
 
 export interface RecallHistoryConfig {
   countryIds: readonly CountryId[]
-  skills: readonly WorldCountriesRecallSkill[]
+  skills: readonly RecallSkill[]
 }
 
 function requestedItemIds(config: RecallHistoryConfig): Set<string> {
@@ -24,10 +24,10 @@ function requestedItemIds(config: RecallHistoryConfig): Set<string> {
 }
 
 /** Build deterministic per-target history from retained opaque evidence. */
-export function deriveWorldCountriesRecallHistory(
+export function deriveRecallHistory(
   config: RecallHistoryConfig,
   attempts: readonly AttemptEntry[],
-): WorldCountriesRecallHistory {
+): RecallHistory {
   const itemIds = requestedItemIds(config)
   const grouped = new Map<string, Array<{ attempt: AttemptEntry; index: number }>>()
 
@@ -47,15 +47,15 @@ export function deriveWorldCountriesRecallHistory(
 }
 
 /** Load raw evidence for the requested active Country targets only. */
-export async function loadWorldCountriesRecallHistory(
+export async function loadRecallHistory(
   config: RecallHistoryConfig,
-): Promise<WorldCountriesRecallHistory> {
+): Promise<RecallHistory> {
   const totalStartedAt = import.meta.env.DEV ? performance.now() : 0
   const storeStartedAt = import.meta.env.DEV ? performance.now() : 0
   const attempts = await getAllAttemptsOrThrow()
   const storeReadMs = import.meta.env.DEV ? performance.now() - storeStartedAt : 0
   const groupingStartedAt = import.meta.env.DEV ? performance.now() : 0
-  const history = deriveWorldCountriesRecallHistory(config, attempts)
+  const history = deriveRecallHistory(config, attempts)
   if (import.meta.env.DEV) {
     console.log('[WC perf] recall-history', {
       storeReadMs,

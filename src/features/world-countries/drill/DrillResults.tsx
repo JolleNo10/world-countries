@@ -11,8 +11,8 @@ import { WorldCountriesMapLegend } from '@/features/world-countries/ui/WorldCoun
 import { getAllSubregionLearningStates } from '@/features/world-countries/learning/subregionLearningStore'
 import { createWorldCountriesEstablishedLearningReadinessByCountry } from '@/features/world-countries/learning/learningReadiness'
 import { createWorldCountriesStatusMapPresentation } from '@/features/world-countries/learning/countryStatusMap'
-import { WORLD_COUNTRIES_CORE_RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
-import { useWorldCountriesPopulation } from '@/features/world-countries/WorldCountriesPopulationContext'
+import { CORE_RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
+import { useCountryPopulation } from '@/features/world-countries/CountryPopulationContext'
 import { WorldCountriesPanel } from '@/features/world-countries/ui/WorldCountriesPanel'
 import { groupCountriesByContinentWithLabel } from '@/features/world-countries/geography/continentGrouping'
 import { SkillResultCard } from '@/features/world-countries/ui/SkillResultCard'
@@ -36,11 +36,11 @@ export function DrillResults({
 }) {
   const summary = summarizeDrillAnswers(answers)
   const definition = getDrillModeDefinition(mode)
-  const activeCountries = useWorldCountriesPopulation()
+  const activeCountries = useCountryPopulation()
   const learningStates = useMemo(() => getAllSubregionLearningStates(activeCountries), [activeCountries])
   const { recallProgress } = useWorldCountriesCountryColors({
     countries: scopeCountries,
-    skills: WORLD_COUNTRIES_CORE_RECALL_SKILLS,
+    skills: CORE_RECALL_SKILLS,
   })
   const statusMap = useMemo(() => recallProgress
     ? createWorldCountriesStatusMapPresentation({
