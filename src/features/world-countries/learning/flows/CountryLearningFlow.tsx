@@ -15,25 +15,25 @@ import type { LearningSchedulerSettings } from '@/features/world-countries/learn
 import type { RecallProgress } from '@/features/world-countries/learning/recallProgress'
 import { createWorldCountriesRecallColorsByCountry } from '@/features/world-countries/learning/progressPresentation'
 import {
-  backStagedCountry,
-  createStagedCountryLearningFlow,
-  currentStagedCountryIds,
-  keepStagedCountryPractising,
-  jumpStagedCountryToFinalRecall,
-  moveStagedCountryWalkthrough,
-  skipStagedCountry,
-  skipStagedCountryFinalRecall,
-  startStagedCountryFinalRecall,
-  startStagedCountryLocation,
-  startStagedCountryPractice,
-  submitStagedCountryFinalAnswer,
-  submitStagedCountryLocation,
-  submitStagedCountryPractice,
-  submitStagedCountryCombined,
-  advanceStagedCountryPlan,
-  type StagedCountryLearningFlowState,
-  type StagedCountryLearningPhase,
-} from '@/features/world-countries/learning/stagedCountryLearningFlow'
+  backStagedLearning,
+  continueStagedLearningWalkthrough,
+  createStagedLearningFlow,
+  currentStagedLearningIds,
+  keepStagedLearningPractising,
+  jumpStagedLearningToFinalRecall,
+  moveStagedLearningWalkthrough,
+  skipStagedLearning,
+  skipStagedLearningFinalRecall,
+  startStagedLearningFinalRecall,
+  startStagedLearningLocation,
+  startStagedLearningPractice,
+  submitStagedLearningFinalAnswer,
+  submitStagedLearningLocation,
+  submitStagedLearningPractice,
+  advanceStagedLearningPlan,
+  type StagedLearningFlowState,
+  type StagedLearningPhase,
+} from '@/features/world-countries/learning/stagedLearningFlow'
 import { markSubregionCountriesLearned } from '@/features/world-countries/learning/subregionLearningStore'
 import {
   recordWorldCountriesFinalRecallAnswer,
@@ -109,7 +109,7 @@ export function CountryLearningFlow({
   newItemsPerSet: LearningSetMaximum
   schedulerSettings: LearningSchedulerSettings
   fuzzyMatching: boolean
-  onPhaseChange: (phase: StagedCountryLearningPhase) => void
+  onPhaseChange: (phase: StagedLearningPhase) => void
   onExit: () => void
   onDone?: () => void
   doneLabel?: string
@@ -126,14 +126,14 @@ export function CountryLearningFlow({
 }) {
   const learningScopeLabel = scopeLabel ?? (subregion ? getSubregionDefinition(subregion).label : 'Learning scope')
   const ids = useMemo(() => entries.map(country => country.id), [entries])
-  const [flow, setFlow] = useState<StagedCountryLearningFlowState>(() => createStagedCountryLearningFlow({ countryIds: ids, maximum: newItemsPerSet, schedulerSettings }))
+  const [flow, setFlow] = useState<StagedLearningFlowState>(() => createStagedLearningFlow({ track: 'countries', countryIds: ids, maximum: newItemsPerSet, schedulerSettings }))
   const completionReported = useRef(false)
   const [finalRecallSkipDialogOpen, setFinalRecallSkipDialogOpen] = useState(false)
   const [orderDraft, setOrderDraft] = useState<readonly Country[] | null>(null)
   const [editingOrder, setEditingOrder] = useState(false)
   const [hoveredCountryId, setHoveredCountryId] = useState<string | null>(null)
   const { allPresentationEntries, mapPresentation: orderMapPresentation, onClickOrderStateChange, onClickOrderToggle } = useLearningCountryOrderAuthoring({ entries, orderDraft, editingOrder })
-  const stageIds = currentStagedCountryIds(flow)
+  const stageIds = currentStagedLearningIds(flow)
   const stageEntries = useMemo(() => stageIds.map(id => entries.find(entry => entry.id === id)).filter((entry): entry is Country => Boolean(entry)), [entries, stageIds])
   const currentPlanStage = flow.plan[flow.stageIndex]
   const stagePresentation = deriveLearningStagePresentation(flow.plan, flow.stageIndex)
@@ -144,16 +144,14 @@ export function CountryLearningFlow({
     [allPresentationEntries, capitalsEstablished, countriesEstablished, flow.phase, recallProgress, recordCompletion],
   )
 
-  const transition = (next: StagedCountryLearningFlowState) => {
+  const transition = (next: StagedLearningFlowState) => {
     if (next.phase !== flow.phase) onPhaseChange(next.phase)
     setFlow(next)
   }
-  const run = (action: (state: StagedCountryLearningFlowState) => StagedCountryLearningFlowState) => transition(action(flow))
-  const updateLocation = (correct: boolean, latencyMs: number) => transition(submitStagedCountryLocation(flow, correct, latencyMs).state)
+  const run = (action: (state: StagedLearningFlowState) => StagedLearningFlowState) => transition(action(flow))
+  const updateLocation = (correct: boolean, latencyMs: number) => transition(submitStagedLearningLocation(flow, correct, latencyMs).state)
   const updatePractice = (correct: boolean, latencyMs: number) => {
-    const result = flow.phase === 'combined-practice'
-      ? submitStagedCountryCombined(flow, correct, latencyMs)
-      : submitStagedCountryPractice(flow, correct, latencyMs)
+    const result = submitStagedLearningPractice(flow, correct, latencyMs)
     transition(result.state)
   }
   const reportCompletion = (completedNow: boolean) => {
@@ -162,7 +160,7 @@ export function CountryLearningFlow({
     if (recordCompletion && subregion) markSubregionCountriesLearned(subregion, Date.now(), activeCountries)
   }
   const updateFinal = (correct: boolean) => {
-    const result = submitStagedCountryFinalAnswer(flow, correct)
+    const result = submitStagedLearningFinalAnswer(flow, correct)
     transition(result.state)
     reportCompletion(result.result.completedNow)
   }
@@ -184,7 +182,7 @@ export function CountryLearningFlow({
   const persistsSkipAsCompleted = Boolean(recordCompletion && subregion)
   const confirmFinalRecallSkip = () => {
     setFinalRecallSkipDialogOpen(false)
-    const next = skipStagedCountryFinalRecall(flow)
+    const next = skipStagedLearningFinalRecall(flow)
     transition(next)
     if (next.phase !== 'complete') return
     // `Skip as completed` asserts the same thing a clean pass demonstrates, so
@@ -200,7 +198,7 @@ export function CountryLearningFlow({
       ...rebuildLearningPlanAfterCountryOrderSave(nextIds, previous.maximum, previous.stageIndex),
     }))
   }
-  const skip = () => run(state => skipStagedCountry(state))
+  const skip = () => run(state => skipStagedLearning(state))
   const backAvailable = flow.phase === 'location-practice'
     || flow.phase === 'location-ready'
     || flow.phase === 'practice'
@@ -283,10 +281,10 @@ export function CountryLearningFlow({
     onOrderSaved={onOrderSaved}
     onClickOrderStateChange={onClickOrderStateChange}
     onClickOrderToggle={onClickOrderToggle}
-    onBack={backAvailable ? () => run(backStagedCountry) : undefined}
+    onBack={backAvailable ? () => run(backStagedLearning) : undefined}
     backLabel={backLabel}
     onExit={onExit}
-    onJumpToFinalRecall={canJumpToFinalRecall ? () => run(jumpStagedCountryToFinalRecall) : undefined}
+    onJumpToFinalRecall={canJumpToFinalRecall ? () => run(jumpStagedLearningToFinalRecall) : undefined}
     onSkip={flow.phase === 'final-gate' ? () => setFinalRecallSkipDialogOpen(true) : ['walkthrough', 'location-practice', 'location-ready', 'practice', 'set-ready', 'combined-practice', 'combined-ready'].includes(flow.phase) ? skip : undefined}
     skipLabel={flow.phase === 'final-gate' ? 'Skip final recall' : flow.phase === 'walkthrough' ? 'Skip to Find' : flow.phase === 'location-practice' || flow.phase === 'location-ready' ? 'Next: Recall' : flow.phase === 'practice' || flow.phase === 'combined-practice' ? 'Skip practice' : 'Next'}
     practiceProgress={practiceProgress}
@@ -295,38 +293,38 @@ export function CountryLearningFlow({
   let content: ReactNode
   switch (flow.phase) {
     case 'walkthrough':
-      content = <StagedWalkthroughStep entries={stageEntries} index={flow.walkthroughIndex} onMove={offset => run(state => moveStagedCountryWalkthrough(state, offset))} onContinue={() => run(startStagedCountryLocation)} continueLabel="Continue to Find" />
+      content = <StagedWalkthroughStep entries={stageEntries} index={flow.walkthroughIndex} onMove={offset => run(state => moveStagedLearningWalkthrough(state, offset))} onContinue={() => run(continueStagedLearningWalkthrough)} continueLabel="Continue to Find" />
       break
     case 'location-practice':
-       content = flow.location ? <SchedulerLocationPracticeStep continent={continent} entries={stageEntries} session={flow.location} label={learningSetContext(flow, stageEntries.length)} onSelect={updateLocation} onBack={() => run(backStagedCountry)} onExit={onExit} surface /> : null
+       content = flow.location ? <SchedulerLocationPracticeStep continent={continent} entries={stageEntries} session={flow.location} label={learningSetContext(flow, stageEntries.length)} onSelect={updateLocation} onBack={() => run(backStagedLearning)} onExit={onExit} surface /> : null
       break
     case 'location-ready':
-       content = <StagedLearningReadyStep title="Find complete" summary={stagePresentation?.setCount === 1 ? `You found all ${stageEntries.length} ${stageEntries.length === 1 ? 'country' : 'countries'}.` : 'You can now find the countries in this Set.'} nextDescription="Next: recall their names." nextLabel="Continue to Recall" onNext={() => run(startStagedCountryPractice)} onKeepPractising={() => run(startStagedCountryLocation)} onBack={() => run(backStagedCountry)} onExit={onExit} surface />
+       content = <StagedLearningReadyStep title="Find complete" summary={stagePresentation?.setCount === 1 ? `You found all ${stageEntries.length} ${stageEntries.length === 1 ? 'country' : 'countries'}.` : 'You can now find the countries in this Set.'} nextDescription="Next: recall their names." nextLabel="Continue to Recall" onNext={() => run(startStagedLearningPractice)} onKeepPractising={() => run(startStagedLearningLocation)} onBack={() => run(backStagedLearning)} onExit={onExit} surface />
       break
     case 'practice':
     case 'combined-practice':
-       content = flow.practice ? <SchedulerPracticeStep continent={continent} entries={stageEntries.length ? stageEntries : allPresentationEntries} session={flow.practice} stepLabel={flow.phase === 'combined-practice' ? `${stageEntries.length} ${stageEntries.length === 1 ? 'country' : 'countries'}` : learningSetContext(flow, stageEntries.length)} questionLabel={flow.phase === 'combined-practice' ? 'Mix what you\'ve learned' : 'Recall the countries'} questionTitle="Name the country" answerLabel="Type the country name" placeholder="Type the country…" showCountryName={false} answerKind="country" showMap={flow.phase !== 'combined-practice'} promptText="Name the country" evaluateAnswer={(answer, country) => evaluateCountryAnswer(answer, country, fuzzyMatching, allPresentationEntries)} formatFeedback={formatCountryFeedback} onSubmit={updatePractice} onBack={() => run(backStagedCountry)} onExit={onExit} allowIncorrectSpellingPractice={allowIncorrectSpellingPractice} surface /> : null
+       content = flow.practice ? <SchedulerPracticeStep continent={continent} entries={stageEntries.length ? stageEntries : allPresentationEntries} session={flow.practice} stepLabel={flow.phase === 'combined-practice' ? `${stageEntries.length} ${stageEntries.length === 1 ? 'country' : 'countries'}` : learningSetContext(flow, stageEntries.length)} questionLabel={flow.phase === 'combined-practice' ? 'Mix what you\'ve learned' : 'Recall the countries'} questionTitle="Name the country" answerLabel="Type the country name" placeholder="Type the country…" showCountryName={false} answerKind="country" showMap={flow.phase !== 'combined-practice'} promptText="Name the country" evaluateAnswer={(answer, country) => evaluateCountryAnswer(answer, country, fuzzyMatching, allPresentationEntries)} formatFeedback={formatCountryFeedback} onSubmit={updatePractice} onBack={() => run(backStagedLearning)} onExit={onExit} allowIncorrectSpellingPractice={allowIncorrectSpellingPractice} surface /> : null
       break
     case 'set-ready':
-      content = <StagedLearningReadyStep title={getLearningSetCompletionLabel(stagePresentation)} summary={`You recalled all ${stageEntries.length} ${stageEntries.length === 1 ? 'country' : 'countries'} in this practice.`} nextDescription={getNextLearningStageDescription(flow.plan, flow.stageIndex, 'countries')} nextLabel={getNextLearningStageLabel(flow.plan, flow.stageIndex)} onNext={() => run(advanceStagedCountryPlan)} onKeepPractising={() => run(keepStagedCountryPractising)} onBack={() => run(backStagedCountry)} onExit={onExit} celebration="set" surface />
+      content = <StagedLearningReadyStep title={getLearningSetCompletionLabel(stagePresentation)} summary={`You recalled all ${stageEntries.length} ${stageEntries.length === 1 ? 'country' : 'countries'} in this practice.`} nextDescription={getNextLearningStageDescription(flow.plan, flow.stageIndex, 'countries')} nextLabel={getNextLearningStageLabel(flow.plan, flow.stageIndex)} onNext={() => run(advanceStagedLearningPlan)} onKeepPractising={() => run(keepStagedLearningPractising)} onBack={() => run(backStagedLearning)} onExit={onExit} celebration="set" surface />
       break
     case 'combined-ready':
-      content = <StagedLearningReadyStep title="Mixed practice complete" summary={`You recalled all ${stageEntries.length} introduced countries together.`} nextDescription={getNextLearningStageDescription(flow.plan, flow.stageIndex, 'countries')} nextLabel={getNextLearningStageLabel(flow.plan, flow.stageIndex)} onNext={() => run(advanceStagedCountryPlan)} onKeepPractising={() => run(keepStagedCountryPractising)} onBack={() => run(backStagedCountry)} onExit={onExit} surface />
+      content = <StagedLearningReadyStep title="Mixed practice complete" summary={`You recalled all ${stageEntries.length} introduced countries together.`} nextDescription={getNextLearningStageDescription(flow.plan, flow.stageIndex, 'countries')} nextLabel={getNextLearningStageLabel(flow.plan, flow.stageIndex)} onNext={() => run(advanceStagedLearningPlan)} onKeepPractising={() => run(keepStagedLearningPractising)} onBack={() => run(backStagedLearning)} onExit={onExit} surface />
       break
     case 'final-gate':
-      content = <FinalRecallGate ready={flow.finalScopeReady} onStart={() => run(startStagedCountryFinalRecall)} onKeepPractising={() => run(keepStagedCountryPractising)} onBack={() => run(backStagedCountry)} onExit={onExit} surface />
+      content = <FinalRecallGate ready={flow.finalScopeReady} onStart={() => run(startStagedLearningFinalRecall)} onKeepPractising={() => run(keepStagedLearningPractising)} onBack={() => run(backStagedLearning)} onExit={onExit} surface />
       break
     case 'final-recall':
-      content = flow.ordered ? <StagedFinalRecallStep continent={continent} entries={entries} ordered={flow.ordered} stepLabel="Final recall" answerLabel="Country name" placeholder="Type the country…" showCountryName={false} answerKind="country" evaluateAnswer={(answer, country) => evaluateCountryAnswer(answer, country, fuzzyMatching, entries)} formatFeedback={formatCountryFeedback} onSubmit={updateFinal} onRecordAnswer={recordFinalAnswer} onBack={() => run(backStagedCountry)} onExit={onExit} allowIncorrectSpellingPractice={allowIncorrectSpellingPractice} surface /> : null
+      content = flow.ordered ? <StagedFinalRecallStep continent={continent} entries={entries} ordered={flow.ordered} stepLabel="Final recall" answerLabel="Country name" placeholder="Type the country…" showCountryName={false} answerKind="country" evaluateAnswer={(answer, country) => evaluateCountryAnswer(answer, country, fuzzyMatching, entries)} formatFeedback={formatCountryFeedback} onSubmit={updateFinal} onRecordAnswer={recordFinalAnswer} onBack={() => run(backStagedLearning)} onExit={onExit} allowIncorrectSpellingPractice={allowIncorrectSpellingPractice} surface /> : null
       break
     case 'complete':
-      content = <CountryLearningComplete subregion={subregion} scopeLabel={learningScopeLabel} countryCount={entries.length} onDone={onDone ?? onExit} doneLabel={doneLabel} completionHandoff={completionHandoff} regionCompletion={regionCompletion} completedRegionAction={completedRegionAction} completionCelebration={completionCelebration} recordCompletion={recordCompletion} onRestart={() => { completionReported.current = false; transition(createStagedCountryLearningFlow({ countryIds: ids, maximum: newItemsPerSet, schedulerSettings })) }} surface />
+      content = <CountryLearningComplete subregion={subregion} scopeLabel={learningScopeLabel} countryCount={entries.length} onDone={onDone ?? onExit} doneLabel={doneLabel} completionHandoff={completionHandoff} regionCompletion={regionCompletion} completedRegionAction={completedRegionAction} completionCelebration={completionCelebration} recordCompletion={recordCompletion} onRestart={() => { completionReported.current = false; transition(createStagedLearningFlow({ track: 'countries', countryIds: ids, maximum: newItemsPerSet, schedulerSettings })) }} surface />
       break
   }
   const dockPlacement = ['practice', 'combined-practice', 'final-recall'].includes(flow.phase) ? 'stacked' : 'attached'
   return <>{rails}<LearningMapSurface continent={continent} scopeCountries={mapEntries} cameraIntent={subregion && !editingOrder ? { kind: 'subregion-learning', subregionId: subregion } : { kind: 'default' }} presentation={mapPresentation} presentationKey={presentationKey} context={context} task={activeTask} mapMeta={mapMeta} dockPlacement={dockPlacement}>{content}</LearningMapSurface>{finalRecallSkipDialogOpen && <FinalRecallSkipDialog learningScopeLabel={learningScopeLabel} track="countries" willPersistCompletion={persistsSkipAsCompleted} onDismiss={() => setFinalRecallSkipDialogOpen(false)} onConfirm={confirmFinalRecallSkip} />}</>
 }
 
-function learningSetContext(flow: StagedCountryLearningFlowState, count: number): string {
+function learningSetContext(flow: StagedLearningFlowState, count: number): string {
   return getLearningSetContextLabel(deriveLearningStagePresentation(flow.plan, flow.stageIndex), count, 'countries')
 }

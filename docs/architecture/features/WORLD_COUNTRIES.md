@@ -604,6 +604,13 @@ its own scope and milestone semantics through `today/` and `learning/flows/`.
 
 ### Learning sets and staged flows
 
+Country and Capital Learning share one pure staged transition model over the
+existing Set planner, acquisition scheduler, and ordered Final recall.
+The Learning track determines whether the Country-only Find stage is available.
+Learning flows own presentation and durable completion effects.
+Parallel transition models were rejected because they duplicate common pedagogy
+and allow the tracks to drift.
+
 World Countries Learning introduces items in bounded Sets. The persisted
 `New items per set` setting is snapshotted when a multi-Subregion Learning run
 starts and applied independently to each Subregion. The feature-local plan
@@ -1340,8 +1347,7 @@ flowchart TD
 - `src/features/world-countries/learning/flows/CapitalLearningFlow.tsx`
 - `src/features/world-countries/learning/stagedLearningPlan.ts`
 - `src/features/world-countries/learning/schedulerLearningSession.ts`
-- `src/features/world-countries/learning/stagedCountryLearningFlow.ts`
-- `src/features/world-countries/learning/stagedCapitalLearningFlow.ts`
+- `src/features/world-countries/learning/stagedLearningFlow.ts`
 - `src/features/world-countries/learning/flows/GuidedLearningRails.tsx`
 - `src/features/world-countries/geography/queries.ts`
 - `src/features/world-countries/geography/orderBackup.ts`

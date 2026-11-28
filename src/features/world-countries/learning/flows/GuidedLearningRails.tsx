@@ -12,8 +12,7 @@ import type { LearningPracticeProgress } from '@/features/world-countries/learni
 import { InlineOrderEditor, type InlineOrderClickState } from '@/features/world-countries/ui/InlineOrderEditor'
 import { WorldCountriesPanel } from '@/features/world-countries/ui/WorldCountriesPanel'
 import { formatLearningScopeCount, type LearningStagePresentation } from '@/features/world-countries/learning/stagedLearningPlan'
-import type { StagedCountryLearningPhase } from '@/features/world-countries/learning/stagedCountryLearningFlow'
-import type { StagedCapitalLearningPhase } from '@/features/world-countries/learning/stagedCapitalLearningFlow'
+import type { StagedLearningPhase } from '@/features/world-countries/learning/stagedLearningFlow'
 
 export function GuidedLearningRails({
   continent,
@@ -45,7 +44,7 @@ export function GuidedLearningRails({
   entries: readonly Country[]
   activeCountries: readonly Country[]
   stagePresentation: LearningStagePresentation<Country['id']> | null
-  phase: StagedCountryLearningPhase | StagedCapitalLearningPhase
+  phase: StagedLearningPhase
   track: 'countries' | 'capitals'
   walkthroughCountryId?: string | null
   onCountryHover?: (countryId: string | null) => void

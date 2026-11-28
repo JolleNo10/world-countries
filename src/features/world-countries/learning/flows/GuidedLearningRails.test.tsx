@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Country } from '@/features/world-countries/data/countries'
 import type { LearningPracticeProgress } from '@/features/world-countries/learning/learningPracticeProgress'
 import type { LearningStagePresentation } from '@/features/world-countries/learning/stagedLearningPlan'
-import type { StagedCountryLearningPhase } from '@/features/world-countries/learning/stagedCountryLearningFlow'
+import type { StagedLearningPhase } from '@/features/world-countries/learning/stagedLearningFlow'
 import { GuidedLearningRails } from './GuidedLearningRails'
 
 const useRailsMock = vi.hoisted(() => vi.fn())
@@ -72,7 +72,7 @@ afterEach(() => {
   useRailsMock.mockReset()
 })
 
-function renderRails(phase: StagedCountryLearningPhase = 'walkthrough', track: 'countries' | 'capitals' = 'countries', walkthroughCountryId?: string, practiceProgress?: LearningPracticeProgress, onBack?: () => void, stagePresentation: LearningStagePresentation = defaultStagePresentation, scopeLabel = 'Northern Europe', temporaryScope = false) {
+function renderRails(phase: StagedLearningPhase = 'walkthrough', track: 'countries' | 'capitals' = 'countries', walkthroughCountryId?: string, practiceProgress?: LearningPracticeProgress, onBack?: () => void, stagePresentation: LearningStagePresentation = defaultStagePresentation, scopeLabel = 'Northern Europe', temporaryScope = false) {
   const mount = document.createElement('div')
   document.body.append(mount)
   const onOrderDraftChanged = vi.fn()
@@ -277,7 +277,7 @@ describe('GuidedLearningRails contextual authoring visibility', () => {
   })
 
   it('keeps every non-walkthrough rail read-only', () => {
-    const phases: StagedCountryLearningPhase[] = [
+    const phases: StagedLearningPhase[] = [
       'location-practice',
       'location-ready',
       'practice',

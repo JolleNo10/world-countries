@@ -278,3 +278,13 @@ completion in the new hub. The evidence request guard covered history only.
 Guard activity side effects by refresh identity and invalidate pending returns
 when the new scope commits. When a child waits for its final write, use the
 latest committed scope's loader for the return refresh.
+
+# Cumulative Learning test fixtures
+
+Returning zero on every scheduler draw kept some targets from reaching the
+Combined checkpoint in the test. Use a seeded sequence for multi-target
+scheduler tests so draws are varied and repeatable.
+
+A three-Set test used a maximum of two, which runs in Vitest but falls
+outside LearningSetMaximum. Use a supported maximum and enough Countries
+to reach the intended stage.

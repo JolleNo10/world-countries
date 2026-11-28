@@ -8,6 +8,7 @@ import {
 import {
   buildLearningPlan,
   type LearningPlanStage,
+  type LearningPresentationTrack,
   type LearningSetMaximum,
 } from './stagedLearningPlan'
 import {
@@ -19,7 +20,7 @@ import {
   type LearningSchedulerSettings,
 } from './schedulerLearningSession'
 
-export type StagedCountryLearningPhase =
+export type StagedLearningPhase =
   | 'walkthrough'
   | 'location-practice'
   | 'location-ready'
@@ -31,15 +32,17 @@ export type StagedCountryLearningPhase =
   | 'final-recall'
   | 'complete'
 
-export interface StagedCountryLearningConfig {
+export interface StagedLearningConfig {
+  track: LearningPresentationTrack
   countryIds: readonly CountryId[]
   maximum: LearningSetMaximum
   schedulerSettings: LearningSchedulerSettings
   rewindOnError?: number
 }
 
-export interface StagedCountryLearningFlowState {
-  phase: StagedCountryLearningPhase
+export interface StagedLearningFlowState {
+  track: LearningPresentationTrack
+  phase: StagedLearningPhase
   countryIds: readonly CountryId[]
   plan: readonly LearningPlanStage<CountryId>[]
   stageIndex: number
@@ -54,19 +57,15 @@ export interface StagedCountryLearningFlowState {
   maximum: LearningSetMaximum
 }
 
-function currentStage(state: StagedCountryLearningFlowState) {
+function currentStage(state: StagedLearningFlowState) {
   return state.plan[state.stageIndex]
 }
 
-function stageIds(stage: LearningPlanStage<CountryId>): readonly CountryId[] {
-  return stage.kind === 'set' ? stage.set.ids : stage.ids
-}
-
 function enterStage(
-  state: StagedCountryLearningFlowState,
+  state: StagedLearningFlowState,
   stageIndex: number,
   random: () => number,
-): StagedCountryLearningFlowState {
+): StagedLearningFlowState {
   const stage = state.plan[stageIndex]
   if (!stage) return { ...state, phase: 'final-gate', stageIndex, location: null, practice: null, ordered: null, finalRecallOrigin: null }
   if (stage.kind === 'set') {
@@ -86,7 +85,7 @@ function enterStage(
   return { ...state, stageIndex, phase: 'final-gate', ordered: null, finalRecallOrigin: null }
 }
 
-function enterFinalRecall(state: StagedCountryLearningFlowState, stageIndex: number): StagedCountryLearningFlowState {
+function enterFinalRecall(state: StagedLearningFlowState, stageIndex: number): StagedLearningFlowState {
   return {
     ...state,
     stageIndex,
@@ -96,11 +95,12 @@ function enterFinalRecall(state: StagedCountryLearningFlowState, stageIndex: num
   }
 }
 
-export function createStagedCountryLearningFlow(
-  config: StagedCountryLearningConfig,
-): StagedCountryLearningFlowState {
+export function createStagedLearningFlow(
+  config: StagedLearningConfig,
+): StagedLearningFlowState {
   const countryIds = [...new Set(config.countryIds)]
   return {
+    track: config.track,
     phase: 'walkthrough',
     countryIds,
     plan: buildLearningPlan(countryIds, config.maximum),
@@ -117,31 +117,27 @@ export function createStagedCountryLearningFlow(
   }
 }
 
-export function currentStagedCountryIds(state: StagedCountryLearningFlowState): readonly CountryId[] {
+export function currentStagedLearningIds(state: StagedLearningFlowState): readonly CountryId[] {
   const stage = currentStage(state)
-  return stage ? stageIds(stage) : state.countryIds
+  if (!stage || stage.kind === 'final') return state.countryIds
+  return stage.kind === 'set' ? stage.set.ids : stage.ids
 }
 
-export function currentStagedCountrySetNumber(state: StagedCountryLearningFlowState): number {
-  const stage = currentStage(state)
-  return stage?.kind === 'set' ? stage.set.index + 1 : 0
-}
-
-export function moveStagedCountryWalkthrough(
-  state: StagedCountryLearningFlowState,
+export function moveStagedLearningWalkthrough(
+  state: StagedLearningFlowState,
   offset: -1 | 1,
-): StagedCountryLearningFlowState {
+): StagedLearningFlowState {
   if (state.phase !== 'walkthrough') return state
-  const ids = currentStagedCountryIds(state)
+  const ids = currentStagedLearningIds(state)
   return { ...state, walkthroughIndex: Math.max(0, Math.min(ids.length - 1, state.walkthroughIndex + offset)) }
 }
 
-export function startStagedCountryLocation(
-  state: StagedCountryLearningFlowState,
+export function startStagedLearningLocation(
+  state: StagedLearningFlowState,
   random: () => number = Math.random,
-): StagedCountryLearningFlowState {
+): StagedLearningFlowState {
   const stage = currentStage(state)
-  if (!['walkthrough', 'location-ready'].includes(state.phase) || stage?.kind !== 'set') return state
+  if (state.track !== 'countries' || (state.phase !== 'walkthrough' && state.phase !== 'location-ready') || stage?.kind !== 'set') return state
   if (state.phase === 'location-ready' && state.location) {
     return { ...state, phase: 'location-practice', location: resumeSchedulerLearningSession(state.location, state.schedulerSettings) }
   }
@@ -153,13 +149,13 @@ export function startStagedCountryLocation(
   }
 }
 
-export function submitStagedCountryLocation(
-  state: StagedCountryLearningFlowState,
+export function submitStagedLearningLocation(
+  state: StagedLearningFlowState,
   correct: boolean,
   latencyMs: number,
   random: () => number = Math.random,
-): { state: StagedCountryLearningFlowState; result: SchedulerLearningResult } {
-  if (!state.location || state.phase !== 'location-practice') throw new Error('Location practice is not active')
+): { state: StagedLearningFlowState; result: SchedulerLearningResult } {
+  if (state.track !== 'countries' || !state.location || state.phase !== 'location-practice') throw new Error('Location practice is not active')
   const result = submitSchedulerLearningAnswer(state.location, { correct, latencyMs }, state.schedulerSettings, random)
   return {
     state: { ...state, phase: result.session.ready ? 'location-ready' : 'location-practice', location: result.session },
@@ -167,88 +163,95 @@ export function submitStagedCountryLocation(
   }
 }
 
-export function startStagedCountryPractice(
-  state: StagedCountryLearningFlowState,
+export function startStagedLearningPractice(
+  state: StagedLearningFlowState,
   random: () => number = Math.random,
-): StagedCountryLearningFlowState {
-  const ids = currentStagedCountryIds(state)
-  if (!['location-ready', 'location-practice', 'walkthrough', 'set-ready'].includes(state.phase) || !currentStage(state) || currentStage(state)?.kind !== 'set') return state
+): StagedLearningFlowState {
+  const stage = currentStage(state)
+  const canStart = state.phase === 'walkthrough' || (
+    state.track === 'countries' && (state.phase === 'location-practice' || state.phase === 'location-ready' || state.phase === 'set-ready')
+  )
+  if (!canStart || stage?.kind !== 'set') return state
   return {
     ...state,
     phase: 'practice',
-    practice: createSchedulerLearningSession(ids, state.schedulerSettings, random),
+    practice: createSchedulerLearningSession(stage.set.ids, state.schedulerSettings, random),
   }
 }
 
-export function submitStagedCountryPractice(
-  state: StagedCountryLearningFlowState,
-  correct: boolean,
-  latencyMs: number,
+export function continueStagedLearningWalkthrough(
+  state: StagedLearningFlowState,
   random: () => number = Math.random,
-): { state: StagedCountryLearningFlowState; result: SchedulerLearningResult } {
-  if (!state.practice || state.phase !== 'practice') throw new Error('Country practice is not active')
-  const result = submitSchedulerLearningAnswer(state.practice, { correct, latencyMs }, state.schedulerSettings, random)
-  return {
-    state: { ...state, phase: result.session.ready ? 'set-ready' : 'practice', practice: result.session },
-    result,
-  }
+): StagedLearningFlowState {
+  if (state.phase !== 'walkthrough') return state
+  return state.track === 'countries' ? startStagedLearningLocation(state, random) : startStagedLearningPractice(state, random)
 }
 
-export function submitStagedCountryCombined(
-  state: StagedCountryLearningFlowState,
+export function submitStagedLearningPractice(
+  state: StagedLearningFlowState,
   correct: boolean,
   latencyMs: number,
   random: () => number = Math.random,
-): { state: StagedCountryLearningFlowState; result: SchedulerLearningResult } {
-  if (!state.practice || state.phase !== 'combined-practice') throw new Error('Combined practice is not active')
+): { state: StagedLearningFlowState; result: SchedulerLearningResult } {
+  const combined = state.phase === 'combined-practice'
+  if (!state.practice || (!combined && state.phase !== 'practice')) {
+    if (combined) throw new Error('Combined practice is not active')
+    throw new Error(state.track === 'countries' ? 'Country practice is not active' : 'Capital practice is not active')
+  }
   const result = submitSchedulerLearningAnswer(state.practice, { correct, latencyMs }, state.schedulerSettings, random)
+  const { session } = result
+  if (!combined) {
+    return { state: { ...state, phase: session.ready ? 'set-ready' : 'practice', practice: session }, result }
+  }
   return {
     state: {
       ...state,
-      phase: result.session.ready ? 'combined-ready' : 'combined-practice',
-      practice: result.session,
-      finalScopeReady: result.session.ready && currentStage(state)?.kind === 'combined' && state.stageIndex === state.plan.length - 2,
+      phase: session.ready ? 'combined-ready' : 'combined-practice',
+      practice: session,
+      finalScopeReady: session.ready && currentStage(state)?.kind === 'combined' && state.stageIndex === state.plan.length - 2,
     },
     result,
   }
 }
 
-export function advanceStagedCountryPlan(
-  state: StagedCountryLearningFlowState,
+export function advanceStagedLearningPlan(
+  state: StagedLearningFlowState,
   random: () => number = Math.random,
   startFinalRecall = true,
-): StagedCountryLearningFlowState {
+): StagedLearningFlowState {
   const nextIndex = state.stageIndex + 1
   const next = state.plan[nextIndex]
-  if (!next) return { ...state, phase: 'final-gate', ordered: null, finalScopeReady: state.phase === 'set-ready' || state.finalScopeReady }
-  if (next.kind === 'final') {
+  // Country Learning retains its current checkpoint when there is no next stage.
+  // Capital Learning enters the missing stage and clears its sessions.
+  if (!next && state.track === 'countries') {
+    return { ...state, phase: 'final-gate', ordered: null, finalScopeReady: state.phase === 'set-ready' || state.finalScopeReady }
+  }
+  if (next?.kind === 'final') {
     const nextState = { ...state, finalScopeReady: state.phase === 'set-ready' || state.finalScopeReady }
     return startFinalRecall ? enterFinalRecall(nextState, nextIndex) : enterStage({ ...nextState, finalScopeReady: false }, nextIndex, random)
   }
   return enterStage(state, nextIndex, random)
 }
 
-export function skipStagedCountry(
-  state: StagedCountryLearningFlowState,
+export function skipStagedLearning(
+  state: StagedLearningFlowState,
   random: () => number = Math.random,
-): StagedCountryLearningFlowState {
-  if (state.phase === 'walkthrough') return startStagedCountryLocation(state, random)
-  if (state.phase === 'location-ready') return startStagedCountryPractice(state, random)
-  if (state.phase === 'location-practice') return startStagedCountryPractice(state, random)
+): StagedLearningFlowState {
+  if (state.phase === 'walkthrough') return continueStagedLearningWalkthrough(state, random)
+  if (state.phase === 'location-ready' || state.phase === 'location-practice') return startStagedLearningPractice(state, random)
   if (state.phase === 'set-ready' || state.phase === 'combined-ready') {
-    return advanceStagedCountryPlan(state, random)
+    return advanceStagedLearningPlan(state, random)
   }
-  if (state.phase === 'practice') {
-    return advanceStagedCountryPlan({ ...state, finalScopeReady: false }, random, false)
+  if (state.phase === 'practice' || state.phase === 'combined-practice') {
+    return advanceStagedLearningPlan({ ...state, finalScopeReady: false }, random, false)
   }
-  if (state.phase === 'combined-practice') return advanceStagedCountryPlan({ ...state, finalScopeReady: false }, random, false)
   return state
 }
 
-export function keepStagedCountryPractising(
-  state: StagedCountryLearningFlowState,
+export function keepStagedLearningPractising(
+  state: StagedLearningFlowState,
   random: () => number = Math.random,
-): StagedCountryLearningFlowState {
+): StagedLearningFlowState {
   if (state.phase === 'set-ready' && state.practice) return { ...state, phase: 'practice', practice: resumeSchedulerLearningSession(state.practice, state.schedulerSettings, random) }
   if (state.phase === 'combined-ready' && state.practice) return { ...state, phase: 'combined-practice', practice: resumeSchedulerLearningSession(state.practice, state.schedulerSettings, random) }
   if (state.phase === 'final-gate' && state.stageIndex > 0) {
@@ -260,10 +263,10 @@ export function keepStagedCountryPractising(
   return state
 }
 
-export function backStagedCountry(
-  state: StagedCountryLearningFlowState,
+export function backStagedLearning(
+  state: StagedLearningFlowState,
   random: () => number = Math.random,
-): StagedCountryLearningFlowState {
+): StagedLearningFlowState {
   if ((state.phase === 'final-gate' || state.phase === 'final-recall') && state.finalRecallOrigin === 'initial-walkthrough') {
     return {
       ...state,
@@ -279,28 +282,28 @@ export function backStagedCountry(
   }
   if (state.phase === 'final-recall') return { ...state, phase: 'final-gate', ordered: null }
   if (state.phase === 'final-gate' && state.stageIndex > 0) return enterStage(state, state.stageIndex - 1, random)
-  if (state.phase === 'location-practice') return { ...state, phase: 'walkthrough', walkthroughIndex: 0, location: null }
-  if (state.phase === 'practice' && state.location) return { ...state, phase: state.location.ready ? 'location-ready' : 'location-practice', practice: null }
-  if (state.phase === 'set-ready' || state.phase === 'location-ready') return { ...state, phase: 'walkthrough', walkthroughIndex: 0 }
+  if (state.track === 'countries') {
+    if (state.phase === 'location-practice') return { ...state, phase: 'walkthrough', walkthroughIndex: 0, location: null }
+    if (state.phase === 'practice' && state.location) return { ...state, phase: state.location.ready ? 'location-ready' : 'location-practice', practice: null }
+    if (state.phase === 'location-ready') return { ...state, phase: 'walkthrough', walkthroughIndex: 0 }
+  } else if (state.phase === 'practice') {
+    return { ...state, phase: 'walkthrough', walkthroughIndex: 0, practice: null }
+  }
+  if (state.phase === 'set-ready') return { ...state, phase: 'walkthrough', walkthroughIndex: 0 }
   if (state.phase === 'combined-ready' || state.phase === 'combined-practice') return state.stageIndex > 0 ? enterStage(state, state.stageIndex - 1, random) : state
   return state
 }
 
-export function startStagedCountryFinalRecall(
-  state: StagedCountryLearningFlowState,
-): StagedCountryLearningFlowState {
+export function startStagedLearningFinalRecall(
+  state: StagedLearningFlowState,
+): StagedLearningFlowState {
   if (state.phase !== 'final-gate') return state
-  return {
-    ...state,
-    phase: 'final-recall',
-    ordered: createOrderedRecallSession({ order: state.countryIds, rewindOnError: state.rewindOnError }),
-    finalRecallOrigin: null,
-  }
+  return enterFinalRecall(state, state.stageIndex)
 }
 
-export function jumpStagedCountryToFinalRecall(
-  state: StagedCountryLearningFlowState,
-): StagedCountryLearningFlowState {
+export function jumpStagedLearningToFinalRecall(
+  state: StagedLearningFlowState,
+): StagedLearningFlowState {
   const finalStageIndex = state.plan.length - 1
   if (state.phase !== 'walkthrough' || state.stageIndex !== 0 || state.walkthroughIndex !== 0 || state.plan[finalStageIndex]?.kind !== 'final') return state
   return {
@@ -316,18 +319,18 @@ export function jumpStagedCountryToFinalRecall(
   }
 }
 
-export function skipStagedCountryFinalRecall(
-  state: StagedCountryLearningFlowState,
-): StagedCountryLearningFlowState {
+export function skipStagedLearningFinalRecall(
+  state: StagedLearningFlowState,
+): StagedLearningFlowState {
   if (state.phase !== 'final-gate') return state
   return { ...state, phase: 'complete', ordered: null }
 }
 
-export function submitStagedCountryFinalAnswer(
-  state: StagedCountryLearningFlowState,
+export function submitStagedLearningFinalAnswer(
+  state: StagedLearningFlowState,
   correct: boolean,
-): { state: StagedCountryLearningFlowState; result: OrderedRecallResult<CountryId> } {
-  if (!state.ordered || state.phase !== 'final-recall') throw new Error('Final recall is not active')
+): { state: StagedLearningFlowState; result: OrderedRecallResult<CountryId> } {
+  if (!state.ordered || state.phase !== 'final-recall') throw new Error(state.track === 'countries' ? 'Final recall is not active' : 'Capital final recall is not active')
   const result = submitOrderedRecall(state.ordered, correct)
   return { state: { ...state, ordered: result.state, phase: result.completedNow ? 'complete' : 'final-recall', finalRecallOrigin: result.completedNow ? null : state.finalRecallOrigin }, result }
 }
