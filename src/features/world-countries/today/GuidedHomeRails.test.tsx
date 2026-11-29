@@ -255,7 +255,7 @@ describe('Guided World Countries home rails', () => {
       currentStageId: 'capitals',
       stages: WORLD_COUNTRIES_JOURNEY_STAGES.map(stage => ({ ...stage, established: stage.id === 'countries', status: stage.id === 'countries' ? 'complete' : stage.id === 'capitals' ? 'current' : 'upcoming', detail: 'Detail' })),
       regionLearned: false, curriculumComplete: false, flagsEstablished: false, flagMasteredCountries: 0, totalCountries: 1,
-      masteryStatus: 'building',
+      scopeStatus: makeStatus({ NOT_LEARNED: 1 }, 1),
       hasCountryPractice: true,
       hasCapitalPractice: false,
       countriesLearned: true,
@@ -285,7 +285,7 @@ describe('Guided World Countries home rails', () => {
       currentStageId: 'countries',
       stages: WORLD_COUNTRIES_JOURNEY_STAGES.map(stage => ({ ...stage, established: false, status: stage.id === 'countries' ? 'current' : 'upcoming', detail: 'Progress detail' })),
       regionLearned: false, curriculumComplete: false, flagsEstablished: false, flagMasteredCountries: 0, totalCountries: 1,
-      masteryStatus: 'building',
+      scopeStatus: makeStatus({ NOT_LEARNED: 1 }, 1),
       hasCountryPractice: false,
       hasCapitalPractice: false,
       countriesLearned: false,
@@ -328,7 +328,7 @@ describe('Guided World Countries home rails', () => {
       currentStageId: null,
       stages: WORLD_COUNTRIES_JOURNEY_STAGES.map(stage => ({ ...stage, established: true, status: 'complete', detail: 'Complete' })),
       regionLearned: true, curriculumComplete: true, flagsEstablished: true, flagMasteredCountries: 0, totalCountries: 1,
-      masteryStatus: 'building',
+      scopeStatus: makeStatus({ NOT_LEARNED: 1 }, 1),
       hasCountryPractice: true,
       hasCapitalPractice: true,
       countriesLearned: true,
@@ -362,7 +362,7 @@ describe('Guided World Countries home rails', () => {
       currentStageId: 'capitals',
       stages: WORLD_COUNTRIES_JOURNEY_STAGES.map(stage => ({ ...stage, established: stage.id === 'countries', status: stage.id === 'countries' ? 'complete' : stage.id === 'capitals' ? 'current' : 'upcoming', detail: 'Detail' })),
       regionLearned: false, curriculumComplete: false, flagsEstablished: false, flagMasteredCountries: 0, totalCountries: 1,
-      masteryStatus: 'building',
+      scopeStatus: makeStatus({ NOT_LEARNED: 1 }, 1),
       hasCountryPractice: true,
       hasCapitalPractice: false,
       countriesLearned: true,
@@ -484,6 +484,30 @@ describe('Guided World Countries home rails', () => {
     expect(asia?.textContent).toContain('Learned')
     expect(asia?.textContent).toContain('12 / 48 Countries learned')
     expect(asia?.textContent).not.toContain('%')
+  })
+
+  it.each([
+    { label: 'zero', flags: 0, expected: 'Mastered+ 0%', complete: false },
+    { label: 'partial', flags: 1, expected: 'Mastered+ 50%', complete: false },
+    { label: 'complete', flags: 2, expected: 'Mastered+ 100%', complete: true },
+    { label: 'rounded 100 without exact completion', flags: 399, expected: 'Mastered+ 100%', complete: false, total: 400 },
+  ])('shows Journey Mastered+ $label with a check only at exact completion', ({ flags, expected, complete, total = 2 }) => {
+    const journey: WorldCountriesJourneyPresentation = {
+      subregionId: 'northern-europe',
+      currentStageId: null,
+      stages: WORLD_COUNTRIES_JOURNEY_STAGES.map(stage => ({ ...stage, established: true, status: 'complete', detail: 'Complete' })),
+      regionLearned: true, curriculumComplete: true, flagsEstablished: true,
+      flagMasteredCountries: flags, totalCountries: total,
+      scopeStatus: makeStatus({ complete: total }, total, flags),
+      hasCountryPractice: true, hasCapitalPractice: true,
+      countriesLearned: true, countriesEstablished: true,
+      capitalsLearned: true, capitalsEstablished: true,
+      coreRecallComplete: true,
+    }
+    const mount = renderRails({ journey })
+    const status = mount.querySelector('[aria-label="Mastery status"]')?.textContent ?? ''
+    expect(status).toContain(expected)
+    expect(status.includes(String.fromCharCode(0x2713))).toBe(complete)
   })
 
   it('shows the highest rung alongside both compact recall tracks', () => {

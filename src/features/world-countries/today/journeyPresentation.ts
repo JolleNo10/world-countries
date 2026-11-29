@@ -4,7 +4,7 @@ import { deriveWorldCountriesReadinessByCountryFromEstablishment, type WorldCoun
 import { isSubregionCapitalsLearned, isSubregionCountriesLearned, type SubregionLearningState } from '@/features/world-countries/learning/subregionLearningState'
 import { deriveCountryProgress, type RecallProgress } from '@/features/world-countries/learning/recallProgress'
 import { deriveWorldCountriesScopeProgress } from '@/features/world-countries/learning/scopeProgress'
-import { deriveWorldCountriesScopeStatus } from '@/features/world-countries/learning/scopeStatus'
+import { deriveWorldCountriesScopeStatus, type WorldCountriesScopeStatus } from '@/features/world-countries/learning/scopeStatus'
 import type { LearningPresentationTrack } from '@/features/world-countries/learning/stagedLearningPlan'
 
 export const WORLD_COUNTRIES_JOURNEY_STAGES = [
@@ -15,7 +15,6 @@ export const WORLD_COUNTRIES_JOURNEY_STAGES = [
 
 export type WorldCountriesJourneyStageId = typeof WORLD_COUNTRIES_JOURNEY_STAGES[number]['id']
 export type WorldCountriesJourneyStageStatus = 'complete' | 'current' | 'upcoming'
-export type WorldCountriesJourneyMasteryStatus = 'building' | 'mastered' | 'mastered_plus'
 
 export interface WorldCountriesJourneyStage {
   id: WorldCountriesJourneyStageId
@@ -34,7 +33,7 @@ export interface WorldCountriesJourneyPresentation {
   flagsEstablished: boolean
   flagMasteredCountries: number
   totalCountries: number
-  masteryStatus: WorldCountriesJourneyMasteryStatus
+  scopeStatus: WorldCountriesScopeStatus
   hasCountryPractice: boolean
   hasCapitalPractice: boolean
   countriesLearned: boolean
@@ -86,9 +85,6 @@ export function deriveWorldCountriesJourneyPresentation({
     readinessByCountry,
     new Map(countryProgress.map(progress => [progress.countryId, progress])),
   )
-  const masteryStatus: WorldCountriesJourneyMasteryStatus = combinedStatus.status === 'mastered_plus'
-    ? 'mastered_plus'
-    : coreRecallComplete ? 'mastered' : 'building'
 
   const flagsEstablished = establishedFor(establishedCountryIds.flags)
   const curriculumComplete = regionLearned && flagsEstablished
@@ -122,7 +118,7 @@ export function deriveWorldCountriesJourneyPresentation({
     flagsEstablished,
     flagMasteredCountries: scopeProgress.flagToCountryMasteredCountries,
     totalCountries: scopeProgress.totalCountries,
-    masteryStatus,
+    scopeStatus: combinedStatus,
     hasCountryPractice,
     hasCapitalPractice,
     countriesLearned,

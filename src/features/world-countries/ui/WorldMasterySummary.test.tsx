@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { countries } from '@/features/world-countries/data/countries'
 import { deriveCountryProgress, deriveRecallProgress } from '@/features/world-countries/learning/recallProgress'
 import { deriveWorldCountriesScopeProgressForCountries } from '@/features/world-countries/learning/scopeProgress'
-import { deriveWorldCountriesScopeStatus } from '@/features/world-countries/learning/scopeStatus'
+import { deriveWorldCountriesScopeStatus, type WorldCountriesScopeStatus } from '@/features/world-countries/learning/scopeStatus'
 import type { WorldCountriesLearningReadiness } from '@/features/world-countries/learning/learningReadiness'
 import { WorldMasterySummary } from './WorldMasterySummary'
 
@@ -20,7 +20,7 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-function renderSummary({ fullyMastered = false, flagsMastered = 0, includeScopeStatus = true }: { fullyMastered?: boolean; flagsMastered?: number; includeScopeStatus?: boolean } = {}) {
+function renderSummary({ fullyMastered = false, flagsMastered = 0, includeScopeStatus = true, scopeStatusOverride }: { fullyMastered?: boolean; flagsMastered?: number; includeScopeStatus?: boolean; scopeStatusOverride?: WorldCountriesScopeStatus | null } = {}) {
   const scopeCountries = countries.filter(country => ['NO', 'SE', 'DK', 'FI'].includes(country.id))
   const attempts = scopeCountries.flatMap((country, countryIndex) => {
     const skills = [
@@ -47,11 +47,12 @@ function renderSummary({ fullyMastered = false, flagsMastered = 0, includeScopeS
     new Map(scopeCountries.map(country => [country.id, 'COUNTRIES_AND_CAPITALS_LEARNED' as WorldCountriesLearningReadiness])),
     new Map(scopeCountries.map(country => [country.id, deriveCountryProgress(country.id, recallProgress)])),
   )
+  const presentedScopeStatus = scopeStatusOverride === undefined ? scopeStatus : scopeStatusOverride
   const mount = document.createElement('div')
   document.body.append(mount)
   act(() => {
     root = createRoot(mount)
-    root.render(createElement(WorldMasterySummary, { progress, ...(includeScopeStatus ? { scopeStatus } : {}) }))
+    root.render(createElement(WorldMasterySummary, { progress, ...(includeScopeStatus ? { scopeStatus: presentedScopeStatus } : {}) }))
   })
   return { mount, progress }
 }
@@ -77,6 +78,53 @@ describe('WorldMasterySummary', () => {
 
     expect(text).toContain('Mastered+ 25%')
     expect(text).toContain('1 / 4 Countries Mastered+')
+  })
+
+  it('keeps the optional primary fallback headline and count before promotion', () => {
+    const { mount } = renderSummary({ includeScopeStatus: false })
+    const text = mount.querySelector('[data-testid="world-mastery-summary"]')?.textContent ?? ''
+
+    expect(text).toContain('Mastery 50%')
+    expect(text).toContain('2 / 4 Countries fully mastered')
+    expect(text).not.toMatch(/Mastered\+ \d+%/)
+    expect(text).not.toContain('Countries Mastered+')
+  })
+
+  it('uses the supplied promoted status for both headline and count', () => {
+    const supplied: WorldCountriesScopeStatus = {
+      status: 'mastered_plus', label: 'Mastered+', percent: 50,
+      countAtStatus: 2, totalCountries: 4, countLabel: '2 / 4 Countries Mastered+',
+    }
+    const { mount } = renderSummary({ fullyMastered: true, flagsMastered: 1, scopeStatusOverride: supplied })
+    const text = mount.querySelector('[data-testid="world-mastery-summary"]')?.textContent ?? ''
+
+    expect(text).toContain('Mastered+ 50%')
+    expect(text).toContain('2 / 4 Countries Mastered+')
+    expect(text).not.toContain('1 / 4 Countries Mastered+')
+  })
+
+  it('does not let fallback promotion override an explicitly supplied primary status', () => {
+    const supplied: WorldCountriesScopeStatus = {
+      status: 'complete', label: 'Mastered', percent: 100,
+      countAtStatus: 4, totalCountries: 4, countLabel: '4 / 4 Countries fully mastered',
+    }
+    const { mount } = renderSummary({ fullyMastered: true, flagsMastered: 1, scopeStatusOverride: supplied })
+    const text = mount.querySelector('[data-testid="world-mastery-summary"]')?.textContent ?? ''
+
+    expect(text).toContain('Mastered 100%')
+    expect(text).toContain('4 / 4 Countries fully mastered')
+    expect(text).not.toMatch(/Mastered\+ \d+%/)
+    expect(text).not.toContain('Countries Mastered+')
+  })
+
+  it('keeps a supplied loading status ahead of the optional fallback', () => {
+    const { mount } = renderSummary({ fullyMastered: true, flagsMastered: 1, scopeStatusOverride: null })
+    const text = mount.querySelector('[data-testid="world-mastery-summary"]')?.textContent ?? ''
+
+    expect(text).toContain('Loading mastery')
+    expect(text).toContain('4 / 4 Countries fully mastered')
+    expect(text).not.toMatch(/Mastered\+ \d+%/)
+    expect(text).not.toContain('Countries Mastered+')
   })
 
   it('renders all three atomic recall tracks without a combined-status context', () => {

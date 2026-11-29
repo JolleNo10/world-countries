@@ -21,9 +21,9 @@ export function WorldMasterySummary({ progress, scopeStatus, scopeLabel = 'World
     progress.completeCountries,
     progress.flagToCountryMasteredCountries,
   )
-  const masteredPlusCountLabel = scopeStatus?.status === 'mastered_plus'
-    ? scopeStatus.countLabel
-    : scopeStatus === undefined ? fallbackMasteredPlus?.countLabel : undefined
+  const effectiveMasteredPlusStatus = scopeStatus === undefined
+    ? fallbackMasteredPlus
+    : scopeStatus?.status === 'mastered_plus' ? scopeStatus : null
   return (
     <section
       className="space-y-3 rounded-xl border border-cyan-500/20 bg-cyan-500/5 p-3 text-sm"
@@ -37,8 +37,8 @@ export function WorldMasterySummary({ progress, scopeStatus, scopeLabel = 'World
         </div>
         {progress === null || scopeStatus === null ? (
           <p role="status" aria-live="polite" className="text-sm text-zinc-400">Loading mastery…</p>
-        ) : scopeStatus === undefined && fallbackMasteredPlus ? (
-          <p className="font-semibold tabular-nums text-cyan-300">{formatWorldCountriesScopeStatus(fallbackMasteredPlus)}</p>
+        ) : effectiveMasteredPlusStatus ? (
+          <p className="font-semibold tabular-nums text-cyan-300">{formatWorldCountriesScopeStatus(effectiveMasteredPlusStatus)}</p>
         ) : scopeStatus === undefined ? (
           <p className="font-semibold tabular-nums text-zinc-100">
             Mastery <span className="text-cyan-300">{Math.round(getWorldCountriesScopeDisplayedMasteryRatio(progress) * 100)}%</span>
@@ -60,7 +60,7 @@ export function WorldMasterySummary({ progress, scopeStatus, scopeLabel = 'World
             flagCounts={progress.flagToCountryStateCounts}
           />
           <p className="text-[11px] text-zinc-500">Countries · Capitals · Flags (top to bottom)</p>
-          <p className="text-xs text-zinc-400">{fallbackMasteredPlus?.countLabel ?? `${progress.completeCountries} / ${progress.totalCountries} Countries fully mastered.`}</p>
+          <p className="text-xs text-zinc-400">{effectiveMasteredPlusStatus?.countLabel ?? `${progress.completeCountries} / ${progress.totalCountries} Countries fully mastered.`}</p>
           <p className="text-xs text-zinc-400">{WORLD_COUNTRIES_CORE_FINISH_LINE_EXPLANATION}</p>
         </>
       )}

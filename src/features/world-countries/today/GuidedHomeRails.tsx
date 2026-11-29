@@ -214,10 +214,20 @@ function CompactJourneyPath({ journey, onLaunchLearning, disabled }: {
       {journey.curriculumComplete && <p className="text-xs text-green-300">All curriculum dimensions learned</p>}
       <div className="border-t border-zinc-800 pt-3" aria-label="Mastery status">
         <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Combined mastery</p>
-        <p className="mt-1 text-xs text-zinc-400">{journey.masteryStatus === 'mastered_plus' ? '✓ Mastered+' : journey.masteryStatus === 'mastered' ? '✓ Mastered' : journey.regionLearned ? 'Building through Review' : 'Builds through Review'}</p>
+        <p className="mt-1 text-xs text-zinc-400">{formatJourneyMasteryStatus(journey)}</p>
       </div>
     </section>
   )
+}
+
+function formatJourneyMasteryStatus(journey: WorldCountriesJourneyPresentation): string {
+  const { scopeStatus } = journey
+  if (scopeStatus.status === 'mastered_plus') {
+    const complete = scopeStatus.totalCountries > 0 && scopeStatus.countAtStatus === scopeStatus.totalCountries
+    return `${complete ? '\u2713 ' : ''}${formatWorldCountriesScopeStatus(scopeStatus)}`
+  }
+  if (journey.coreRecallComplete) return '\u2713 Mastered'
+  return journey.regionLearned ? 'Building through Review' : 'Builds through Review'
 }
 
 function formatReviewCompletion(completion: WorldCountriesTodayReviewCompletion): string {

@@ -54,7 +54,7 @@ describe('World Countries learner journey presentation', () => {
       expect.objectContaining({ id: 'flags', status: 'upcoming' }),
     ])
     expect(journey.regionLearned).toBe(false)
-    expect(journey.masteryStatus).toBe('building')
+    expect(journey.scopeStatus.status).not.toBe('mastered_plus')
     expect(journey.coreRecallComplete).toBe(false)
   })
 
@@ -129,7 +129,7 @@ describe('World Countries learner journey presentation', () => {
 
     expect(journey.currentStageId).toBe('flags')
     expect(journey.regionLearned).toBe(true)
-    expect(journey.masteryStatus).toBe('building')
+    expect(journey.scopeStatus.status).not.toBe('mastered_plus')
     expect(journey.countriesLearned).toBe(false)
     expect(journey.capitalsLearned).toBe(false)
     expect(journey.stages.slice(0, 2).every(stage => stage.established)).toBe(true)
@@ -187,7 +187,7 @@ describe('World Countries learner journey presentation', () => {
     expect(journey.stages[0]?.status).toBe('complete')
     expect(journey.stages[1]?.status).toBe('complete')
     expect(journey.stages[2]).toMatchObject({ id: 'flags', status: 'current', established: false })
-    expect(journey.masteryStatus).toBe('building')
+    expect(journey.scopeStatus.status).not.toBe('mastered_plus')
   })
 
   it('uses historically qualified Capital recall as a non-persisted fallback', () => {
@@ -207,7 +207,7 @@ describe('World Countries learner journey presentation', () => {
     expect(journey.capitalsEstablished).toBe(true)
     expect(journey.currentStageId).toBe('flags')
     expect(journey.regionLearned).toBe(true)
-    expect(journey.masteryStatus).toBe('mastered_plus')
+    expect(journey.scopeStatus.status).toBe('mastered_plus')
     expect(journey.coreRecallComplete).toBe(true)
   })
 
@@ -225,7 +225,7 @@ describe('World Countries learner journey presentation', () => {
 
     expect(journey.currentStageId).toBe('flags')
     expect(journey.regionLearned).toBe(true)
-    expect(journey.masteryStatus).toBe('building')
+    expect(journey.scopeStatus.status).not.toBe('mastered_plus')
     expect(journey.countriesLearned).toBe(true)
     expect(journey.capitalsLearned).toBe(true)
     expect(journey.stages.slice(0, 2).every(stage => stage.established)).toBe(true)
@@ -243,7 +243,7 @@ describe('World Countries learner journey presentation', () => {
 
     expect(journey.currentStageId).toBe('flags')
     expect(journey.regionLearned).toBe(true)
-    expect(journey.masteryStatus).toBe('mastered_plus')
+    expect(journey.scopeStatus.status).toBe('mastered_plus')
     expect(journey.coreRecallComplete).toBe(true)
     expect(journey.stages.slice(0, 2).every(stage => stage.established)).toBe(true)
     expect(journey.curriculumComplete).toBe(false)
@@ -280,7 +280,7 @@ describe('World Countries learner journey presentation', () => {
     })
 
     expect(journey.coreRecallComplete).toBe(true)
-    expect(journey.masteryStatus).toBe('mastered_plus')
+    expect(journey.scopeStatus).toMatchObject({ status: 'mastered_plus', percent: 100, countAtStatus: 1, totalCountries: 1 })
     expect(journey.curriculumComplete).toBe(true)
   })
 
@@ -295,7 +295,7 @@ describe('World Countries learner journey presentation', () => {
     expect(journey.coreRecallComplete).toBe(true)
     expect(journey.currentStageId).toBe('flags')
     expect(journey.regionLearned).toBe(true)
-    expect(journey.masteryStatus).toBe('mastered_plus')
+    expect(journey.scopeStatus.status).toBe('mastered_plus')
     expect(journey.stages.slice(0, 2).every(stage => stage.established)).toBe(true)
     expect(journey.curriculumComplete).toBe(false)
   })
@@ -308,12 +308,14 @@ it('shows independent Flag establishment and mastery and derives all-curriculum 
     recallProgress: progressFor([1, 2, 3].map(at => ({ itemId: 'world-countries:flag-to-country:NO', at, ok: true }))),
   }
   const flagsFirst = deriveWorldCountriesJourneyPresentation({ ...base, recommendedTrack: 'countries' })
-  expect(flagsFirst).toMatchObject({ flagsEstablished: true, flagMasteredCountries: 1, regionLearned: false, curriculumComplete: false, masteryStatus: 'building' })
+  expect(flagsFirst).toMatchObject({ flagsEstablished: true, flagMasteredCountries: 1, regionLearned: false, curriculumComplete: false })
+  expect(flagsFirst.scopeStatus.status).not.toBe('mastered_plus')
   const all = deriveWorldCountriesJourneyPresentation({
     ...base, recommendedTrack: null,
     learningState: { subregionId: base.subregionId, countriesLearnedAt: 1, capitalsLearnedAt: 2 },
   })
-  expect(all).toMatchObject({ regionLearned: true, curriculumComplete: true, masteryStatus: 'building' })
+  expect(all).toMatchObject({ regionLearned: true, curriculumComplete: true })
+  expect(all.scopeStatus.status).not.toBe('mastered_plus')
 })
 
 it('keeps the planner and Journey aligned on historical Flag establishment as membership changes', () => {
