@@ -8,8 +8,8 @@ export interface Settings {
   // feature-owned non-limiting acquisition threshold. Keep this serialized to
   // preserve existing settings and pending full-data restore journal compatibility.
   masteryLatencyFactor: number
-  // When true, the app makes no proactive update checks (runs from the SW cache)
-  // to conserve free-tier hosting usage. Manual "Check for updates" still works.
+  // When true, the app disables application-initiated automatic update checks.
+  // Manual checks still work; the browser may independently contact the server.
   offlineMode: boolean
   /** World Countries Learning scheduler need-weight balance: 0 flattens weights, 0.5 keeps the tuned baseline, 1 focuses more on weaker items. */
   sessionUnmasteredShare: number

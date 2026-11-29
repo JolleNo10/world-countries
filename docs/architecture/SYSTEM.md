@@ -108,6 +108,16 @@ World Countries uses three narrow app-owned integration contracts, `SettingsCont
 primary direction. Do not add another feature-to-app edge without reviewing
 the ownership boundary here and in the affected feature document.
 
+## PWA update ownership
+
+The app-owned coordinator in src/app/settings/usePwaUpdate.ts owns explicit
+update authorization, activation requests, and reloads. Workbox owns generated
+service worker code and offline precaching. Background discovery can expose a
+waiting update in Settings, but it must not authorize a reload. Unconditional
+or callback-based reload authorization was rejected because it can interrupt
+active learning and data restoration; only a bounded launch or user-initiated
+operation may apply a replacement, and only after that worker takes control.
+
 ## Feature inventory and public boundaries
 
 | Feature | Responsibility | Public boundary |

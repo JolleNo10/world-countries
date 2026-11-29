@@ -40,13 +40,15 @@ export function SettingsOverlay({ onClose, pwa, answerMode, onRestoreSuspensionC
     const d = new Date(pwa.buildTime)
     return isNaN(d.getTime()) ? pwa.buildTime : d.toLocaleString()
   })()
-  const updateStatus = pwa.updateError
-    ? 'Check failed'
-    : pwa.checking
-    ? 'Checking…'
-    : pwa.needRefresh
-      ? 'Update ready'
-      : 'Up to date'
+  const updateStatus = ({
+    'not-checked': 'Not checked',
+    checking: 'Checking\u2026',
+    installing: 'Installing update\u2026',
+    applying: 'Applying update\u2026',
+    'up-to-date': 'Up to date',
+    'update-ready': 'Update ready',
+    failed: 'Check/update failed',
+  } as const)[pwa.status]
 
   const exportCompleteData = async () => {
     setTransferState('exporting')
@@ -86,7 +88,7 @@ export function SettingsOverlay({ onClose, pwa, answerMode, onRestoreSuspensionC
   }
 
   const performRestore = async (data?: ParsedWorldCountriesData) => {
-    if (restoreInFlight.current || (data && (transferState === 'exporting' || pwa.checking))) return
+    if (restoreInFlight.current || (data && (transferState === 'exporting' || pwa.busy))) return
     restoreInFlight.current = true
     setRestoreState({ kind: 'restoring' })
     try {
@@ -356,7 +358,7 @@ export function SettingsOverlay({ onClose, pwa, answerMode, onRestoreSuspensionC
                   <button
                     type="button"
                     onClick={() => void performRestore(restoreState.data)}
-                    disabled={transferState === 'exporting' || pwa.checking}
+                    disabled={transferState === 'exporting' || pwa.busy}
                     className="rounded-lg bg-amber-600 px-3 py-2 font-semibold text-white hover:bg-amber-500 disabled:opacity-50"
                   >
                     Restore complete data
@@ -478,8 +480,8 @@ export function SettingsOverlay({ onClose, pwa, answerMode, onRestoreSuspensionC
               />
             </div>
             <p className="text-sm text-zinc-500">
-              When on, the app won’t contact the server to check for updates, to conserve hosting
-              usage — it runs entirely from its offline cache. You can still update manually below.
+              When on, the app disables its automatic update checks and continues serving its cached version.
+              The browser may still contact the server independently. You can also check manually below.
             </p>
           </section>
 
@@ -502,19 +504,11 @@ export function SettingsOverlay({ onClose, pwa, answerMode, onRestoreSuspensionC
             <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => { void pwa.checkForUpdate() }}
-                disabled={pwa.checking}
+                disabled={pwa.busy}
                 className="px-3 min-h-[36px] rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-300 hover:text-zinc-100 hover:border-zinc-500 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {pwa.checking ? 'Checking…' : 'Check for updates'}
+                {pwa.status === 'checking' ? 'Checking\u2026' : pwa.status === 'installing' ? 'Installing update\u2026' : pwa.status === 'applying' ? 'Applying update\u2026' : 'Check for updates'}
               </button>
-              {pwa.needRefresh && (
-                <button
-                  onClick={() => { void pwa.updateNow() }}
-                  className="px-3 min-h-[36px] rounded-lg bg-violet-600 border border-violet-500 text-white hover:bg-violet-500 text-sm font-medium transition-colors"
-                >
-                  Update now
-                </button>
-              )}
             </div>
           </section>
           </SettingsGroup>

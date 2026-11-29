@@ -37,19 +37,37 @@ const pwa: PwaUpdate = {
   buildTime: '2026-08-16T00:00:00.000Z',
   version: 'test',
   buildCommit: 'test',
-  checking: false,
-  needRefresh: false,
+  status: 'not-checked',
+  busy: false,
   lastChecked: null,
   updateError: null,
   checkForUpdate: vi.fn(async () => undefined),
-  updateNow: vi.fn(async () => undefined),
 }
 
 describe('Settings app version', () => {
-  it('reports an update check failure instead of claiming the app is current', () => {
-    renderSettings({ updateError: 'Could not contact the update service.' })
+  it('starts unchecked and consolidates update actions into one button', () => {
+    renderSettings()
+    expect(mount.textContent).toContain('Not checked')
+    expect(mount.textContent).not.toContain('Up to date')
+    expect(getButtons('Check for updates')).toHaveLength(1)
+    expect(getButtons('Update now')).toHaveLength(0)
+  })
 
-    expect(mount.textContent).toContain('Check failed')
+  it.each([
+    ['checking', 'Checking'],
+    ['installing', 'Installing update'],
+    ['applying', 'Applying update'],
+    ['up-to-date', 'Up to date'],
+    ['update-ready', 'Update ready'],
+  ] as const)('shows the %s lifecycle state', (status, label) => {
+    renderSettings({ status, busy: status === 'checking' || status === 'installing' || status === 'applying' })
+    expect(mount.textContent).toContain(label)
+  })
+
+  it('reports an update check failure instead of claiming the app is current', () => {
+    renderSettings({ status: 'failed', updateError: 'Could not contact the update service.' })
+
+    expect(mount.textContent).toContain('Check/update failed')
     expect(mount.querySelector('[role="alert"]')?.textContent).toBe('Could not contact the update service.')
     expect(mount.textContent).not.toContain('Up to date')
   })
