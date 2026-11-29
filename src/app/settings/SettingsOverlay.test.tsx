@@ -432,7 +432,7 @@ const appRegistration = Object.assign(new EventTarget(), {
 })
 
 function PwaProbe() {
-  appPwa = usePwaUpdate(true)
+  appPwa = usePwaUpdate('manual-only')
   return null
 }
 

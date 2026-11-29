@@ -118,11 +118,18 @@ authorization. A bounded update may reload after its intended worker activates
 and, on a controlled page, takes control. Reloading on discovery or activation
 alone could interrupt learning or restoration.
 
+The same page-lifetime coordinator serves Settings and manual recovery from the
+newer-data startup state. Startup application recovery is manual-only; normal
+application composition derives automatic checking from the settings.offlineMode setting.
 The coordinator grants synchronous, mutually exclusive ownership to application
 updates and live restoration. Update ownership survives a reload request, and
 restore ownership survives incomplete recovery and completion until restart.
-React state displays progress and suspends the workflow. Using rendered state
-for exclusion would allow both operations to start before React commits.
+Application update recovery cannot interrupt startup restore recovery or logical
+migrations because the compatibility gate mounts the normal providers only after
+those steps complete, and exposes manual update recovery only in the newer-data
+state. React state displays progress and suspends the workflow. Using rendered
+state for exclusion would allow both operations to start before React commits.
+Restart always reloads through the normal compatibility gate.
 
 ## Feature inventory and public boundaries
 

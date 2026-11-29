@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Overlay } from '@/app/layout/Overlay'
+import { PWA_UPDATE_STATUS_LABELS } from '@/app/settings/pwaUpdateStatus'
+import { usePwaUpdate } from '@/app/settings/usePwaUpdate'
 import { readDataModelVersion, writeDataModelVersion } from './dataModelVersion'
 import { resumeFullDataRestore } from './fullDataRestore'
 import { APP_DATA_MIGRATIONS } from './migrationRegistry'
@@ -137,9 +139,7 @@ export function DataMigrationGate({
     >
       <div className="space-y-5">
         {newerData ? (
-          <p role="alert" className="text-sm leading-6 text-zinc-300">
-            Your saved learning data belongs to a newer version of World Countries. Update World Countries to a newer version before continuing. Your saved data has not been changed.
-          </p>
+          <NewerDataRecovery />
         ) : (
           <>
             <p className="text-sm leading-6 text-zinc-300">
@@ -165,5 +165,30 @@ export function DataMigrationGate({
         )}
       </div>
     </Overlay>
+  )
+}
+
+function NewerDataRecovery() {
+  const { status, busy, updateError, checkForUpdate } = usePwaUpdate('manual-only')
+
+  return (
+    <>
+      <p role="alert" className="text-sm leading-6 text-zinc-300">
+        Your saved learning data belongs to a newer version of World Countries. Update World Countries to continue. Your saved data has not been changed.
+      </p>
+      <p role="status" className="text-sm leading-6 text-violet-300">
+        {PWA_UPDATE_STATUS_LABELS[status]}
+        {status === 'up-to-date' && '. No update is currently available. World Countries still needs a version that supports your saved data.'}
+      </p>
+      {updateError && <p role="alert" className="text-sm leading-6 text-red-300">{updateError}</p>}
+      <button
+        type="button"
+        onClick={() => { void checkForUpdate() }}
+        disabled={busy}
+        className="rounded-lg bg-cyan-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-cyan-500 disabled:opacity-50"
+      >
+        Check for updates
+      </button>
+    </>
   )
 }

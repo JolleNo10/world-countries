@@ -18,6 +18,7 @@ import {
 } from '@/features/world-countries'
 import type { ParsedWorldCountriesData, WorldCountriesOrderBackup } from '@/features/world-countries'
 import type { PwaUpdate } from '@/app/settings/usePwaUpdate'
+import { PWA_UPDATE_STATUS_LABELS } from '@/app/settings/pwaUpdateStatus'
 
 interface Props {
   onClose: () => void
@@ -40,16 +41,7 @@ export function SettingsOverlay({ onClose, pwa, answerMode, onRestoreSuspensionC
     const d = new Date(pwa.buildTime)
     return isNaN(d.getTime()) ? pwa.buildTime : d.toLocaleString()
   })()
-  const updateStatus = ({
-    'not-checked': 'Not checked',
-    checking: 'Checking\u2026',
-    installing: 'Installing update\u2026',
-    applying: 'Applying update\u2026',
-    'up-to-date': 'Up to date',
-    'update-ready': 'Update ready',
-    'restart-required': 'Restart required',
-    failed: 'Check/update failed',
-  } as const)[pwa.status]
+  const updateStatus = PWA_UPDATE_STATUS_LABELS[pwa.status]
 
   const exportCompleteData = async () => {
     setTransferState('exporting')

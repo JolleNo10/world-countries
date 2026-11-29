@@ -25,6 +25,7 @@ import { ANSWER_MODE_STORAGE_KEY } from '@/core/ui/useAnswerMode'
 import { IncompleteFullDataRestoreError, restoreFullData, resumeFullDataRestore } from './fullDataRestore'
 import { DATA_MODEL_VERSION_STORAGE_KEY } from './dataModelVersion'
 import { DataMigrationGate } from './DataMigrationGate'
+import { __resetPwaUpdateForTests, __setPwaReloadForTests } from '@/app/settings/usePwaUpdate'
 import type { AppDataMigration } from './migrationRunner'
 
 let root: Root | null = null
@@ -36,7 +37,9 @@ afterEach(() => {
   document.body.replaceChildren()
   localStorage.clear()
   vi.restoreAllMocks()
+  __resetPwaUpdateForTests()
   vi.unstubAllGlobals()
+  Reflect.deleteProperty(navigator, 'serviceWorker')
 })
 
 async function renderGate(
@@ -83,6 +86,25 @@ describe('DataMigrationGate', () => {
     expect(migrate).not.toHaveBeenCalled()
   })
 
+  it('does not initialize PWA recovery while a migration is pending or running', async () => {
+    const serviceWorker = Object.assign(new EventTarget(), {
+      controller: null,
+      getRegistration: vi.fn(),
+      register: vi.fn(),
+    })
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: serviceWorker })
+    const stored = { value: 0 }
+    let resolveMigration!: () => void
+    const migrate = vi.fn(() => new Promise<void>(resolve => { resolveMigration = resolve }))
+    const view = await renderGate(stored, migrate)
+    expect(serviceWorker.getRegistration).not.toHaveBeenCalled()
+    const update = [...view.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Update data')!
+    act(() => update.click())
+    expect(serviceWorker.getRegistration).not.toHaveBeenCalled()
+    await act(async () => { resolveMigration(); await Promise.resolve() })
+    expect(serviceWorker.getRegistration).not.toHaveBeenCalled()
+  })
+
   it('waits for explicit confirmation, prevents duplicate runs, then mounts children', async () => {
     const stored = { value: 0 }
     let resolveMigration!: () => void
@@ -110,7 +132,13 @@ describe('DataMigrationGate', () => {
     expect(view.querySelector('[role="dialog"]')).toBeNull()
   })
 
-  it('keeps children gated after failure and retries from the unchanged marker', async () => {
+  it('keeps children gated after migration failure and does not initialize PWA recovery on retry', async () => {
+    const serviceWorker = Object.assign(new EventTarget(), {
+      controller: null,
+      getRegistration: vi.fn(),
+      register: vi.fn(),
+    })
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: serviceWorker })
     const stored = { value: 0 }
     const migrate = vi.fn()
       .mockRejectedValueOnce(new Error('converter failed'))
@@ -129,20 +157,51 @@ describe('DataMigrationGate', () => {
     expect(view.querySelector('[data-testid="application-child"]')).not.toBeNull()
   })
 
-  it('does not mount children or reset newer data', async () => {
+  it('offers manual recovery on newer data without changing markers or unblocking on no update', async () => {
     const stored = { value: 4 }
     const migrate = vi.fn(async () => undefined)
+    const registration = new EventTarget() as ServiceWorkerRegistration
+    Object.assign(registration, {
+      active: Object.assign(new EventTarget(), { state: 'activated' }),
+      waiting: null,
+      installing: null,
+      update: vi.fn(async () => undefined),
+    })
+    const serviceWorker = Object.assign(new EventTarget(), {
+      controller: null,
+      getRegistration: vi.fn(async () => registration),
+      register: vi.fn(async () => registration),
+    })
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: serviceWorker })
+    const reload = vi.fn()
+    __setPwaReloadForTests(reload)
+    vi.stubGlobal('__BUILD_TIME__', '2026-01-01T00:00:00.000Z')
+    vi.stubGlobal('__BUILD_COMMIT__', 'test')
+    vi.stubGlobal('__APP_VERSION__', 'test')
     const view = await renderGate(stored, migrate)
 
     expect(view.querySelector('[data-testid="application-child"]')).toBeNull()
     expect(view.querySelector('h1')?.textContent).toBe('Update World Countries to continue')
     expect(view.querySelector('[role="alert"]')?.textContent).toContain('newer version of World Countries')
-    expect(view.querySelector('button')).toBeNull()
+    expect(serviceWorker.getRegistration).toHaveBeenCalledOnce()
+    const check = [...view.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Check for updates')!
+    expect(check).toBeTruthy()
+    await act(async () => { check.click(); await new Promise(resolve => setTimeout(resolve, 0)) })
+    expect(registration.update).toHaveBeenCalledOnce()
+    expect(view.querySelector('[role="status"]')?.textContent).toContain('Up to date')
+    expect(view.querySelector('[data-testid="application-child"]')).toBeNull()
     expect(migrate).not.toHaveBeenCalled()
     expect(stored.value).toBe(4)
+    expect(reload).not.toHaveBeenCalled()
   })
 
-  it('treats a failed version-marker write as incomplete and retries the step', async () => {
+  it('treats a failed version-marker write as incomplete and retries without initializing PWA recovery', async () => {
+    const serviceWorker = Object.assign(new EventTarget(), {
+      controller: null,
+      getRegistration: vi.fn(),
+      register: vi.fn(),
+    })
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: serviceWorker })
     const stored = { value: 0 }
     let failWrite = true
     const migrate = vi.fn(async () => undefined)
@@ -151,16 +210,19 @@ describe('DataMigrationGate', () => {
       stored.value = version
     })
     const view = await renderGate(stored, migrate, writeVersion)
+    expect(serviceWorker.getRegistration).not.toHaveBeenCalled()
 
     await flushUpdate([...view.querySelectorAll('button')][0]!)
     expect(migrate).toHaveBeenCalledTimes(1)
     expect(stored.value).toBe(0)
     expect(view.querySelector('[data-testid="application-child"]')).toBeNull()
     expect(view.querySelector('[role="alert"]')?.textContent).toContain('marker quota failure')
+    expect(serviceWorker.getRegistration).not.toHaveBeenCalled()
 
     failWrite = false
     await flushUpdate([...view.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Retry')!)
     expect(migrate).toHaveBeenCalledTimes(2)
+    expect(serviceWorker.getRegistration).not.toHaveBeenCalled()
     expect(stored.value).toBe(1)
     expect(view.querySelector('[data-testid="application-child"]')).not.toBeNull()
   })
@@ -418,6 +480,12 @@ describe('full-data restore recovery', () => {
   })
 
   it('runs startup recovery before mounting the application and retries a failed write', async () => {
+    const serviceWorker = Object.assign(new EventTarget(), {
+      controller: null,
+      getRegistration: vi.fn(),
+      register: vi.fn(),
+    })
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: serviceWorker })
     const removeItem = Storage.prototype.removeItem
     const failRemove = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(function (this: Storage, key) {
       if (key === 'world-countries-world-metadata') throw new Error('storage unavailable')
@@ -444,11 +512,13 @@ describe('full-data restore recovery', () => {
 
     expect(mount.querySelector('[role="status"]')?.textContent).toContain('unfinished restore')
     expect(mountProvider).not.toHaveBeenCalled()
+    expect(serviceWorker.getRegistration).not.toHaveBeenCalled()
     await waitForGate(() => mount.querySelector('[role="alert"]') !== null)
     expect(mount.querySelector('[role="alert"]')?.textContent).toContain('storage unavailable')
     expect(mount.querySelector('[aria-label="Close"]')).toBeNull()
     expect(readVersion).not.toHaveBeenCalled()
     expect(mountProvider).not.toHaveBeenCalled()
+    expect(serviceWorker.getRegistration).not.toHaveBeenCalled()
 
     failRemove.mockRestore()
     act(() => mount.querySelector<HTMLButtonElement>('button')!.click())
@@ -456,6 +526,7 @@ describe('full-data restore recovery', () => {
     await waitForGate(() => mount.textContent === 'Providers mounted')
 
     expect(migrate).not.toHaveBeenCalled()
+    expect(serviceWorker.getRegistration).not.toHaveBeenCalled()
     expect(await getAllAttemptsOrThrow()).toEqual(data.attempts)
     expect(readFeatureStorage()).toEqual(memoTransfer.featureStorage)
     expect(await readPendingRestoreJournal()).toBeNull()

@@ -39,7 +39,7 @@ let latest: ReturnType<typeof usePwaUpdate>
 let reload: ReturnType<typeof vi.fn>
 
 function Probe({ offlineMode = true }: { offlineMode?: boolean }) {
-  latest = usePwaUpdate(offlineMode)
+  latest = usePwaUpdate(offlineMode ? 'manual-only' : 'automatic')
   return createElement('div', { 'data-status': latest.status }, latest.status)
 }
 
@@ -139,6 +139,72 @@ describe('PWA update lifecycle', () => {
     await settle()
     expect(container.register).toHaveBeenCalledWith('/sw.js', { scope: '/' })
     expect(registration.update).not.toHaveBeenCalled()
+  })
+
+  it.each([true, false])('uses the latest offline policy %s when registration completes', async offlineMode => {
+    registration.active = activeWorker().native
+    let finishRegistration!: () => void
+    container.getRegistration.mockImplementationOnce(() => new Promise(resolve => {
+      finishRegistration = () => resolve(registration as unknown as ServiceWorkerRegistration)
+    }))
+    render({ offlineMode: !offlineMode })
+    act(() => root?.render(createElement(Probe, { offlineMode })))
+    expect(registration.update).not.toHaveBeenCalled()
+
+    await act(async () => { finishRegistration() })
+
+    expect(container.getRegistration).toHaveBeenCalledOnce()
+    expect(registration.update).toHaveBeenCalledTimes(offlineMode ? 0 : 1)
+    expect(status()).toBe(offlineMode ? 'not-checked' : 'up-to-date')
+    expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('does not launch a check when offline mode is disabled after registration', async () => {
+    registration.active = activeWorker().native
+    render()
+    await settle()
+
+    act(() => root?.render(createElement(Probe, { offlineMode: false })))
+    await settle()
+
+    expect(registration.update).not.toHaveBeenCalled()
+    expect(status()).toBe('not-checked')
+  })
+
+  it('continues an authorized launch update when offline mode changes', async () => {
+    registration.active = activeWorker().native
+    container.controller = registration.active
+    const replacement = new MockWorker()
+    finishInstall(replacement)
+
+    render({ offlineMode: false })
+    await settle()
+    expect(status()).toBe('applying')
+    expect(replacement.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
+
+    act(() => root?.render(createElement(Probe, { offlineMode: true })))
+    expect(reload).not.toHaveBeenCalled()
+
+    await act(async () => { activate(replacement, true); await Promise.resolve() })
+    expect(replacement.postMessage).toHaveBeenCalledOnce()
+    expect(reload).toHaveBeenCalledOnce()
+  })
+
+  it('uses the manual check in place of an overlapping launch check', async () => {
+    registration.active = activeWorker().native
+    let finishRegistration!: () => void
+    container.getRegistration.mockImplementationOnce(() => new Promise(resolve => {
+      finishRegistration = () => resolve(registration as unknown as ServiceWorkerRegistration)
+    }))
+    render({ offlineMode: false })
+    let operation!: Promise<void>
+    act(() => { operation = latest.checkForUpdate() })
+
+    await act(async () => { finishRegistration(); await operation })
+
+    expect(container.getRegistration).toHaveBeenCalledOnce()
+    expect(registration.update).toHaveBeenCalledOnce()
+    expect(status()).toBe('up-to-date')
   })
 
   it('reports a successful manual check as up to date when no replacement exists', async () => {
@@ -611,6 +677,24 @@ describe('PWA update lifecycle', () => {
     expect(container.getRegistration).toHaveBeenCalledTimes(2)
     expect(registration.update).toHaveBeenCalledTimes(2)
     expect(staleRegistration.update).not.toHaveBeenCalled()
+  })
+
+  it('does not register after a timed-out lookup is superseded and resolves without a registration', async () => {
+    vi.useFakeTimers()
+    let finishFirstAttempt!: () => void
+    container.getRegistration.mockImplementationOnce(() => new Promise(resolve => {
+      finishFirstAttempt = () => resolve(undefined as unknown as ServiceWorkerRegistration)
+    }))
+    registration.active = activeWorker().native
+    render()
+    await settle()
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000) })
+    expect(latest.updateError).toContain('registration timed out')
+    expect(container.register).not.toHaveBeenCalled()
+
+    await act(async () => { finishFirstAttempt(); await Promise.resolve() })
+    expect(container.register).not.toHaveBeenCalled()
   })
 
   it('records late activation without a controller change or an earlier mismatch', async () => {

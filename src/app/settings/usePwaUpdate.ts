@@ -1,4 +1,7 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useSyncExternalStore } from 'react'
+
+/** Controls launch checking while both policies keep registration and manual checks. */
+type PwaUpdatePolicy = 'automatic' | 'manual-only'
 
 export type PwaUpdateStatus =
   | 'not-checked'
@@ -44,6 +47,8 @@ class PwaUpdateCoordinator {
   private ownership: 'idle' | 'updating' | 'restoring' = 'idle'
   private operation: Promise<void> | null = null
   private initialized = false
+  private policy: PwaUpdatePolicy = 'manual-only'
+  private manualCheckRequested = false
   private reloadRequested = false
 
   constructor(private reloadPage = () => window.location.reload()) {}
@@ -65,18 +70,22 @@ class PwaUpdateCoordinator {
     if (this.ownership === 'restoring') this.ownership = 'idle'
   }
 
-  initialize(offlineMode: boolean): void {
+  initialize(policy: PwaUpdatePolicy): void {
+    this.policy = policy
     if (this.initialized || import.meta.env.MODE === 'development') return
     this.initialized = true
     // Capture control before getRegistration() or register() yields.
     void this.getRegistration().then(() => {
-      if (!offlineMode) void this.run(false)
+      if (this.policy === 'automatic' && !this.manualCheckRequested) void this.run(false)
     }, error => {
       if (this.ownership !== 'updating') this.reportError(error)
     })
   }
 
-  check = (): Promise<void> => this.run(true)
+  check = (): Promise<void> => {
+    this.manualCheckRequested = true
+    return this.run(true)
+  }
 
   private publish(changes: Partial<PwaSnapshot>): void {
     const next = { ...this.snapshot, ...changes }
@@ -100,9 +109,12 @@ class PwaUpdateCoordinator {
     }
     if (!this.registrationPromise) {
       const attempt = ++this.registrationAttempt
-      const registration = container.getRegistration('/').then(existing =>
-        existing ?? container.register('/sw.js', { scope: '/' }),
-      ).then(registration => {
+      const registration = container.getRegistration('/').then(existing => {
+        if (attempt !== this.registrationAttempt) {
+          throw new UpdateFailure('The service worker registration attempt expired.')
+        }
+        return existing ?? container.register('/sw.js', { scope: '/' })
+      }).then(registration => {
         if (attempt !== this.registrationAttempt) {
           throw new UpdateFailure('The service worker registration attempt expired.')
         }
@@ -368,12 +380,13 @@ export function __setPwaReloadForTests(reload: () => void): void {
   coordinator = new PwaUpdateCoordinator(reload)
 }
 
-export function usePwaUpdate(offlineMode: boolean): PwaUpdate {
+export function usePwaUpdate(policy: PwaUpdatePolicy): PwaUpdate {
   const snapshot = useSyncExternalStore(coordinator.subscribe, coordinator.getSnapshot, coordinator.getSnapshot)
 
-  useEffect(() => {
-    coordinator.initialize(offlineMode)
-  }, [offlineMode])
+  // Publish committed policy before a pending registration can complete.
+  useLayoutEffect(() => {
+    coordinator.initialize(policy)
+  }, [policy])
 
   const busy = snapshot.status === 'checking' || snapshot.status === 'installing' || snapshot.status === 'applying'
   return {
