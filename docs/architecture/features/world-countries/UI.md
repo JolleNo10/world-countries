@@ -66,10 +66,7 @@ descriptions. Learning shows Not learned, Countries learned with a real
 diagonal swatch, and Learned. Recall health shows Weak, Developing, Strong
 and Mastered. Progress displays established counts and recall distributions
 for Countries, Capitals and Flags alongside the conjunctive primary Country
-status. `WorldCountriesRecallBar` renders Countries and Capitals with an
-optional Flag distribution using the existing progress states. Flags stay
-in the accompanying presentation because applying a third map
-encoding would change the Country fill and Capital edge contract.
+status. `WorldCountriesRecallBar` renders required Countries, Capitals and Flags tracks in that order using the existing progress states for aggregate geographic recall. Its compact track order is explained once per surface. The mastery headline and fully mastered Country counts remain based on Countries and Capitals; Flags retain independent establishment and recall progress. The third track stays in the accompanying presentation because applying a third map encoding would change the Country fill and Capital edge contract.
 
 The Home and Continent Journey rail presents three dimension rows with
 establishment, the planner's recommended emphasis and accessible per-track

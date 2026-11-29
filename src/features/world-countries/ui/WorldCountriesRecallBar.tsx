@@ -9,7 +9,7 @@ export interface WorldCountriesRecallBarProps {
   totalCountries: number
   countryCounts: Readonly<Record<WorldCountriesSkillStatus, number>>
   capitalCounts: Readonly<Record<WorldCountriesSkillStatus, number>>
-  flagCounts?: Readonly<Record<WorldCountriesSkillStatus, number>>
+  flagCounts: Readonly<Record<WorldCountriesSkillStatus, number>>
   className?: string
 }
 
@@ -63,7 +63,7 @@ export function WorldCountriesRecallBar({ totalCountries, countryCounts, capital
   return (
     <div
       role="group"
-      aria-label={flagCounts ? "Country, Capital and Flag recall distribution" : "Country and Capital recall distribution"}
+      aria-label="Country, Capital and Flag recall distribution"
       className={classNames}
       data-testid="world-countries-recall-bar"
     >
@@ -72,7 +72,7 @@ export function WorldCountriesRecallBar({ totalCountries, countryCounts, capital
       </p>
       <RecallTrack track="country" counts={countryCounts} totalCountries={totalCountries} />
       <RecallTrack track="capital" counts={capitalCounts} totalCountries={totalCountries} />
-      {flagCounts && <RecallTrack track="flag" counts={flagCounts} totalCountries={totalCountries} />}
+      <RecallTrack track="flag" counts={flagCounts} totalCountries={totalCountries} />
     </div>
   )
 }

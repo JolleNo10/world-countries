@@ -65,14 +65,14 @@ describe('WorldMasterySummary', () => {
     expect(progress.locationToCountryMasteryRatio).toBe(3 / 4)
     expect(progress.countryToCapitalMasteryRatio).toBe(2 / 4)
     expect(text).toContain('Mastered 50%')
-    expect(text).not.toContain('Mastery')
+    expect(text).toContain('refer to Countries and Capitals')
     expect(text).toContain('2 / 4 Countries fully mastered')
     expect(text).not.toContain('5 / 8')
   })
 
-  it('renders both atomic recall tracks without a combined-status context', () => {
+  it('renders all three atomic recall tracks without a combined-status context', () => {
     const { mount } = renderSummary()
-    expect(mount.querySelectorAll('[data-recall-track]')).toHaveLength(2)
+    expect(mount.querySelectorAll('[data-recall-track]')).toHaveLength(3)
     expect(mount.querySelector('[data-recall-track="country"]')).not.toBeNull()
     expect(mount.querySelector('[data-recall-track="capital"]')).not.toBeNull()
     expect(mount.querySelector('[aria-label="Country recall distribution"]')).toBeNull()

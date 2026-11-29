@@ -508,7 +508,7 @@ describe('Guided World Countries home rails', () => {
       .find(button => button.textContent?.includes('Northern Europe'))
     expect(geographyRow?.textContent).toContain('Mastered 50%')
     expect(geographyRow?.textContent).toContain('2 / 4 Countries fully mastered')
-    expect(geographyRow?.querySelectorAll('[data-recall-track]')).toHaveLength(2)
+    expect(geographyRow?.querySelectorAll('[data-recall-track]')).toHaveLength(3)
     expect(geographyRow?.querySelector('[data-recall-track="country"]')).not.toBeNull()
     expect(geographyRow?.querySelector('[data-recall-track="capital"]')).not.toBeNull()
   })

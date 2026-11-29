@@ -25,7 +25,7 @@ export function WorldMasterySummary({ progress, scopeStatus, scopeLabel = 'World
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <div>
           <h2 id="world-mastery-heading" className="text-xs font-semibold uppercase tracking-wider text-cyan-300">{title}</h2>
-          <p className="mt-1 text-xs text-zinc-500">Countries and Capitals across the active {scopeLabel} population.</p>
+          <p className="mt-1 text-xs text-zinc-500">Countries, Capitals and Flags across the active {scopeLabel} population. Mastery and fully mastered Country counts below refer to Countries and Capitals.</p>
         </div>
         {progress === null || scopeStatus === null ? (
           <p role="status" aria-live="polite" className="text-sm text-zinc-400">Loading mastery…</p>
@@ -47,7 +47,9 @@ export function WorldMasterySummary({ progress, scopeStatus, scopeLabel = 'World
             totalCountries={progress.totalCountries}
             countryCounts={progress.locationToCountryStateCounts}
             capitalCounts={progress.countryToCapitalStateCounts}
+            flagCounts={progress.flagToCountryStateCounts}
           />
+          <p className="text-[11px] text-zinc-500">Countries · Capitals · Flags (top to bottom)</p>
           <p className="text-xs text-zinc-400">{progress.completeCountries} / {progress.totalCountries} Countries fully mastered.</p>
           <p className="text-xs text-zinc-400">{WORLD_COUNTRIES_CORE_FINISH_LINE_EXPLANATION}</p>
         </>

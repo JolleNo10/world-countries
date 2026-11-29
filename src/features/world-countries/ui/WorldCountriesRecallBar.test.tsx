@@ -13,7 +13,7 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-function renderBar(withFlags = false) {
+function renderBar() {
   const mount = document.createElement('div')
   document.body.append(mount)
   root = createRoot(mount)
@@ -21,7 +21,7 @@ function renderBar(withFlags = false) {
     totalCountries: 4,
     countryCounts: { NOT_LEARNED: 0, learned: 0, weak: 1, developing: 0, strong: 1, mastered: 2 },
     capitalCounts: { NOT_LEARNED: 0, learned: 1, weak: 0, developing: 1, strong: 0, mastered: 2 },
-    flagCounts: withFlags ? { NOT_LEARNED: 3, learned: 0, weak: 0, developing: 0, strong: 0, mastered: 1 } : undefined,
+    flagCounts: { NOT_LEARNED: 3, learned: 0, weak: 0, developing: 0, strong: 0, mastered: 1 },
   })))
   return mount
 }
@@ -30,7 +30,7 @@ describe('WorldCountriesRecallBar', () => {
   it('renders Country above Capital with proportional status segments', () => {
     const mount = renderBar()
     const tracks = [...mount.querySelectorAll<HTMLElement>('[data-recall-track]')]
-    expect(tracks.map(track => track.dataset.recallTrack)).toEqual(['country', 'capital'])
+    expect(tracks.map(track => track.dataset.recallTrack)).toEqual(['country', 'capital', 'flag'])
     expect(tracks[0]?.querySelectorAll('[data-progress-state]')).toHaveLength(3)
     expect(tracks[1]?.querySelectorAll('[data-progress-state]')).toHaveLength(3)
     expect(tracks[0]?.querySelector('[data-progress-state="mastered"]')?.getAttribute('style')).toContain('width: 50%')
@@ -42,13 +42,13 @@ describe('WorldCountriesRecallBar', () => {
     const mount = renderBar()
     expect(mount.textContent).toContain('Country recall:')
     expect(mount.textContent).toContain('Capital recall:')
-    expect(mount.querySelectorAll('[data-recall-track]')).toHaveLength(2)
+    expect(mount.querySelectorAll('[data-recall-track]')).toHaveLength(3)
     expect(mount.querySelectorAll('[data-track-label]')).toHaveLength(0)
     expect(mount.textContent).not.toMatch(/Country\s+\d+%|Capital\s+\d+%/)
   })
 
   it('includes the independent Flag distribution and summary when supplied', () => {
-    const mount = renderBar(true)
+    const mount = renderBar()
     const tracks = [...mount.querySelectorAll<HTMLElement>('[data-recall-track]')]
     expect(tracks.map(track => track.dataset.recallTrack)).toEqual(['country', 'capital', 'flag'])
     expect(tracks[2]?.querySelector('[data-progress-state="mastered"]')?.getAttribute('style')).toContain('width: 25%')

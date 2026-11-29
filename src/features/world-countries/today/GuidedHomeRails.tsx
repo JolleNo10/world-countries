@@ -139,6 +139,7 @@ export function GuidedHomeRails({
                   totalCountries={summary.progress.totalCountries}
                   countryCounts={summary.progress.locationToCountryStateCounts}
                   capitalCounts={summary.progress.countryToCapitalStateCounts}
+                  flagCounts={summary.progress.flagToCountryStateCounts}
                   className="mt-1"
                 />
                 <span className="mt-1 block text-xs text-zinc-500">{summary.status ?? summary.scopeStatus.countLabel}</span>
@@ -156,6 +157,7 @@ export function GuidedHomeRails({
           ) : (
             <p role="status" aria-live="polite" className="mt-2 text-xs text-zinc-500">{evidenceStatus === 'loading' ? 'Progress is loading.' : 'Progress is unavailable right now.'}</p>
           )}
+          {scopeProgress && <><WorldCountriesRecallBar totalCountries={scopeProgress.totalCountries} countryCounts={scopeProgress.locationToCountryStateCounts} capitalCounts={scopeProgress.countryToCapitalStateCounts} flagCounts={scopeProgress.flagToCountryStateCounts} className="mt-2" /><p className="mt-1 text-[11px] text-zinc-500">Countries · Capitals · Flags (top to bottom)</p></>}
           <button type="button" data-progress-action onClick={onOpenProgress} disabled={evidenceStatus !== 'ready' || !scopeProgress} className="mt-3 w-full rounded-lg border border-zinc-700 px-3 py-2 text-sm font-semibold text-zinc-300 hover:border-cyan-500 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 disabled:cursor-not-allowed disabled:opacity-40">View progress</button>
         </div>
       </WorldCountriesPanel>
