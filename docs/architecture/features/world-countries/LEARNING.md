@@ -146,8 +146,19 @@ headline. Drill setup centers scope and launch rather than a mastery summary.
 Flag establishment is independent. The applicable `flagsLearnedAt`
 milestone or historical Flag mastery for every active Country in the
 Subregion establishes that layer. Historical establishment writes no
-milestone. Flags have no prerequisite layer and add no state to primary
-mastery, Country/Capital readiness, Journey or the status map.
+milestone. Flags have no prerequisite layer. All-curriculum completion
+requires all three established layers. The primary Country-and-Capital
+readiness, mastery and status map retain their own completion rules.
+
+Scope progress counts established Flag Countries from the applicable
+Subregion projection and uses every active Country in the denominator.
+Current mastery and the Flag state distribution use the existing
+`flag-to-country` proficiency. An unestablished Country at the atomic
+Learned floor displays as Not learned, while actual recall performance can
+be visible before the entire Subregion is established. Historic mastery
+can therefore establish the Flag layer even after current recall has
+declined. Scope totals are derived from the same Today evidence snapshot
+and milestones.
 
 ## Sets, staged flows and completion
 

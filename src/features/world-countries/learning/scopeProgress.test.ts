@@ -11,6 +11,7 @@ import {
   getWorldCountriesScopeDisplayedMasteryRatio,
   deriveWorldCountriesSubregionProgress,
 } from './scopeProgress'
+import { getWorldCountriesEstablishedCountryIds } from './learningReadiness'
 import { recallTargetIdFor, RECALL_SKILLS } from './recallTargets'
 
 function attempt(
@@ -45,8 +46,40 @@ describe('World Countries scope progress', () => {
     const updated = deriveRecallProgress(config, [...primary, ...flags])
     expect(deriveCountryProgress('SE', updated).skills.get('flag-to-country')?.mastered).toBe(true)
     const world = deriveWorldCountriesScopeProgressFromEvidence('world', countryIds, updated)
-    expect(world).toEqual(deriveWorldCountriesScopeProgressFromEvidence('world', countryIds, previous))
+    expect(world).toMatchObject({
+      flagToCountryEstablishedCountries: 0, flagToCountryMasteredCountries: 1, flagToCountryMasteryRatio: 0.5,
+      flagToCountryStateCounts: { NOT_LEARNED: 1, mastered: 1 },
+    })
+    const before = deriveWorldCountriesScopeProgressFromEvidence('world', countryIds, previous)
+    expect(world.supplementaryMasteryRatio).toBe(before.supplementaryMasteryRatio)
+    expect(world.locationToCountryStateCounts).toEqual(before.locationToCountryStateCounts)
+    expect(world.countryToCapitalStateCounts).toEqual(before.countryToCapitalStateCounts)
     expect(world).toMatchObject({ completeCountries: 1, coreSkillCount: 4, coreMasteredSkills: 2, coreMasteryRatio: 0.5 })
+  })
+
+  it('projects Flags across scopes and recomputes historical establishment after optional membership changes', () => {
+    const entries = countries.filter(country => ['CA', 'GL', 'JP'].includes(country.id))
+    const days = ['2026-08-10', '2026-08-11', '2026-08-12']
+    const progress = deriveRecallProgress({ countryIds: entries.map(country => country.id), skills: ['flag-to-country'] }, [
+      ...days.map((day, index) => attempt('CA', 'flag-to-country', index, true, day)),
+      attempt('CA', 'flag-to-country', 4, false, '2026-08-13'),
+    ])
+    const states = [{ subregionId: 'east-asia' as const, flagsLearnedAt: 1 }]
+    const reduced = entries.filter(country => country.id !== 'GL')
+    const world = (population: typeof entries) => deriveWorldCountriesScopeProgressForCountries(
+      'world', population, progress, undefined, getWorldCountriesEstablishedCountryIds(population, states, progress),
+    )
+
+    expect(world(entries)).toMatchObject({ totalCountries: 3, flagToCountryEstablishedCountries: 1, flagToCountryStateCounts: { strong: 1, learned: 1, NOT_LEARNED: 1 } })
+    expect(world(reduced)).toMatchObject({ totalCountries: 2, flagToCountryEstablishedCountries: 2, flagToCountryMasteredCountries: 0 })
+    const america = entries.filter(country => country.subregionId === 'northern-america')
+    const established = getWorldCountriesEstablishedCountryIds(entries, states, progress)
+    for (const scopeId of ['continent:North America', 'subregion:northern-america']) {
+      expect(deriveWorldCountriesScopeProgressForCountries(scopeId, america, progress, undefined, established)).toMatchObject({
+        totalCountries: 2, flagToCountryEstablishedCountries: 0, flagToCountryStateCounts: { strong: 1, NOT_LEARNED: 1 },
+      })
+    }
+    expect(world([])).toMatchObject({ totalCountries: 0, flagToCountryEstablishedCountries: 0, flagToCountryMasteredCountries: 0, flagToCountryMasteryRatio: 0 })
   })
 
   it('counts current Countries directly instead of averaging child percentages', () => {

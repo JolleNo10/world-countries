@@ -60,8 +60,9 @@ return lifecycle.
 
 For each active Subregion, recommend Countries when any Country remains
 unintroduced or the Country layer is unestablished. Then recommend Capitals
-if that layer is unestablished. Take the first applicable recommendation in effective order. Explicit
-valid geographic selection wins over planner focus. The same focus drives
+if that layer is unestablished, followed by Flags if their independent layer
+is unestablished. Take the first applicable recommendation in effective
+order. Explicit valid geographic selection wins over planner focus. The same focus drives
 rail selection, Journey context, map outline and local Learning launch.
 World Home associates that Subregion with its Continent row. Ignore or clear
 selection when it leaves the active scope. If curriculum is complete, the
@@ -83,25 +84,24 @@ Continent hub, an explicitly focused learned Subregion can instead offer
 direct scoped Drill. Supporting rails show status, counts, orientation and
 feedback. The map-attached hub owns primary Review and Strengthen actions.
 
-Other options offers Learn flags or Relearn flags for the focused Subregion.
-The action launches its active Countries in effective order without requiring
-Country or Capital completion. Today loads Flag evidence for the independent
-establishment check. Flag completion or exit returns to the originating hub
-and refreshes evidence, with the existing geographic focus retained while it
-remains applicable.
+The Journey rail presents Countries, Capitals and Flags for the focused
+Subregion. It owns per-dimension Learn and Relearn actions. Flags can be
+learned explicitly at any time, and an established track can be relearned
+independently. First-time Capital Learning requires Country establishment.
+The Next Step hub retains the general Continue your journey action and
+shows Learn the flags when the recommendation is Flags. A second Flag action
+card would duplicate the Journey rail's explicit launch.
 
 ## Journey and completion
 
-Journey is derived from Countries → Capitals → Region learned. Long-term
-Mastery can continue to develop after both curriculum layers are established.
-The optional Continent preference biases only World curriculum while that Continent has unfinished
-Journey work. It leaves Review and per-Subregion readiness unchanged. When exhausted, it clears and normal
-effective order resumes. Reordering authored geography would permanently
-change navigation merely to express a temporary learning-path preference.
-Journey steps, active Subregion, navigation and planner focus remain transient.
-Flag Learning stays outside automatic recommendations and completion handoffs.
-Adding Flags to Journey would change the established Countries and Capitals
-path.
+The same geographical planner handles all three curriculum dimensions.
+The optional preferred Continent applies to World recommendations and is
+exhausted only when that Continent has no remaining curriculum work.
+Journey focus, recommendations and all-curriculum completion are derived.
+Region learned still means Countries and Capitals established. Completing
+all curriculum dimensions also requires independent Flag establishment.
+Current core mastery remains a separate projection. Combining the three
+dimensions into readiness would change existing map and mastery semantics.
 
 Durable Learning completion writes first, then Today observes the Learning
 revision and reads the latest recommendation for an optional same-focus
@@ -112,20 +112,30 @@ If no next Journey exists, return to the current hub. Review and Strengthen
 remain distinct choices. Caller-owned Learning outside Today receives no
 fabricated handoff.
 
-Relearn keeps durable completion and can celebrate again without a next-region
-handoff. Continent celebration and badge derive from every active Country in
-the run's Continent having both layers established. Reordering Subregions or
-finishing the last item in authored order cannot imply completion. Otherwise
-celebration is Subregion-level. When a complete Continent has no next World
-recommendation, the badge omits the optional next-Continent action. When the
-independent World planner still recommends work inside the supposedly complete
-Continent, suppress the badge and its handoff.
+After Capital Learning, the optional next action can launch Flags in the
+same region. Flag Learning offers the next recommendation as an explicit
+choice and always offers return to the originating hub. This also applies
+to early Flag Learning, so finishing it never launches another dimension
+without the learner choosing to continue. Relearn preserves existing
+completion and returns to the hub.
+
+Primary Region, Continent and World celebrations still follow Countries
+and Capitals. Continent celebration requires every active Country in that
+Continent to have both primary layers established. Core Relearn can
+celebrate again under the existing policy. A World lookup can offer
+next-Continent continuation when the applicable Journey recommendation
+is elsewhere. A remaining local Flag recommendation keeps Journey work
+available after the primary celebration. Flag completion does not replay
+primary celebrations.
 
 ## Derived Progress
 
 World Progress summarizes Continents and Continent Progress summarizes
 Subregions. It combines strict complete-Country counts, separate atomic
-distributions, Subregion Journey and Continent core-recall completion rollups.
+distributions for Countries, Capitals and Flags, Subregion Journey and
+Continent core-recall completion rollups. Progress shows established and
+currently mastered Country counts per dimension and keeps the primary
+Countries and Capitals mastery summary distinct.
 Progress reads [Learning's projections](LEARNING.md#readiness-established-layers-and-progress)
 and has no evidence or scheduling authority. Progress rails explain scope and
 state without choosing Hub actions. Checkpoint docks narrate completion and

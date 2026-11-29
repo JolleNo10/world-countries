@@ -61,7 +61,7 @@ describe('Today Hub focus', () => {
   })
 
   it('keeps a selected completed region visible while offering Journey elsewhere', () => {
-    const plan = planFor(scopedCountries, [{ subregionId: italy.subregionId, countriesLearnedAt: 1, capitalsLearnedAt: 1 }])
+    const plan = planFor(scopedCountries, [{ subregionId: italy.subregionId, countriesLearnedAt: 1, capitalsLearnedAt: 1, flagsLearnedAt: 1 }])
     expect(deriveTodayFocus({ plan, scopedCountries, selectedSubregionId: italy.subregionId })).toMatchObject({
       activeSubregionId: italy.subregionId,
       selectedLearningRecommendation: null,
@@ -118,14 +118,14 @@ describe('Today Hub action priority', () => {
   })
 
   it('offers Strengthen when Journey is absent', () => {
-    const plan = planFor([norway], [{ subregionId: norway.subregionId, countriesLearnedAt: 1, capitalsLearnedAt: 1 }])
+    const plan = planFor([norway], [{ subregionId: norway.subregionId, countriesLearnedAt: 1, capitalsLearnedAt: 1, flagsLearnedAt: 1 }])
     const actions = actionsFor(plan)
     expect(actions.recommended.id).toBe('strengthen')
     expect(actions.otherActions.map(action => action.id)).toEqual(['playground'])
   })
 
   it('offers scoped Drill for a selected completed region and caught-up Playground otherwise', () => {
-    const plan = planFor([norway], [{ subregionId: norway.subregionId, countriesLearnedAt: now, capitalsLearnedAt: now }])
+    const plan = planFor([norway], [{ subregionId: norway.subregionId, countriesLearnedAt: now, capitalsLearnedAt: now, flagsLearnedAt: now }])
     expect(actionsFor(plan, norway.subregionId)).toEqual({
       recommended: { id: 'drill', title: 'Drill Northern Europe', detail: 'Focus your drill on this region', tone: 'playground' },
       otherActions: [],

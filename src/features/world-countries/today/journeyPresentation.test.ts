@@ -7,7 +7,7 @@ const norway = countries.filter(country => country.id === 'NO')
 
 function progressFor(attempts: readonly { itemId: string; at: number; ok: boolean }[]) {
   return deriveRecallProgress(
-    { countryIds: ['NO'], skills: ['location-to-country', 'country-to-capital'] },
+    { countryIds: ['NO'], skills: ['location-to-country', 'country-to-capital', 'flag-to-country'] },
     attempts.map((attempt, index) => ({ ...attempt, ms: 100, localDate: `2026-08-${10 + index}`, evidenceKind: 'recall' as const, attemptType: 'review' as const })),
   )
 }
@@ -34,6 +34,7 @@ describe('World Countries learner journey presentation', () => {
     const journey = deriveWorldCountriesJourneyPresentation({
       subregionId: 'northern-europe',
       entries: norway,
+      recommendedTrack: 'countries',
       recallProgress: progressFor([]),
     })
 
@@ -41,7 +42,7 @@ describe('World Countries learner journey presentation', () => {
     expect(journey.stages).toEqual([
       expect.objectContaining({ id: 'countries', status: 'current' }),
       expect.objectContaining({ id: 'capitals', status: 'upcoming' }),
-      expect.objectContaining({ id: 'region-learned', status: 'upcoming' }),
+      expect.objectContaining({ id: 'flags', status: 'upcoming' }),
     ])
     expect(journey.regionLearned).toBe(false)
     expect(journey.masteryStatus).toBe('building')
@@ -52,6 +53,7 @@ describe('World Countries learner journey presentation', () => {
     const journey = deriveWorldCountriesJourneyPresentation({
       subregionId: 'northern-europe',
       entries: norway,
+      recommendedTrack: 'countries',
       recallProgress: progressFor([{ itemId: 'world-countries:location-to-country:NO', at: 1, ok: false }]),
     })
 
@@ -64,6 +66,7 @@ describe('World Countries learner journey presentation', () => {
     const journey = deriveWorldCountriesJourneyPresentation({
       subregionId: 'northern-europe',
       entries: norway,
+      recommendedTrack: 'capitals',
       learningState: { subregionId: 'northern-europe', countriesLearnedAt: 1 },
       recallProgress: progressFor([{ itemId: 'world-countries:location-to-country:NO', at: 1, ok: false }]),
     })
@@ -79,6 +82,7 @@ describe('World Countries learner journey presentation', () => {
     const journey = deriveWorldCountriesJourneyPresentation({
       subregionId: 'northern-europe',
       entries: norway,
+      recommendedTrack: 'capitals',
       learningState: { subregionId: 'northern-europe', countriesLearnedAt: 1 },
       recallProgress: progressFor(countryRecallAttempts()),
     })
@@ -94,6 +98,7 @@ describe('World Countries learner journey presentation', () => {
     const journey = deriveWorldCountriesJourneyPresentation({
       subregionId: 'northern-europe',
       entries: norway,
+      recommendedTrack: 'capitals',
       recallProgress: progressFor(countryRecallAttempts()),
     })
 
@@ -107,18 +112,20 @@ describe('World Countries learner journey presentation', () => {
     const journey = deriveWorldCountriesJourneyPresentation({
       subregionId: 'northern-europe',
       entries: norway,
+      recommendedTrack: 'flags',
       recallProgress: progressFor([
         ...completeRecallAttempts(),
         { itemId: 'world-countries:country-to-capital:NO', at: 7, ok: false },
       ]),
     })
 
-    expect(journey.currentStageId).toBe(null)
+    expect(journey.currentStageId).toBe('flags')
     expect(journey.regionLearned).toBe(true)
     expect(journey.masteryStatus).toBe('building')
     expect(journey.countriesLearned).toBe(false)
     expect(journey.capitalsLearned).toBe(false)
-    expect(journey.stages.every(stage => stage.status === 'complete')).toBe(true)
+    expect(journey.stages.slice(0, 2).every(stage => stage.established)).toBe(true)
+    expect(journey.curriculumComplete).toBe(false)
     expect(journey.capitalRecallMastered).toBe(true)
     expect(journey.coreRecallComplete).toBe(false)
   })
@@ -127,6 +134,7 @@ describe('World Countries learner journey presentation', () => {
     const journey = deriveWorldCountriesJourneyPresentation({
       subregionId: 'northern-europe',
       entries: norway,
+      recommendedTrack: 'capitals',
       learningState: { subregionId: 'northern-europe', countriesLearnedAt: 1 },
       recallProgress: progressFor([
         ...countryRecallAttempts(),
@@ -143,6 +151,7 @@ describe('World Countries learner journey presentation', () => {
     const journey = deriveWorldCountriesJourneyPresentation({
       subregionId: 'northern-europe',
       entries: norway,
+      recommendedTrack: 'capitals',
       learningState: { subregionId: 'northern-europe', countriesLearnedAt: 1 },
       recallProgress: progressFor([
         ...countryRecallAttempts(),
@@ -159,17 +168,18 @@ describe('World Countries learner journey presentation', () => {
     const journey = deriveWorldCountriesJourneyPresentation({
       subregionId: 'northern-europe',
       entries: norway,
+      recommendedTrack: 'flags',
       learningState: { subregionId: 'northern-europe', countriesLearnedAt: 1, capitalsLearnedAt: 2 },
       recallProgress: progressFor([...countryRecallAttempts(), { itemId: 'world-countries:country-to-capital:NO', at: 3, ok: true }]),
     })
 
     expect(journey.capitalsEstablished).toBe(true)
-    expect(journey.currentStageId).toBe(null)
+    expect(journey.currentStageId).toBe('flags')
     expect(journey.regionLearned).toBe(true)
     expect(journey.coreRecallComplete).toBe(false)
     expect(journey.stages[0]?.status).toBe('complete')
     expect(journey.stages[1]?.status).toBe('complete')
-    expect(journey.stages[2]).toMatchObject({ id: 'region-learned', status: 'complete' })
+    expect(journey.stages[2]).toMatchObject({ id: 'flags', status: 'current', established: false })
     expect(journey.masteryStatus).toBe('building')
   })
 
@@ -177,6 +187,7 @@ describe('World Countries learner journey presentation', () => {
     const journey = deriveWorldCountriesJourneyPresentation({
       subregionId: 'northern-europe',
       entries: norway,
+      recommendedTrack: 'flags',
       recallProgress: progressFor([
         ...countryRecallAttempts(),
         { itemId: 'world-countries:country-to-capital:NO', at: 4, ok: true },
@@ -187,7 +198,7 @@ describe('World Countries learner journey presentation', () => {
 
     expect(journey.capitalsLearned).toBe(false)
     expect(journey.capitalsEstablished).toBe(true)
-    expect(journey.currentStageId).toBe(null)
+    expect(journey.currentStageId).toBe('flags')
     expect(journey.regionLearned).toBe(true)
     expect(journey.masteryStatus).toBe('mastered')
     expect(journey.coreRecallComplete).toBe(true)
@@ -197,6 +208,7 @@ describe('World Countries learner journey presentation', () => {
     const journey = deriveWorldCountriesJourneyPresentation({
       subregionId: 'northern-europe',
       entries: norway,
+      recommendedTrack: 'flags',
       learningState: { subregionId: 'northern-europe', countriesLearnedAt: 1, capitalsLearnedAt: 2 },
       recallProgress: progressFor([
         ...countryRecallAttempts(),
@@ -204,33 +216,37 @@ describe('World Countries learner journey presentation', () => {
       ]),
     })
 
-    expect(journey.currentStageId).toBe(null)
+    expect(journey.currentStageId).toBe('flags')
     expect(journey.regionLearned).toBe(true)
     expect(journey.masteryStatus).toBe('building')
     expect(journey.countriesLearned).toBe(true)
     expect(journey.capitalsLearned).toBe(true)
-    expect(journey.stages.every(stage => stage.status === 'complete')).toBe(true)
+    expect(journey.stages.slice(0, 2).every(stage => stage.established)).toBe(true)
+    expect(journey.curriculumComplete).toBe(false)
   })
 
   it('reaches Mastered only after both core recall skills are complete', () => {
     const journey = deriveWorldCountriesJourneyPresentation({
       subregionId: 'northern-europe',
       entries: norway,
+      recommendedTrack: 'flags',
       learningState: { subregionId: 'northern-europe', countriesLearnedAt: 1, capitalsLearnedAt: 2 },
       recallProgress: progressFor(completeRecallAttempts()),
     })
 
-    expect(journey.currentStageId).toBe(null)
+    expect(journey.currentStageId).toBe('flags')
     expect(journey.regionLearned).toBe(true)
     expect(journey.masteryStatus).toBe('mastered')
     expect(journey.coreRecallComplete).toBe(true)
-    expect(journey.stages.every(stage => stage.status === 'complete')).toBe(true)
+    expect(journey.stages.slice(0, 2).every(stage => stage.established)).toBe(true)
+    expect(journey.curriculumComplete).toBe(false)
   })
 
   it('describes journey details in learner-facing language', () => {
     const journey = deriveWorldCountriesJourneyPresentation({
       subregionId: 'northern-europe',
       entries: norway,
+      recommendedTrack: 'flags',
       learningState: { subregionId: 'northern-europe', countriesLearnedAt: 1, capitalsLearnedAt: 2 },
       recallProgress: progressFor([
         ...countryRecallAttempts(),
@@ -241,21 +257,38 @@ describe('World Countries learner journey presentation', () => {
     const detailText = details.join(' ')
 
     expect(detailText).toContain('capitals are learned; recall can keep strengthening')
-    expect(detailText).toContain('mastery builds through Review')
+    expect(detailText).toContain('Recognize the flags and recall their countries')
     expect(detailText).not.toMatch(/milestone|gate|derived|scheduler|spaced|targeted/i)
   })
 
-  it('treats complete core recall as the terminal presentation even without milestone metadata', () => {
+  it('preserves complete core recall with Flags still recommended even without milestone metadata', () => {
     const journey = deriveWorldCountriesJourneyPresentation({
       subregionId: 'northern-europe',
       entries: norway,
+      recommendedTrack: 'flags',
       recallProgress: progressFor(completeRecallAttempts()),
     })
 
     expect(journey.coreRecallComplete).toBe(true)
-    expect(journey.currentStageId).toBe(null)
+    expect(journey.currentStageId).toBe('flags')
     expect(journey.regionLearned).toBe(true)
     expect(journey.masteryStatus).toBe('mastered')
-    expect(journey.stages.every(stage => stage.status === 'complete')).toBe(true)
+    expect(journey.stages.slice(0, 2).every(stage => stage.established)).toBe(true)
+    expect(journey.curriculumComplete).toBe(false)
   })
+})
+
+it('shows independent Flag establishment and mastery and derives all-curriculum completion', () => {
+  const base = {
+    subregionId: 'northern-europe' as const,
+    entries: norway,
+    recallProgress: progressFor([1, 2, 3].map(at => ({ itemId: 'world-countries:flag-to-country:NO', at, ok: true }))),
+  }
+  const flagsFirst = deriveWorldCountriesJourneyPresentation({ ...base, recommendedTrack: 'countries' })
+  expect(flagsFirst).toMatchObject({ flagsEstablished: true, flagMasteredCountries: 1, regionLearned: false, curriculumComplete: false, masteryStatus: 'building' })
+  const all = deriveWorldCountriesJourneyPresentation({
+    ...base, recommendedTrack: null,
+    learningState: { subregionId: base.subregionId, countriesLearnedAt: 1, capitalsLearnedAt: 2 },
+  })
+  expect(all).toMatchObject({ regionLearned: true, curriculumComplete: true, masteryStatus: 'building' })
 })

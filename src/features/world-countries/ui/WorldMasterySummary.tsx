@@ -25,7 +25,7 @@ export function WorldMasterySummary({ progress, scopeStatus, scopeLabel = 'World
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <div>
           <h2 id="world-mastery-heading" className="text-xs font-semibold uppercase tracking-wider text-cyan-300">{title}</h2>
-          <p className="mt-1 text-xs text-zinc-500">Core Country finish line across the active {scopeLabel} population.</p>
+          <p className="mt-1 text-xs text-zinc-500">Countries and Capitals across the active {scopeLabel} population.</p>
         </div>
         {progress === null || scopeStatus === null ? (
           <p role="status" aria-live="polite" className="text-sm text-zinc-400">Loading mastery…</p>

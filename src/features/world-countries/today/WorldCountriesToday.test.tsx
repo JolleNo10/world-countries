@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { countries } from '@/features/world-countries/data/countries'
 import { getSubregionsForContinentInEffectiveOrder } from '@/features/world-countries/geography/queries'
 import { getContinentMetadata } from '@/features/world-countries/geography/continentMetadataStore'
-import { getSubregionLearningState, markSubregionCapitalsLearned, markSubregionCountriesLearned } from '@/features/world-countries/learning/subregionLearningStore'
+import { getSubregionLearningState, markSubregionCapitalsLearned, markSubregionCountriesLearned, markSubregionFlagsLearned } from '@/features/world-countries/learning/subregionLearningStore'
 import { WORLD_COUNTRIES_RECALL_HEALTH_STATES, WORLD_COUNTRIES_PROGRESS_LABELS, getCountryProgressColor } from '@/features/world-countries/learning/progressPresentation'
 import type { WorldCountriesTodayPlanInput } from './todayPlan'
 import { JOURNEY_PREFERENCE_STORAGE_KEY } from './journeyPreferenceStore'
@@ -191,7 +191,7 @@ afterEach(() => {
   localStorage.clear()
 })
 
-function recommendation(track: 'learn-countries' | 'learn-capitals', countryIds: readonly string[] = [countries[0].id], country = countries.find(candidate => candidate.id === countryIds[0]) ?? countries[0]) {
+function recommendation(track: 'countries' | 'capitals' | 'flags', countryIds: readonly string[] = [countries[0].id], country = countries.find(candidate => candidate.id === countryIds[0]) ?? countries[0]) {
   return {
     track,
     subregionId: country.subregionId,
@@ -219,6 +219,7 @@ function plan(overrides: Record<string, unknown> = {}) {
     incompleteCountryCount: 1,
     incompleteSubregionLabels: ['Northern Europe'],
     scopeComplete: false,
+    curriculumComplete: false,
     reviewReasonSummary: { mistakes: 0, firstRecall: 0, firstReviewAfterLearning: 0, spaced: 0, repeated: 0 },
     reviewOpportunity: null,
     consolidationPressure: {
@@ -494,7 +495,7 @@ describe('World Countries Today', () => {
   it('names the planner-derived World focus and associates its Continent rail row', async () => {
     const northern = countries.find(country => country.subregionId === 'northern-europe')!
     activeCountries = [northern]
-    const northernRecommendation = recommendation('learn-countries', [northern.id], northern)
+    const northernRecommendation = recommendation('countries', [northern.id], northern)
     buildPlanMock.mockReturnValue(plan({
       curriculumRecommendation: northernRecommendation,
       plannerFocusSubregionId: northern.subregionId,
@@ -521,7 +522,7 @@ describe('World Countries Today', () => {
       reviewQueue: reviewCandidates,
       dueCount: 20,
       dueCountryCount: 15,
-      curriculumRecommendation: recommendation('learn-countries', northernEntries.map(country => country.id)),
+      curriculumRecommendation: recommendation('countries', northernEntries.map(country => country.id)),
       plannerFocusSubregionId: 'northern-europe',
       incompleteCountryCount: activeCountries.length,
       incompleteSubregionLabels: ['Northern Europe', 'Southern Europe'],
@@ -551,10 +552,10 @@ describe('World Countries Today', () => {
     const italy = countries.find(country => country.id === 'IT')!
     activeCountries = [iceland, norway, italy]
     buildPlanMock.mockReturnValue(plan({
-      curriculumRecommendation: recommendation('learn-countries', [italy.id], italy),
+      curriculumRecommendation: recommendation('countries', [italy.id], italy),
     }))
     const mount = await renderToday({ continent: 'Europe' })
-    const flagsAction = () => mount.querySelector<HTMLButtonElement>('[data-today-action="flags"]')!
+    const flagsAction = () => renderLatestRails().querySelector<HTMLButtonElement>('[data-learn-track="flags"], [data-relearn-track="flags"]')!
     const clickLabel = async (area: HTMLElement, label: string) => {
       const button = [...area.querySelectorAll('button')].find(candidate => candidate.textContent?.trim().startsWith(label))
       expect(button, label).toBeDefined()
@@ -562,10 +563,11 @@ describe('World Countries Today', () => {
     }
 
     await clickLabel(renderLatestRails(), 'Northern Europe')
-    expect(flagsAction().textContent).toContain('Learn flags')
-    expect(flagsAction().textContent).toContain('Northern Europe')
-    expect(flagsAction().hasAttribute('data-recommended')).toBe(false)
-    await act(async () => flagsAction().click())
+    expect(flagsAction().getAttribute('aria-label')).toContain('Learn Flags')
+    expect(flagsAction().getAttribute('aria-label')).toContain('Northern Europe')
+    expect(mount.querySelector('[data-today-action="flags"]')).toBeNull()
+    const learnFlags = flagsAction()
+    await act(async () => learnFlags.click())
     expect(mount.querySelector('h1')?.textContent).toBe('Iceland')
     await clickLabel(mount, 'Next')
     expect(mount.querySelector('h1')?.textContent).toBe('Norway')
@@ -579,22 +581,102 @@ describe('World Countries Today', () => {
     expect(getSubregionLearningState(italy.subregionId, activeCountries)).toBeNull()
     await clickLabel(mount, 'Back to Europe')
 
-    expect(flagsAction().textContent).toContain('Relearn flags')
-    expect(flagsAction().textContent).toContain('Northern Europe')
+    expect(flagsAction().getAttribute('aria-label')).toContain('Relearn Flags')
+    expect(flagsAction().getAttribute('aria-label')).toContain('Northern Europe')
     const journey = mount.querySelector('[data-today-action="journey"]')
     expect(journey?.getAttribute('data-recommended')).toBe('true')
     expect(journey?.textContent).toContain('Southern Europe')
     expect(loadHistoryMock).toHaveBeenCalledTimes(2)
-    await act(async () => flagsAction().click())
+    const relearnFlags = flagsAction()
+    await act(async () => relearnFlags.click())
     await clickLabel(renderLatestRails(), 'Jump to final recall')
     await clickLabel(renderLatestRails(), 'Skip final recall')
     await clickLabel(mount, 'Skip as completed')
     await clickLabel(mount, 'Back to Europe')
-    expect(flagsAction().textContent).toContain('Relearn flags')
-    expect(flagsAction().textContent).toContain('Northern Europe')
+    expect(flagsAction().getAttribute('aria-label')).toContain('Relearn Flags')
+    expect(flagsAction().getAttribute('aria-label')).toContain('Northern Europe')
     expect(getSubregionLearningState(norway.subregionId, activeCountries)).toEqual(milestone)
     expect(countryLearningFlowMock).not.toHaveBeenCalled()
     expect(capitalLearningFlowMock).not.toHaveBeenCalled()
+  })
+
+  it('continues from Capital completion to Flags, then offers the next region and a hub return', async () => {
+    const norway = countries.find(country => country.id === 'NO')!
+    const italy = countries.find(country => country.id === 'IT')!
+    activeCountries = [norway, italy]
+    markSubregionCountriesLearned(norway.subregionId, Date.now(), activeCountries)
+    const actual = await vi.importActual<typeof import('./todayPlan')>('./todayPlan')
+    buildPlanMock.mockImplementation(actual.buildWorldCountriesTodayPlan)
+    const mount = await renderToday({ continent: 'Europe' })
+    const click = async (area: HTMLElement, selector: string) => {
+      const button = area.querySelector<HTMLButtonElement>(selector)
+      expect(button, selector).not.toBeNull()
+      await act(async () => button!.click())
+    }
+
+    await click(mount, '[data-today-action="journey"]')
+    await click(mount, '[data-testid="complete-capital-learning"]')
+    expect(mount.querySelector('[data-testid="region-completion"]')?.textContent).toContain('Region learned')
+    expect(mount.querySelector('[data-testid="capital-learning-handoff"]')?.textContent).toContain('Learn the flags')
+    await click(mount, '[data-testid="capital-learning-handoff"]')
+    expect(mount.querySelector('h1')?.textContent).toBe('Norway')
+
+    const jump = [...renderLatestRails().querySelectorAll('button')].find(button => button.textContent === 'Jump to final recall')!
+    await act(async () => jump.click())
+    const skip = [...renderLatestRails().querySelectorAll('button')].find(button => button.textContent === 'Skip final recall')!
+    await act(async () => skip.click())
+    await click(mount, '[data-testid="final-recall-skip-confirm"]')
+    expect(mount.textContent).toContain('Flag Learning complete')
+    expect(mount.textContent).toContain('Start Southern Europe')
+    expect(mount.querySelector('[data-completion-stop]')?.textContent).toBe('Back to Europe')
+    expect(mount.querySelector('[data-celebration-level]')).toBeNull()
+    await click(mount, '[data-primary-action]')
+    expect(countryLearningFlowMock).toHaveBeenLastCalledWith(expect.objectContaining({ subregion: italy.subregionId, entries: [italy] }))
+  })
+
+  it('celebrates primary Continent completion while the same Continent still has Flag work', async () => {
+    const norway = countries.find(country => country.id === 'NO')!
+    activeCountries = [norway]
+    markSubregionCountriesLearned(norway.subregionId, Date.now(), activeCountries)
+    const actual = await vi.importActual<typeof import('./todayPlan')>('./todayPlan')
+    buildPlanMock.mockImplementation(actual.buildWorldCountriesTodayPlan)
+    const mount = await renderToday({ continent: 'Europe' })
+    await act(async () => mount.querySelector<HTMLButtonElement>('[data-today-action="journey"]')!.click())
+    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="complete-capital-learning"]')!.click())
+    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="capital-learning-done"]')!.click())
+
+    const celebration = mount.querySelector('[data-continent-completion-dialog]')
+    expect(celebration?.textContent).toContain("learned all countries and capitals in Europe")
+    expect(celebration?.querySelector('[data-testid="continent-completion-continue"]')).toBeNull()
+    expect(mount.querySelector('[data-today-action="journey"]')?.textContent).toContain('Learn the flags')
+    expect(renderLatestRails().textContent).not.toContain('All curriculum dimensions learned')
+  })
+
+  it('keeps the primary World celebration on entry and avoids replaying it after Flag completion', async () => {
+    const norway = countries.find(country => country.id === 'NO')!
+    activeCountries = [norway]
+    markSubregionCountriesLearned(norway.subregionId, Date.now(), activeCountries)
+    markSubregionCapitalsLearned(norway.subregionId, Date.now(), activeCountries)
+    const actual = await vi.importActual<typeof import('./todayPlan')>('./todayPlan')
+    buildPlanMock.mockImplementation(actual.buildWorldCountriesTodayPlan)
+    const mount = await renderToday()
+    const clickLabel = async (area: HTMLElement, label: string) => {
+      const button = [...area.querySelectorAll('button')].find(candidate => candidate.textContent?.trim().startsWith(label))
+      expect(button, label).toBeDefined()
+      await act(async () => button!.click())
+    }
+
+    expect(mount.querySelector('[data-celebration-level="world"]')).not.toBeNull()
+    const journey = mount.querySelector<HTMLButtonElement>('[data-today-action="journey"]')!
+    expect(journey.textContent).toContain('Learn the flags')
+    expect(renderLatestRails().textContent).not.toContain('All curriculum dimensions learned')
+    await act(async () => journey.click())
+    await clickLabel(renderLatestRails(), 'Jump to final recall')
+    await clickLabel(renderLatestRails(), 'Skip final recall')
+    await clickLabel(mount, 'Skip as completed')
+    await clickLabel(mount, 'Back to World')
+    expect(mount.querySelector('[data-celebration-level="world"]')).toBeNull()
+    expect(renderLatestRails().textContent).toContain('All curriculum dimensions learned')
   })
 
   it('keeps equal total and bounded Review counts from duplicating the item count across Home surfaces', async () => {
@@ -665,7 +747,7 @@ describe('World Countries Today', () => {
       reviewQueue: [candidate],
       dueCount: 1,
       dueCountryCount: 1,
-      curriculumRecommendation: recommendation('learn-countries'),
+      curriculumRecommendation: recommendation('countries'),
       plannerFocusSubregionId: 'northern-europe',
       reviewOpportunity: { kind: 'review', candidates: [candidate] },
     }))
@@ -716,12 +798,12 @@ describe('World Countries Today', () => {
       reviewQueue: [candidate],
       dueCount: 1,
       dueCountryCount: 1,
-      curriculumRecommendation: recommendation('learn-countries'),
+      curriculumRecommendation: recommendation('countries'),
       plannerFocusSubregionId: 'northern-europe',
       reviewOpportunity: { kind: 'review', candidates: [candidate] },
     })
     const caughtUpPlan = plan({
-      curriculumRecommendation: recommendation('learn-countries'),
+      curriculumRecommendation: recommendation('countries'),
       plannerFocusSubregionId: 'northern-europe',
     })
     buildPlanMock.mockImplementation(() => reviewCompleted ? caughtUpPlan : initialPlan)
@@ -1005,7 +1087,7 @@ describe('World Countries Today', () => {
       reviewQueue: [candidate],
       dueCount: 1,
       dueCountryCount: 1,
-      curriculumRecommendation: recommendation('learn-countries'),
+      curriculumRecommendation: recommendation('countries'),
       plannerFocusSubregionId: 'northern-europe',
       reviewOpportunity: { kind: 'review', candidates: [candidate] },
     }))
@@ -1031,7 +1113,7 @@ describe('World Countries Today', () => {
     const countryIds = countries.filter(country => country.subregionId === 'northern-europe').slice(0, 5).map(country => country.id)
     activeCountries = countries.filter(country => countryIds.includes(country.id))
     buildPlanMock.mockReturnValue(plan({
-      curriculumRecommendation: recommendation('learn-countries', countryIds),
+      curriculumRecommendation: recommendation('countries', countryIds),
       plannerFocusSubregionId: 'northern-europe',
     }))
     const mount = await renderToday()
@@ -1050,7 +1132,7 @@ describe('World Countries Today', () => {
   it('launches a same-Continent Journey immediately', async () => {
     const europe = countries.find(country => country.subregionId === 'central-europe')!
     activeCountries = [europe]
-    buildPlanMock.mockReturnValue(plan({ curriculumRecommendation: recommendation('learn-countries', [europe.id], europe) }))
+    buildPlanMock.mockReturnValue(plan({ curriculumRecommendation: recommendation('countries', [europe.id], europe) }))
     const mount = await renderToday({ continent: 'Europe', worldJourneyContinent: 'Europe' })
 
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-today-action="journey"]')?.click())
@@ -1062,7 +1144,7 @@ describe('World Countries Today', () => {
   it('asks before starting an Africa Journey while Europe is current', async () => {
     const africa = countries.find(country => country.subregionId === 'east-africa')!
     activeCountries = [africa]
-    buildPlanMock.mockReturnValue(plan({ curriculumRecommendation: recommendation('learn-countries', [africa.id], africa) }))
+    buildPlanMock.mockReturnValue(plan({ curriculumRecommendation: recommendation('countries', [africa.id], africa) }))
     const mount = await renderToday({ continent: 'Africa', worldJourneyContinent: 'Europe' })
 
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-today-action="journey"]')?.click())
@@ -1075,8 +1157,8 @@ describe('World Countries Today', () => {
     const centralAfrica = countries.find(country => country.subregionId === 'central-africa')!
     const eastAfrica = countries.find(country => country.subregionId === 'east-africa')!
     activeCountries = [centralAfrica, eastAfrica]
-    const centralRecommendation = recommendation('learn-countries', [centralAfrica.id], centralAfrica)
-    const eastRecommendation = recommendation('learn-countries', [eastAfrica.id], eastAfrica)
+    const centralRecommendation = recommendation('countries', [centralAfrica.id], centralAfrica)
+    const eastRecommendation = recommendation('countries', [eastAfrica.id], eastAfrica)
     buildPlanMock.mockReturnValue(plan({
       curriculumRecommendation: centralRecommendation,
       curriculumRecommendationsBySubregion: new Map([
@@ -1100,7 +1182,7 @@ describe('World Countries Today', () => {
   it('makes the selected Continent current and launches the same Journey', async () => {
     const africa = countries.find(country => country.subregionId === 'east-africa')!
     activeCountries = [africa]
-    buildPlanMock.mockReturnValue(plan({ curriculumRecommendation: recommendation('learn-countries', [africa.id], africa) }))
+    buildPlanMock.mockReturnValue(plan({ curriculumRecommendation: recommendation('countries', [africa.id], africa) }))
     const mount = await renderToday({ continent: 'Africa', worldJourneyContinent: 'Europe' })
 
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-today-action="journey"]')?.click())
@@ -1114,7 +1196,7 @@ describe('World Countries Today', () => {
     const africa = countries.find(country => country.subregionId === 'east-africa')!
     activeCountries = [africa]
     localStorage.setItem(JOURNEY_PREFERENCE_STORAGE_KEY, 'africa')
-    buildPlanMock.mockReturnValue(plan({ curriculumRecommendation: recommendation('learn-countries', [africa.id], africa) }))
+    buildPlanMock.mockReturnValue(plan({ curriculumRecommendation: recommendation('countries', [africa.id], africa) }))
     const mount = await renderToday({ continent: 'Africa', worldJourneyContinent: 'Europe' })
 
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-today-action="journey"]')?.click())
@@ -1127,7 +1209,7 @@ describe('World Countries Today', () => {
     const africa = countries.find(country => country.subregionId === 'central-africa')!
     activeCountries = [countries[0], africa]
     localStorage.setItem(JOURNEY_PREFERENCE_STORAGE_KEY, 'africa')
-    buildPlanMock.mockReturnValue(plan({ curriculumRecommendation: recommendation('learn-countries', [africa.id], africa) }))
+    buildPlanMock.mockReturnValue(plan({ curriculumRecommendation: recommendation('countries', [africa.id], africa) }))
     await renderToday()
     expect(buildPlanMock.mock.calls[buildPlanMock.mock.calls.length - 1]?.[0]).toEqual(expect.objectContaining({ preferredJourneyContinent: 'africa' }))
 
@@ -1169,7 +1251,7 @@ describe('World Countries Today', () => {
   it('dismisses the switch dialog without launching or persisting', async () => {
     const africa = countries.find(country => country.subregionId === 'east-africa')!
     activeCountries = [africa]
-    buildPlanMock.mockReturnValue(plan({ curriculumRecommendation: recommendation('learn-countries', [africa.id], africa) }))
+    buildPlanMock.mockReturnValue(plan({ curriculumRecommendation: recommendation('countries', [africa.id], africa) }))
     const mount = await renderToday({ continent: 'Africa', worldJourneyContinent: 'Europe' })
 
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-today-action="journey"]')?.click())
@@ -1184,8 +1266,8 @@ describe('World Countries Today', () => {
   it('uses one selected Subregion for the rail, Journey, dock, and Learning launch', async () => {
     const northernEntries = countries.filter(country => country.subregionId === 'northern-europe').slice(0, 3)
     const southernEntry = countries.find(country => country.subregionId === 'southern-europe')!
-    const northernRecommendation = recommendation('learn-countries', northernEntries.map(country => country.id))
-    const southernRecommendation = recommendation('learn-countries', [southernEntry.id], southernEntry)
+    const northernRecommendation = recommendation('countries', northernEntries.map(country => country.id))
+    const southernRecommendation = recommendation('countries', [southernEntry.id], southernEntry)
     activeCountries = [...northernEntries, southernEntry]
     const reviewCandidates = [{ country: southernEntry }, { country: southernEntry }]
     buildPlanMock.mockReturnValue(plan({
@@ -1231,8 +1313,8 @@ describe('World Countries Today', () => {
     const northern = countries.find(country => country.subregionId === 'northern-europe')!
     const southern = countries.find(country => country.subregionId === 'southern-europe')!
     activeCountries = [northern, southern]
-    const northernRecommendation = recommendation('learn-countries', [northern.id], northern)
-    const southernRecommendation = recommendation('learn-countries', [southern.id], southern)
+    const northernRecommendation = recommendation('countries', [northern.id], northern)
+    const southernRecommendation = recommendation('countries', [southern.id], southern)
     const onNavigate = vi.fn()
     buildPlanMock.mockReturnValue(plan({
       curriculumRecommendation: northernRecommendation,
@@ -1259,13 +1341,13 @@ describe('World Countries Today', () => {
     activeCountries = [northern, central]
     buildPlanMock.mockImplementation(() => {
       const first = activeCountries[0]!
-      const firstRecommendation = recommendation('learn-countries', [first.id], first)
+      const firstRecommendation = recommendation('countries', [first.id], first)
       return plan({
         curriculumRecommendation: firstRecommendation,
         plannerFocusSubregionId: first.subregionId,
         curriculumRecommendationsBySubregion: new Map(activeCountries.map(country => [
           country.subregionId,
-          recommendation('learn-countries', [country.id], country),
+          recommendation('countries', [country.id], country),
         ])),
       })
     })
@@ -1294,7 +1376,7 @@ describe('World Countries Today', () => {
   it('recommends Journey over weak-spot consolidation when reviews are caught up', async () => {
     const candidate = { country: countries[0] }
     buildPlanMock.mockReturnValue(plan({
-      curriculumRecommendation: recommendation('learn-countries'),
+      curriculumRecommendation: recommendation('countries'),
       plannerFocusSubregionId: 'northern-europe',
       consolidationCandidates: [candidate],
       consolidationQueue: [candidate],
@@ -1321,7 +1403,7 @@ describe('World Countries Today', () => {
   it('promotes Strengthen under high consolidation pressure while keeping Journey in Other options', async () => {
     const candidate = { country: countries[0] }
     buildPlanMock.mockReturnValue(plan({
-      curriculumRecommendation: recommendation('learn-countries'),
+      curriculumRecommendation: recommendation('countries'),
       plannerFocusSubregionId: 'northern-europe',
       consolidationCandidates: [candidate],
       consolidationQueue: [candidate],
@@ -1351,7 +1433,7 @@ describe('World Countries Today', () => {
       reviewQueue: [candidate],
       dueCount: 1,
       dueCountryCount: 1,
-      curriculumRecommendation: recommendation('learn-countries'),
+      curriculumRecommendation: recommendation('countries'),
       consolidationCandidates: [candidate],
       consolidationQueue: [candidate],
       consolidationPressure: {
@@ -1419,7 +1501,7 @@ describe('World Countries Today', () => {
 
   it('shows a caught-up Review state while keeping Journey Learning available', async () => {
     buildPlanMock.mockReturnValue(plan({
-      curriculumRecommendation: recommendation('learn-countries'),
+      curriculumRecommendation: recommendation('countries'),
       plannerFocusSubregionId: 'northern-europe',
     }))
     const mount = await renderToday()
@@ -1449,7 +1531,7 @@ describe('World Countries Today', () => {
     activeCountries = [northern, central]
     markSubregionCountriesLearned(northern.subregionId, Date.now(), activeCountries)
     markSubregionCapitalsLearned(northern.subregionId, Date.now(), activeCountries)
-    const centralRecommendation = recommendation('learn-countries', [central.id], central)
+    const centralRecommendation = recommendation('countries', [central.id], central)
     const onNavigate = vi.fn()
     buildPlanMock.mockReturnValue(plan({
       dueCandidates: [{ country: northern }],
@@ -1470,7 +1552,7 @@ describe('World Countries Today', () => {
     act(() => [...railMount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.startsWith('Northern Europe'))?.click())
     railMount = renderLatestRails()
 
-    expect(railMount.textContent).toContain('Learning complete · Northern Europe')
+    expect(railMount.textContent).toContain('Countries and capitals learned')
     expect(railMount.querySelector('[data-active-focus="true"]')?.textContent).toContain('Northern Europe')
     expect(railMount.querySelector('[data-review-action]')).toBeNull()
     expect(mount.querySelector('[data-today-action="review"]')?.getAttribute('data-recommended')).toBe('true')
@@ -1529,6 +1611,7 @@ describe('World Countries Today', () => {
       curriculumRecommendation: null,
       plannerFocusSubregionId: northern.subregionId,
       scopeComplete: true,
+      curriculumComplete: true,
     }))
     const onNavigate = vi.fn()
     const mount = await renderToday({ continent: 'Europe', onNavigate })
@@ -1557,7 +1640,7 @@ describe('World Countries Today', () => {
     markSubregionCapitalsLearned(western.subregionId, at + 3, activeCountries)
     configureContinentCompletionPlans({
       continentRecommendation: null,
-      worldRecommendation: recommendation('learn-countries', [africa.id], africa),
+      worldRecommendation: recommendation('countries', [africa.id], africa),
     })
 
     const mount = await renderToday({ continent: 'Europe' })
@@ -1598,7 +1681,7 @@ describe('World Countries Today', () => {
     markSubregionCapitalsLearned(finalSubregion.subregionId, at + 1, activeCountries)
     configureContinentCompletionPlans({
       continentRecommendation: null,
-      worldRecommendation: recommendation('learn-countries', [africa.id], africa),
+      worldRecommendation: recommendation('countries', [africa.id], africa),
     })
 
     const mount = await renderToday({ continent: 'Europe' })
@@ -1639,7 +1722,7 @@ describe('World Countries Today', () => {
     markSubregionCapitalsLearned(western.subregionId, at + 3, activeCountries)
     configureContinentCompletionPlans({
       continentRecommendation: null,
-      worldRecommendation: recommendation('learn-countries', [africa.id], africa),
+      worldRecommendation: recommendation('countries', [africa.id], africa),
     })
 
     const mount = await renderToday({ continent: 'Europe' })
@@ -1688,7 +1771,7 @@ describe('World Countries Today', () => {
     markSubregionCapitalsLearned(western.subregionId, at + 3, activeCountries)
     configureContinentCompletionPlans({
       continentRecommendation: null,
-      worldRecommendation: recommendation('learn-countries', [africa.id], africa),
+      worldRecommendation: recommendation('countries', [africa.id], africa),
     })
 
     const mount = await renderToday({ continent: 'Europe' })
@@ -1774,7 +1857,7 @@ describe('World Countries Today', () => {
     markSubregionCapitalsLearned(western.subregionId, at + 3, activeCountries)
     configureContinentCompletionPlans({
       continentRecommendation: null,
-      worldRecommendation: recommendation('learn-countries', [africa.id], africa),
+      worldRecommendation: recommendation('countries', [africa.id], africa),
     })
 
     const mount = await renderToday({ continent: 'Europe' })
@@ -1801,7 +1884,7 @@ describe('World Countries Today', () => {
   it('hands Learning completion to the next Journey recommendation, not Review', async () => {
     const country = activeCountries[0]
     const initialPlan = plan({
-      curriculumRecommendation: recommendation('learn-countries'),
+      curriculumRecommendation: recommendation('countries'),
       plannerFocusSubregionId: 'northern-europe',
     })
     const postMilestonePlan = plan({
@@ -1809,7 +1892,7 @@ describe('World Countries Today', () => {
       reviewQueue: [{ country: countries[0] }],
       dueCount: 1,
       dueCountryCount: 1,
-      curriculumRecommendation: recommendation('learn-capitals'),
+      curriculumRecommendation: recommendation('capitals'),
       plannerFocusSubregionId: 'northern-europe',
       reviewOpportunity: { kind: 'review', candidates: [{ country: countries[0] }] },
     })
@@ -1835,9 +1918,9 @@ describe('World Countries Today', () => {
     const northern = countries.find(country => country.subregionId === 'northern-europe')!
     const central = countries.find(country => country.subregionId === 'central-europe')!
     activeCountries = [northern, central]
-    const northernRecommendation = recommendation('learn-countries', [northern.id], northern)
-    const centralCountryRecommendation = recommendation('learn-countries', [central.id], central)
-    const centralCapitalRecommendation = recommendation('learn-capitals', [central.id], central)
+    const northernRecommendation = recommendation('countries', [northern.id], northern)
+    const centralCountryRecommendation = recommendation('countries', [central.id], central)
+    const centralCapitalRecommendation = recommendation('capitals', [central.id], central)
     const initialPlan = plan({
       curriculumRecommendation: northernRecommendation,
       plannerFocusSubregionId: northern.subregionId,
@@ -1882,10 +1965,10 @@ describe('World Countries Today', () => {
     activeCountries = [northern, western]
     markSubregionCountriesLearned(northern.subregionId, Date.now(), activeCountries)
     const initialPlan = plan({
-      curriculumRecommendation: recommendation('learn-capitals', [northern.id], northern),
+      curriculumRecommendation: recommendation('capitals', [northern.id], northern),
       plannerFocusSubregionId: northern.subregionId,
     })
-    const nextRecommendation = recommendation('learn-countries', [western.id], western)
+    const nextRecommendation = recommendation('countries', [western.id], western)
     const postMilestonePlan = plan({
       curriculumRecommendation: nextRecommendation,
       plannerFocusSubregionId: western.subregionId,
@@ -1934,10 +2017,10 @@ describe('World Countries Today', () => {
     activeCountries = [central, western]
     markSubregionCountriesLearned(central.subregionId, Date.now(), activeCountries)
     const initialPlan = plan({
-      curriculumRecommendation: recommendation('learn-capitals', [central.id], central),
+      curriculumRecommendation: recommendation('capitals', [central.id], central),
       plannerFocusSubregionId: central.subregionId,
     })
-    const nextRecommendation = recommendation('learn-countries', [western.id], western)
+    const nextRecommendation = recommendation('countries', [western.id], western)
     const postMilestonePlan = plan({
       curriculumRecommendation: nextRecommendation,
       plannerFocusSubregionId: western.subregionId,
@@ -1969,7 +2052,7 @@ describe('World Countries Today', () => {
 
     railMount = renderLatestRails()
     expect(railMount.querySelector('[data-active-focus="true"]')?.textContent).toContain('Western Europe')
-    expect(railMount.textContent).not.toContain('Learning complete · Central Europe')
+    expect(railMount.textContent).not.toContain('All curriculum dimensions learned')
     expect(mount.querySelector('[data-active-subregion]')?.textContent).toBe('Focus: Western Europe')
     const mapProps = geographyOverviewMapMock.mock.calls[geographyOverviewMapMock.mock.calls.length - 1]?.[0] as {
       selectedSubregionIds?: readonly string[]
@@ -1989,10 +2072,10 @@ describe('World Countries Today', () => {
       { itemId: capitalItemId, at: 3, ok: true, ms: 100, evidenceKind: 'recall', localDate: '2026-08-12', attemptType: 'review' },
     ]]])))
     const initialPlan = plan({
-      curriculumRecommendation: recommendation('learn-countries', [northern.id], northern),
+      curriculumRecommendation: recommendation('countries', [northern.id], northern),
       plannerFocusSubregionId: northern.subregionId,
     })
-    const nextRecommendation = recommendation('learn-countries', [western.id], western)
+    const nextRecommendation = recommendation('countries', [western.id], western)
     const postMilestonePlan = plan({
       curriculumRecommendation: nextRecommendation,
       plannerFocusSubregionId: western.subregionId,
@@ -2032,7 +2115,7 @@ describe('World Countries Today', () => {
     const western = countries.find(country => country.subregionId === 'western-europe')!
     activeCountries = [northern, western]
     markSubregionCountriesLearned(northern.subregionId, Date.now(), activeCountries)
-    const currentRecommendation = recommendation('learn-capitals', [northern.id], northern)
+    const currentRecommendation = recommendation('capitals', [northern.id], northern)
     buildPlanMock.mockImplementation(() => capitalMilestoneWritten
       ? plan({ curriculumRecommendation: null, plannerFocusSubregionId: null })
       : plan({ curriculumRecommendation: currentRecommendation, plannerFocusSubregionId: northern.subregionId }))
@@ -2059,7 +2142,7 @@ describe('World Countries Today', () => {
     markSubregionCountriesLearned(northern.subregionId, at, activeCountries)
     markSubregionCountriesLearned(western.subregionId, at + 1, activeCountries)
     markSubregionCapitalsLearned(western.subregionId, at + 2, activeCountries)
-    const currentRecommendation = recommendation('learn-capitals', [northern.id], northern)
+    const currentRecommendation = recommendation('capitals', [northern.id], northern)
     buildPlanMock.mockImplementation(() => capitalMilestoneWritten
       ? plan({ curriculumRecommendation: null, plannerFocusSubregionId: null })
       : plan({ curriculumRecommendation: currentRecommendation, plannerFocusSubregionId: northern.subregionId }))
@@ -2087,7 +2170,7 @@ describe('World Countries Today', () => {
     markSubregionCountriesLearned(northern.subregionId, at, activeCountries)
     markSubregionCountriesLearned(western.subregionId, at + 1, activeCountries)
     markSubregionCapitalsLearned(western.subregionId, at + 2, activeCountries)
-    const currentRecommendation = recommendation('learn-capitals', [northern.id], northern)
+    const currentRecommendation = recommendation('capitals', [northern.id], northern)
     buildPlanMock.mockImplementation(() => capitalMilestoneWritten
       ? plan({ curriculumRecommendation: null, plannerFocusSubregionId: null })
       : plan({ curriculumRecommendation: currentRecommendation, plannerFocusSubregionId: northern.subregionId }))
@@ -2109,7 +2192,7 @@ describe('World Countries Today', () => {
     const northern = countries.find(country => country.subregionId === 'northern-europe')!
     const western = countries.find(country => country.subregionId === 'western-europe')!
     activeCountries = [northern, western]
-    const currentRecommendation = recommendation('learn-countries', [northern.id], northern)
+    const currentRecommendation = recommendation('countries', [northern.id], northern)
     buildPlanMock.mockImplementation(() => milestoneWritten
       ? plan({ curriculumRecommendation: null, plannerFocusSubregionId: null })
       : plan({ curriculumRecommendation: currentRecommendation, plannerFocusSubregionId: northern.subregionId }))
@@ -2187,8 +2270,8 @@ describe('World Countries Today', () => {
     const africa = countries.find(country => country.subregionId === 'east-africa')!
     activeCountries = [northern, africa]
     markSubregionCountriesLearned(northern.subregionId, Date.now(), activeCountries)
-    const continentRecommendation = recommendation('learn-capitals', [northern.id], northern)
-    const worldRecommendation = recommendation('learn-countries', [africa.id], africa)
+    const continentRecommendation = recommendation('capitals', [northern.id], northern)
+    const worldRecommendation = recommendation('countries', [africa.id], africa)
     configureContinentCompletionPlans({ continentRecommendation, worldRecommendation })
     const mount = await renderToday({ continent: 'Europe' })
 
@@ -2216,8 +2299,8 @@ describe('World Countries Today', () => {
     const africa = countries.find(country => country.subregionId === 'east-africa')!
     activeCountries = [europe, africa]
     markSubregionCountriesLearned(europe.subregionId, Date.now(), activeCountries)
-    const continentRecommendation = recommendation('learn-capitals', [europe.id], europe)
-    const worldRecommendation = recommendation('learn-countries', [africa.id], africa)
+    const continentRecommendation = recommendation('capitals', [europe.id], europe)
+    const worldRecommendation = recommendation('countries', [africa.id], africa)
     configureContinentCompletionPlans({
       continentRecommendation,
       worldRecommendation,
@@ -2250,8 +2333,8 @@ describe('World Countries Today', () => {
     activeCountries = [europe, africa]
     markSubregionCountriesLearned(europe.subregionId, Date.now(), activeCountries)
     configureContinentCompletionPlans({
-      continentRecommendation: recommendation('learn-capitals', [europe.id], europe),
-      worldRecommendation: recommendation('learn-countries', [africa.id], africa),
+      continentRecommendation: recommendation('capitals', [europe.id], europe),
+      worldRecommendation: recommendation('countries', [africa.id], africa),
     })
     const mount = await renderToday({ continent: 'Europe' })
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-today-action="journey"]')?.click())
@@ -2283,8 +2366,8 @@ describe('World Countries Today', () => {
     const africa = countries.find(country => country.subregionId === 'east-africa')!
     activeCountries = [europe, africa]
     markSubregionCountriesLearned(europe.subregionId, Date.now(), activeCountries)
-    const continentRecommendation = recommendation('learn-capitals', [europe.id], europe)
-    const worldRecommendation = recommendation('learn-countries', [africa.id], africa)
+    const continentRecommendation = recommendation('capitals', [europe.id], europe)
+    const worldRecommendation = recommendation('countries', [africa.id], africa)
     configureContinentCompletionPlans({ continentRecommendation, worldRecommendation })
     const onSelectContinent = vi.fn()
     const mount = await renderToday({ continent: 'Europe', onSelectContinent })
@@ -2308,8 +2391,8 @@ describe('World Countries Today', () => {
     const africa = countries.find(country => country.subregionId === 'east-africa')!
     activeCountries = [europe, africa]
     markSubregionCountriesLearned(europe.subregionId, Date.now(), activeCountries)
-    const continentRecommendation = recommendation('learn-capitals', [europe.id], europe)
-    const worldRecommendation = recommendation('learn-countries', [africa.id], africa)
+    const continentRecommendation = recommendation('capitals', [europe.id], europe)
+    const worldRecommendation = recommendation('countries', [africa.id], africa)
     configureContinentCompletionPlans({ continentRecommendation, worldRecommendation })
     const onWorld = vi.fn()
     const mount = await renderToday({ continent: 'Europe', onWorld })
@@ -2333,8 +2416,8 @@ describe('World Countries Today', () => {
     const africa = countries.find(country => country.subregionId === 'east-africa')!
     activeCountries = [europe, africa]
     markSubregionCountriesLearned(europe.subregionId, Date.now(), activeCountries)
-    const continentRecommendation = recommendation('learn-capitals', [europe.id], europe)
-    const worldRecommendation = recommendation('learn-countries', [africa.id], africa)
+    const continentRecommendation = recommendation('capitals', [europe.id], europe)
+    const worldRecommendation = recommendation('countries', [africa.id], africa)
     configureContinentCompletionPlans({
       continentRecommendation,
       worldRecommendation,
@@ -2361,8 +2444,8 @@ describe('World Countries Today', () => {
     const africa = countries.find(country => country.subregionId === 'east-africa')!
     activeCountries = [europe, africa]
     markSubregionCountriesLearned(europe.subregionId, Date.now(), activeCountries)
-    const continentRecommendation = recommendation('learn-capitals', [europe.id], europe)
-    const worldRecommendation = recommendation('learn-countries', [africa.id], africa)
+    const continentRecommendation = recommendation('capitals', [europe.id], europe)
+    const worldRecommendation = recommendation('countries', [africa.id], africa)
     configureContinentCompletionPlans({ continentRecommendation, worldRecommendation })
     const mount = await renderToday({ continent: 'Europe' })
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-today-action="journey"]')?.click())
@@ -2384,7 +2467,7 @@ describe('World Countries Today', () => {
     const africa = countries.find(country => country.subregionId === 'east-africa')!
     activeCountries = [europe, africa]
     markSubregionCountriesLearned(europe.subregionId, Date.now(), activeCountries)
-    const continentRecommendation = recommendation('learn-capitals', [europe.id], europe)
+    const continentRecommendation = recommendation('capitals', [europe.id], europe)
     configureContinentCompletionPlans({ continentRecommendation, worldRecommendation: null })
     const mount = await renderToday({ continent: 'Europe' })
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-today-action="journey"]')?.click())
@@ -2407,10 +2490,10 @@ describe('World Countries Today', () => {
     const africa = countries.find(country => country.subregionId === 'east-africa')!
     activeCountries = [europe, africa]
     markSubregionCountriesLearned(europe.subregionId, Date.now(), activeCountries)
-    const continentRecommendation = recommendation('learn-capitals', [europe.id], europe)
+    const continentRecommendation = recommendation('capitals', [europe.id], europe)
     configureContinentCompletionPlans({
       continentRecommendation,
-      worldRecommendation: recommendation('learn-capitals', [europe.id], europe),
+      worldRecommendation: recommendation('capitals', [europe.id], europe),
     })
     const mount = await renderToday({ continent: 'Europe' })
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-today-action="journey"]')?.click())
@@ -2430,8 +2513,8 @@ describe('World Countries Today', () => {
     activeCountries = [africa, europe]
     localStorage.setItem(JOURNEY_PREFERENCE_STORAGE_KEY, 'africa')
     markSubregionCountriesLearned(africa.subregionId, Date.now(), activeCountries)
-    const continentRecommendation = recommendation('learn-capitals', [africa.id], africa)
-    const worldRecommendation = recommendation('learn-countries', [europe.id], europe)
+    const continentRecommendation = recommendation('capitals', [africa.id], africa)
+    const worldRecommendation = recommendation('countries', [europe.id], europe)
     buildPlanMock.mockImplementation((input: { activeCountries: readonly unknown[] }) => {
       if (input.activeCountries.length === activeCountries.length) return plan({ curriculumRecommendation: worldRecommendation })
       return capitalMilestoneWritten
@@ -2456,7 +2539,7 @@ describe('World Countries Today', () => {
       .map(([input]) => input as WorldCountriesTodayPlanInput)
       .find(input => input.activeCountries.length === 2)
     expect(worldInput?.recallSnapshot.history).toBe(worldHistory)
-    expect(worldInput?.recallSnapshot.progress.size).toBe(4)
+    expect(worldInput?.recallSnapshot.progress.size).toBe(6)
     expect(worldInput?.recallSnapshot.progress.get(europeItemId)?.proficiency).toBe('developing')
     expect(mount.querySelector('[data-continent-completion-dialog]')?.textContent).toContain('Continue journey → Europe')
   })
@@ -2466,8 +2549,8 @@ describe('World Countries Today', () => {
     const africa = countries.find(country => country.subregionId === 'east-africa')!
     activeCountries = [europe, africa]
     markSubregionCountriesLearned(europe.subregionId, Date.now(), activeCountries)
-    const continentRecommendation = recommendation('learn-capitals', [europe.id], europe)
-    const worldRecommendation = recommendation('learn-countries', [africa.id], africa)
+    const continentRecommendation = recommendation('capitals', [europe.id], europe)
+    const worldRecommendation = recommendation('countries', [africa.id], africa)
     configureContinentCompletionPlans({ continentRecommendation, worldRecommendation })
     const mount = await renderToday({ continent: 'Europe' })
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-today-action="journey"]')?.click())
@@ -2490,10 +2573,12 @@ describe('World Countries Today', () => {
     activeCountries = [northern]
     markSubregionCountriesLearned(northern.subregionId, Date.now(), activeCountries)
     markSubregionCapitalsLearned(northern.subregionId, Date.now(), activeCountries)
+    markSubregionFlagsLearned(northern.subregionId, Date.now(), activeCountries)
     buildPlanMock.mockReturnValue(plan({
       curriculumRecommendation: null,
       plannerFocusSubregionId: northern.subregionId,
       scopeComplete: true,
+      curriculumComplete: true,
     }))
     const mount = await renderToday({ continent: 'Europe' })
 
@@ -2501,8 +2586,8 @@ describe('World Countries Today', () => {
     expect(mount.querySelector('[data-today-action="playground"]')?.textContent).toContain('Learning complete · You\'re caught up for now')
     expect(mount.textContent).not.toContain('Drill Northern Europe')
     const railMount = renderLatestRails()
-    expect(railMount.textContent).toContain('Learning complete')
-    expect(railMount.textContent).toContain('Mastery')
+    expect(railMount.textContent).toContain('All curriculum dimensions learned')
+    expect(railMount.textContent).toContain('Countries and Capitals mastery')
     expect(railMount.textContent).toContain('Building through Review')
     expect(railMount.textContent).not.toContain('Journey focus')
     expect([...railMount.querySelectorAll('[data-journey-milestone]')].every(node => node.getAttribute('data-journey-status') === 'complete')).toBe(true)
@@ -2517,10 +2602,13 @@ describe('World Countries Today', () => {
     markSubregionCapitalsLearned(northern.subregionId, at + 1, activeCountries)
     markSubregionCountriesLearned(eastern.subregionId, at + 2, activeCountries)
     markSubregionCapitalsLearned(eastern.subregionId, at + 3, activeCountries)
+    markSubregionFlagsLearned(northern.subregionId, at + 4, activeCountries)
+    markSubregionFlagsLearned(eastern.subregionId, at + 5, activeCountries)
     buildPlanMock.mockReturnValue(plan({
       curriculumRecommendation: null,
       plannerFocusSubregionId: eastern.subregionId,
       scopeComplete: true,
+      curriculumComplete: true,
       incompleteCountryCount: 0,
       incompleteSubregionLabels: [],
     }))
@@ -2528,7 +2616,7 @@ describe('World Countries Today', () => {
     const mount = await renderToday({ onNavigate })
 
     const railMount = renderLatestRails()
-    expect(railMount.textContent).toContain('Learning complete')
+    expect(railMount.textContent).toContain('Countries and capitals learned')
     expect(mount.querySelector('[data-today-action="playground"]')?.getAttribute('data-recommended')).toBe('true')
     expect(mount.querySelector('[data-today-action="playground"]')?.textContent).toContain('Learning complete · You\'re caught up for now')
     expect(mount.textContent).not.toContain('Drill Eastern Europe')
@@ -2554,7 +2642,7 @@ describe('World Countries Today', () => {
     markSubregionCountriesLearned(northern.subregionId, Date.now(), activeCountries)
     buildPlanMock.mockImplementation(() => capitalMilestoneWritten
       ? plan({ curriculumRecommendation: null, plannerFocusSubregionId: null })
-      : plan({ curriculumRecommendation: recommendation('learn-capitals', [northern.id], northern), plannerFocusSubregionId: northern.subregionId }))
+      : plan({ curriculumRecommendation: recommendation('capitals', [northern.id], northern), plannerFocusSubregionId: northern.subregionId }))
     const onNavigate = vi.fn()
     const mount = await renderToday({ continent: 'Europe', onNavigate })
 
@@ -2589,7 +2677,7 @@ describe('World Countries Today', () => {
       { itemId: countryItemId, at: 2, ok: true, ms: 100, evidenceKind: 'recall', localDate: '2026-08-11', attemptType: 'review' },
       { itemId: countryItemId, at: 3, ok: true, ms: 100, evidenceKind: 'recall', localDate: '2026-08-12', attemptType: 'review' },
     ]]]))
-    buildPlanMock.mockReturnValue(plan({ curriculumRecommendation: recommendation('learn-capitals') }))
+    buildPlanMock.mockReturnValue(plan({ curriculumRecommendation: recommendation('capitals') }))
     const mount = await renderToday()
 
     expect(mount.querySelector('[data-today-action="journey"]')?.textContent).toContain('Add the capitals · Northern Europe')
@@ -2604,7 +2692,7 @@ describe('World Countries Today', () => {
   })
 
   it('returns Home after Learning when no further Journey recommendation exists', async () => {
-    const initialPlan = plan({ curriculumRecommendation: recommendation('learn-countries'), plannerFocusSubregionId: 'northern-europe' })
+    const initialPlan = plan({ curriculumRecommendation: recommendation('countries'), plannerFocusSubregionId: 'northern-europe' })
     const postMilestonePlan = plan({
       dueCandidates: [{ country: countries[0] }],
       reviewQueue: [{ country: countries[0] }],

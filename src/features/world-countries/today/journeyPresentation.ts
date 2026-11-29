@@ -1,13 +1,15 @@
 import type { Country } from '@/features/world-countries/data/countries'
 import type { SubregionId } from '@/features/world-countries/data/subregions'
-import { isWorldCountriesCapitalLayerEstablished, isWorldCountriesCapitalRecallMastered, isWorldCountriesCountryLayerEstablished, isWorldCountriesCountryRecallMastered } from '@/features/world-countries/learning/learningReadiness'
+import { isWorldCountriesCapitalLayerEstablished, isWorldCountriesCapitalRecallMastered, isWorldCountriesCountryLayerEstablished, isWorldCountriesCountryRecallMastered, isWorldCountriesFlagLayerEstablished } from '@/features/world-countries/learning/learningReadiness'
 import { isSubregionCapitalsLearned, isSubregionCountriesLearned, type SubregionLearningState } from '@/features/world-countries/learning/subregionLearningState'
 import { deriveCountryProgress, type RecallProgress } from '@/features/world-countries/learning/recallProgress'
+import { deriveWorldCountriesScopeProgress } from '@/features/world-countries/learning/scopeProgress'
+import type { LearningPresentationTrack } from '@/features/world-countries/learning/stagedLearningPlan'
 
 export const WORLD_COUNTRIES_JOURNEY_STAGES = [
   { id: 'countries', label: 'Countries' },
   { id: 'capitals', label: 'Capitals' },
-  { id: 'region-learned', label: 'Region learned' },
+  { id: 'flags', label: 'Flags' },
 ] as const
 
 export type WorldCountriesJourneyStageId = typeof WORLD_COUNTRIES_JOURNEY_STAGES[number]['id']
@@ -19,6 +21,7 @@ export interface WorldCountriesJourneyStage {
   label: string
   status: WorldCountriesJourneyStageStatus
   detail: string
+  established: boolean
 }
 
 export interface WorldCountriesJourneyPresentation {
@@ -26,6 +29,10 @@ export interface WorldCountriesJourneyPresentation {
   currentStageId: WorldCountriesJourneyStageId | null
   stages: readonly WorldCountriesJourneyStage[]
   regionLearned: boolean
+  curriculumComplete: boolean
+  flagsEstablished: boolean
+  flagMasteredCountries: number
+  totalCountries: number
   masteryStatus: WorldCountriesJourneyMasteryStatus
   hasCountryPractice: boolean
   hasCapitalPractice: boolean
@@ -48,11 +55,13 @@ export function deriveWorldCountriesJourneyPresentation({
   entries,
   learningState,
   recallProgress,
+  recommendedTrack,
 }: {
   subregionId: SubregionId
   entries: readonly Country[]
   learningState?: SubregionLearningState | null
   recallProgress: RecallProgress
+  recommendedTrack: LearningPresentationTrack | null
 }): WorldCountriesJourneyPresentation {
   const countryProgress = entries
     .filter(country => country.subregionId === subregionId)
@@ -69,39 +78,39 @@ export function deriveWorldCountriesJourneyPresentation({
   const regionLearned = countriesEstablished && capitalsEstablished
   const masteryStatus: WorldCountriesJourneyMasteryStatus = coreRecallComplete ? 'mastered' : 'building'
 
-  const currentStageId = !countriesEstablished
-    ? 'countries'
-    : !capitalsEstablished
-      ? 'capitals'
-      : null
+  const flagsEstablished = isWorldCountriesFlagLayerEstablished(entries, subregionId, learningState, recallProgress)
+  const curriculumComplete = regionLearned && flagsEstablished
+  const countryIds = countryProgress.map(progress => progress.countryId)
+  const scopeProgress = deriveWorldCountriesScopeProgress(
+    subregionId,
+    countryIds,
+    new Map(countryProgress.map(progress => [progress.countryId, progress])),
+  )
+  const established = { countries: countriesEstablished, capitals: capitalsEstablished, flags: flagsEstablished }
   const stages: WorldCountriesJourneyStage[] = WORLD_COUNTRIES_JOURNEY_STAGES.map(stage => ({
     ...stage,
-    status: statusFor(stage.id, {
-      currentStageId,
-      countriesEstablished,
-      capitalsEstablished,
-      regionLearned,
-    }),
+    established: established[stage.id],
+    status: recommendedTrack === stage.id ? 'current' : established[stage.id] ? 'complete' : 'upcoming',
     detail: detailFor(stage.id, {
       hasCountryPractice,
       hasCapitalPractice,
       countriesLearned,
       countriesEstablished,
       capitalsLearned,
-      capitalsEstablished,
-      countryRecallMastered,
       capitalRecallMastered,
-      coreRecallComplete,
-      regionLearned,
-      masteryStatus,
+      flagsEstablished,
     }),
   }))
 
   return {
     subregionId,
-    currentStageId,
+    currentStageId: recommendedTrack,
     stages,
     regionLearned,
+    curriculumComplete,
+    flagsEstablished,
+    flagMasteredCountries: scopeProgress.flagToCountryMasteredCountries,
+    totalCountries: scopeProgress.totalCountries,
     masteryStatus,
     hasCountryPractice,
     hasCapitalPractice,
@@ -115,26 +124,17 @@ export function deriveWorldCountriesJourneyPresentation({
   }
 }
 
-function statusFor(
-  stage: WorldCountriesJourneyStageId,
-  state: {
-    countriesEstablished: boolean
-    capitalsEstablished: boolean
-    regionLearned: boolean
-    currentStageId: WorldCountriesJourneyStageId | null
-  },
-): WorldCountriesJourneyStageStatus {
-  if (stage === 'countries') return state.countriesEstablished ? 'complete' : state.currentStageId === stage ? 'current' : 'upcoming'
-  if (stage === 'capitals') return state.capitalsEstablished ? 'complete' : state.currentStageId === stage ? 'current' : 'upcoming'
-  return state.regionLearned ? 'complete' : 'upcoming'
+export function getJourneyTrackLaunchPurpose(journey: WorldCountriesJourneyPresentation, stage: WorldCountriesJourneyStage) {
+  if (stage.established && (stage.id !== 'countries' || stage.status !== 'current')) return 'relearn'
+  if (stage.id === 'flags' || (stage.status === 'current' && (stage.id === 'countries' || journey.countriesEstablished))) {
+    return 'curriculum'
+  }
+  return null
 }
 
 function detailFor(
   stage: WorldCountriesJourneyStageId,
-  state: Pick<WorldCountriesJourneyPresentation, 'countriesLearned' | 'countriesEstablished' | 'capitalsLearned' | 'capitalsEstablished' | 'countryRecallMastered' | 'capitalRecallMastered' | 'coreRecallComplete' | 'regionLearned' | 'masteryStatus'> & {
-    hasCountryPractice: boolean
-    hasCapitalPractice: boolean
-  },
+  state: Pick<WorldCountriesJourneyPresentation, 'countriesLearned' | 'countriesEstablished' | 'capitalsLearned' | 'capitalRecallMastered' | 'flagsEstablished' | 'hasCountryPractice' | 'hasCapitalPractice'>,
 ): string {
   switch (stage) {
     case 'countries':
@@ -155,11 +155,7 @@ function detailFor(
           : state.countriesEstablished
             ? 'Learn the capital for each country.'
             : 'Learn the countries before adding capitals.'
-    case 'region-learned':
-      return state.regionLearned
-        ? state.masteryStatus === 'mastered'
-          ? 'Countries and capitals are learned; core recall is mastered.'
-          : 'Countries and capitals are learned; mastery builds through Review.'
-        : 'This follows after the capitals are learned.'
+    case 'flags':
+      return state.flagsEstablished ? 'The flags are learned.' : 'Recognize the flags and recall their countries.'
   }
 }

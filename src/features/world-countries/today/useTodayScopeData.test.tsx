@@ -153,7 +153,7 @@ describe('Today scope data lifecycle', () => {
     expect(updatedReadiness.get(japan.id)).toBe('COUNTRIES_LEARNED')
     expect(updatedReadiness.get(norway.id)).toBe('NOT_LEARNED')
     expect(planner.mock.lastCall![0].establishedReadinessByCountry).toBe(updatedReadiness)
-    expect(current.plan?.curriculumRecommendation?.track).toBe('learn-capitals')
+    expect(current.plan?.curriculumRecommendation?.track).toBe('capitals')
     expect(current.geographicOrder).toBe(reorderedGeography)
     expect(planner.mock.lastCall![0].recallSnapshot).toBe(initialSnapshot)
     expect(current.learningReadinessByCountry).toBe(updatedReadiness)

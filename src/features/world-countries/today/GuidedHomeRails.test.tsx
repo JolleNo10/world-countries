@@ -103,6 +103,12 @@ function makeProgress(overrides: Partial<WorldCountriesScopeProgress> = {}): Wor
     coreMasteryRatio: 0,
     complete: false,
     countryStateCounts: { learned: totalCountries, weak: 0, developing: 0, strong: 0, complete: 0 },
+    locationToCountryEstablishedCountries: 0,
+    countryToCapitalEstablishedCountries: 0,
+    flagToCountryEstablishedCountries: 0,
+    flagToCountryMasteredCountries: 0,
+    flagToCountryMasteryRatio: 0,
+    flagToCountryStateCounts: countryCounts,
     locationToCountryMasteredCountries: 0,
     locationToCountryMasteryRatio: 0,
     countryToCapitalMasteredCountries: 0,
@@ -246,8 +252,8 @@ describe('Guided World Countries home rails', () => {
     const journey: WorldCountriesJourneyPresentation = {
       subregionId: 'northern-europe',
       currentStageId: 'capitals',
-      stages: WORLD_COUNTRIES_JOURNEY_STAGES.map(stage => ({ ...stage, status: stage.id === 'countries' ? 'complete' : stage.id === 'capitals' ? 'current' : 'upcoming', detail: 'Detail' })),
-      regionLearned: false,
+      stages: WORLD_COUNTRIES_JOURNEY_STAGES.map(stage => ({ ...stage, established: stage.id === 'countries', status: stage.id === 'countries' ? 'complete' : stage.id === 'capitals' ? 'current' : 'upcoming', detail: 'Detail' })),
+      regionLearned: false, curriculumComplete: false, flagsEstablished: false, flagMasteredCountries: 0, totalCountries: 1,
       masteryStatus: 'building',
       hasCountryPractice: true,
       hasCapitalPractice: false,
@@ -263,14 +269,14 @@ describe('Guided World Countries home rails', () => {
 
     expect(mount.textContent).toContain('Countries')
     expect(mount.textContent).toContain('Capitals')
-    expect(mount.textContent).toContain('Mastery')
-    expect(mount.textContent).toContain('Complete')
-    expect(mount.textContent).toContain('Current')
-    expect(mount.textContent).toContain('Upcoming')
+    expect(mount.textContent).toContain('Countries and Capitals mastery')
+    expect(mount.textContent).toContain('Learned')
+    expect(mount.textContent).toContain('Recommended')
+    expect(mount.textContent).toContain('Incomplete')
     expect(mount.textContent).not.toContain('Next in journey')
     expect(mount.querySelector('[data-journey-milestone="countries"]')?.getAttribute('data-journey-status')).toBe('complete')
     expect(mount.querySelector('[data-journey-milestone="capitals"]')?.getAttribute('data-journey-status')).toBe('current')
-    expect(mount.querySelector('[data-journey-milestone="region-learned"]')?.getAttribute('data-journey-status')).toBe('upcoming')
+    expect(mount.querySelector('[data-journey-milestone="flags"]')?.getAttribute('data-journey-status')).toBe('upcoming')
   })
 
   it('marks the active Subregion with one semantic selected state', () => {
@@ -278,8 +284,8 @@ describe('Guided World Countries home rails', () => {
     const journey: WorldCountriesJourneyPresentation = {
       subregionId: 'southern-europe',
       currentStageId: 'countries',
-      stages: WORLD_COUNTRIES_JOURNEY_STAGES.map(stage => ({ ...stage, status: stage.id === 'countries' ? 'current' : 'upcoming', detail: 'Progress detail' })),
-      regionLearned: false,
+      stages: WORLD_COUNTRIES_JOURNEY_STAGES.map(stage => ({ ...stage, established: false, status: stage.id === 'countries' ? 'current' : 'upcoming', detail: 'Progress detail' })),
+      regionLearned: false, curriculumComplete: false, flagsEstablished: false, flagMasteredCountries: 0, totalCountries: 1,
       masteryStatus: 'building',
       hasCountryPractice: false,
       hasCapitalPractice: false,
@@ -323,8 +329,8 @@ describe('Guided World Countries home rails', () => {
     const journey: WorldCountriesJourneyPresentation = {
       subregionId: 'northern-europe',
       currentStageId: null,
-      stages: WORLD_COUNTRIES_JOURNEY_STAGES.map(stage => ({ ...stage, status: 'complete', detail: 'Complete' })),
-      regionLearned: true,
+      stages: WORLD_COUNTRIES_JOURNEY_STAGES.map(stage => ({ ...stage, established: true, status: 'complete', detail: 'Complete' })),
+      regionLearned: true, curriculumComplete: true, flagsEstablished: true, flagMasteredCountries: 0, totalCountries: 1,
       masteryStatus: 'building',
       hasCountryPractice: true,
       hasCapitalPractice: true,
@@ -336,33 +342,31 @@ describe('Guided World Countries home rails', () => {
       capitalRecallMastered: false,
       coreRecallComplete: false,
     }
-    const onRelearnCountries = vi.fn()
-    const onRelearnCapitals = vi.fn()
-    const mount = renderRails({ journey, activeLearningAvailable: false, onRelearnCountries, onRelearnCapitals })
+    const onLaunchLearning = vi.fn()
+    const mount = renderRails({ journey, onLaunchLearning })
 
-    expect(mount.textContent).toContain('Learning complete')
-    expect(mount.textContent).toContain('Mastery')
+    expect(mount.textContent).toContain('All curriculum dimensions learned')
+    expect(mount.textContent).toContain('Countries and Capitals mastery')
     expect(mount.textContent).toContain('Building through Review')
-    expect(mount.textContent).not.toContain('Your journey · Northern Europe')
+    expect(mount.textContent).toContain('Your journey · Northern Europe')
     expect(mount.textContent).not.toContain('Journey focus')
     expect(mount.querySelectorAll('[data-relearn-track="countries"]')).toHaveLength(1)
     expect(mount.querySelectorAll('[data-relearn-track="capitals"]')).toHaveLength(1)
     expect(mount.querySelector('[data-relearn-track="countries"]')?.getAttribute('aria-label')).toBe('Relearn Countries in Northern Europe')
     expect(mount.querySelector('[data-relearn-track="capitals"]')?.getAttribute('aria-label')).toBe('Relearn Capitals in Northern Europe')
-    expect(mount.querySelector('[data-journey-milestone="region-learned"] [data-relearn-track]')).toBeNull()
+    expect(mount.querySelector('[data-relearn-track="flags"]')).not.toBeNull()
 
     act(() => mount.querySelector<HTMLButtonElement>('[data-relearn-track="countries"]')?.click())
     act(() => mount.querySelector<HTMLButtonElement>('[data-relearn-track="capitals"]')?.click())
-    expect(onRelearnCountries).toHaveBeenCalledOnce()
-    expect(onRelearnCapitals).toHaveBeenCalledOnce()
+    expect(onLaunchLearning.mock.calls).toEqual([['countries'], ['capitals']])
   })
 
-  it('only exposes Relearn controls for a fully learned Journey with callbacks', () => {
+  it('allows independent Flag learning and Country relearning while Capital Learning is recommended', () => {
     const journey: WorldCountriesJourneyPresentation = {
       subregionId: 'northern-europe',
       currentStageId: 'capitals',
-      stages: WORLD_COUNTRIES_JOURNEY_STAGES.map(stage => ({ ...stage, status: stage.id === 'countries' ? 'complete' : 'current', detail: 'Detail' })),
-      regionLearned: false,
+      stages: WORLD_COUNTRIES_JOURNEY_STAGES.map(stage => ({ ...stage, established: stage.id === 'countries', status: stage.id === 'countries' ? 'complete' : stage.id === 'capitals' ? 'current' : 'upcoming', detail: 'Detail' })),
+      regionLearned: false, curriculumComplete: false, flagsEstablished: false, flagMasteredCountries: 0, totalCountries: 1,
       masteryStatus: 'building',
       hasCountryPractice: true,
       hasCapitalPractice: false,
@@ -375,8 +379,9 @@ describe('Guided World Countries home rails', () => {
       coreRecallComplete: false,
     }
 
-    const incompleteMount = renderRails({ journey, onRelearnCountries: vi.fn(), onRelearnCapitals: vi.fn() })
-    expect(incompleteMount.querySelector('[data-relearn-track="countries"]')).toBeNull()
+    const incompleteMount = renderRails({ journey, onLaunchLearning: vi.fn() })
+    expect(incompleteMount.querySelector('[data-relearn-track="countries"]')).not.toBeNull()
+    expect(incompleteMount.querySelector('[data-learn-track="flags"]')).not.toBeNull()
     expect(incompleteMount.querySelector('[data-relearn-track="capitals"]')).toBeNull()
 
     act(() => root?.unmount())
@@ -453,7 +458,7 @@ describe('Guided World Countries home rails', () => {
       .find(button => button.textContent?.includes('Northern Europe'))
     expect(row?.textContent).toContain('Strong 4%')
     expect(row?.textContent).toContain('2 / 50 Countries strong')
-    expect(row?.textContent).not.toContain('Mastery')
+    expect(row?.textContent).not.toContain('Countries and Capitals mastery')
   })
 
   it('renders the Learning rungs without a percentage', () => {

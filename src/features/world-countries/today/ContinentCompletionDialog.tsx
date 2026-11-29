@@ -131,7 +131,7 @@ export function ContinentCompletionDialog({
             )}
           </div>
 
-          <p className="mt-5 text-center text-xs leading-relaxed text-zinc-500">Completing a continent finishes its learning journey. Mastery can continue through review.</p>
+          <p className="mt-5 text-center text-xs leading-relaxed text-zinc-500">Country and Capital mastery can continue through review.</p>
         </div>
 
         <button

@@ -9,6 +9,7 @@ export interface WorldCountriesDualRecallBarProps {
   totalCountries: number
   countryCounts: Readonly<Record<WorldCountriesSkillStatus, number>>
   capitalCounts: Readonly<Record<WorldCountriesSkillStatus, number>>
+  flagCounts?: Readonly<Record<WorldCountriesSkillStatus, number>>
   className?: string
 }
 
@@ -42,7 +43,7 @@ function renderSegments(
 }
 
 function RecallTrack({ track, counts, totalCountries }: {
-  track: 'country' | 'capital'
+  track: 'country' | 'capital' | 'flag'
   counts: Readonly<Record<WorldCountriesSkillStatus, number>>
   totalCountries: number
 }) {
@@ -50,27 +51,28 @@ function RecallTrack({ track, counts, totalCountries }: {
     <div
       data-recall-track={track}
       aria-hidden="true"
-      className="flex h-1/2 min-w-0"
+      className="flex min-h-0 min-w-0 flex-1"
     >
       {renderSegments(counts, totalCountries)}
     </div>
   )
 }
 
-export function WorldCountriesDualRecallBar({ totalCountries, countryCounts, capitalCounts, className }: WorldCountriesDualRecallBarProps) {
-  const classNames = ['h-4 overflow-hidden rounded-full bg-zinc-800', className].filter(Boolean).join(' ')
+export function WorldCountriesDualRecallBar({ totalCountries, countryCounts, capitalCounts, flagCounts, className }: WorldCountriesDualRecallBarProps) {
+  const classNames = ['flex h-4 flex-col overflow-hidden rounded-full bg-zinc-800', className].filter(Boolean).join(' ')
   return (
     <div
       role="group"
-      aria-label="Country and Capital recall distribution"
+      aria-label={flagCounts ? "Country, Capital and Flag recall distribution" : "Country and Capital recall distribution"}
       className={classNames}
       data-testid="world-countries-dual-recall-bar"
     >
       <p className="sr-only">
-        {trackSummary('Country', countryCounts)}. {trackSummary('Capital', capitalCounts)}.
+        {trackSummary('Country', countryCounts)}. {trackSummary('Capital', capitalCounts)}. {flagCounts && `${trackSummary('Flag', flagCounts)}.`}
       </p>
       <RecallTrack track="country" counts={countryCounts} totalCountries={totalCountries} />
       <RecallTrack track="capital" counts={capitalCounts} totalCountries={totalCountries} />
+      {flagCounts && <RecallTrack track="flag" counts={flagCounts} totalCountries={totalCountries} />}
     </div>
   )
 }

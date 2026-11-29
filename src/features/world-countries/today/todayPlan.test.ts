@@ -3,7 +3,7 @@ import { countries, type Country } from '@/features/world-countries/data/countri
 import { deriveRecallHistory, type RecallHistory } from '@/features/world-countries/learning/recallHistory'
 import type { AttemptEntry } from '@/core/learning'
 import { deriveRecallProgress, deriveRecallSnapshot } from '@/features/world-countries/learning/recallProgress'
-import { recallTargetIdFor, CORE_RECALL_SKILLS, type CoreRecallSkill } from '@/features/world-countries/learning/recallTargets'
+import { recallTargetIdFor, CURRICULUM_RECALL_SKILLS, type CoreRecallSkill, type CurriculumRecallSkill } from '@/features/world-countries/learning/recallTargets'
 import { buildWorldCountriesTodayPlan, type WorldCountriesTodayPlanInput } from './todayPlan'
 import { createWorldCountriesEstablishedLearningReadinessByCountry } from '@/features/world-countries/learning/learningReadiness'
 
@@ -17,14 +17,14 @@ function planForHistory({
 }: Omit<WorldCountriesTodayPlanInput, 'recallSnapshot' | 'establishedReadinessByCountry'> & { history: RecallHistory }) {
   const recallSnapshot = deriveRecallSnapshot({
     countryIds: input.activeCountries.map(country => country.id),
-    skills: CORE_RECALL_SKILLS,
+    skills: CURRICULUM_RECALL_SKILLS,
   }, history)
   const establishedReadinessByCountry = createWorldCountriesEstablishedLearningReadinessByCountry(input.activeCountries, input.learningStates ?? [], recallSnapshot.progress)
   return buildWorldCountriesTodayPlan({ ...input, recallSnapshot, establishedReadinessByCountry })
 }
 
 function deriveTestHistory(
-  config: { countryIds: readonly string[]; skills: readonly CoreRecallSkill[] },
+  config: { countryIds: readonly string[]; skills: readonly CurriculumRecallSkill[] },
   attempts: readonly AttemptEntry[],
 ) {
   return deriveRecallHistory(config, attempts.map(attempt => ({
@@ -39,7 +39,7 @@ function historyFor(
 ) {
   return deriveTestHistory({
     countryIds,
-    skills: ['location-to-country', 'country-to-capital'],
+    skills: CURRICULUM_RECALL_SKILLS,
   }, attempts.map(attempt => ({ ms: 100, ...attempt })))
 }
 
@@ -841,7 +841,7 @@ describe('World Countries Today plan', () => {
     ])
     const plan = planForHistory({ activeCountries: [country], history, localDate: '2026-08-13' })
 
-    expect(plan.curriculumRecommendation?.track).toBe('learn-capitals')
+    expect(plan.curriculumRecommendation?.track).toBe('capitals')
     expect(plan.introductions.get('world-countries:location-to-country:NO')?.source).toBe('attempt')
     expect(plan.dueCandidates).toEqual(expect.arrayContaining([
       expect.objectContaining({ target: { countryId: 'NO', skill: 'location-to-country' } }),
@@ -861,7 +861,7 @@ describe('World Countries Today plan', () => {
     ])
     const plan = planForHistory({ activeCountries: [country], history, localDate: '2026-08-13' })
 
-    expect(plan.curriculumRecommendation).toBeNull()
+    expect(plan.curriculumRecommendation?.track).toBe('flags')
     expect(plan.dueCandidates).toEqual(expect.arrayContaining([
       expect.objectContaining({ target: { countryId: 'NO', skill: 'country-to-capital' } }),
     ]))
@@ -917,7 +917,7 @@ describe('World Countries Today plan', () => {
       effectiveSubregionIds: ['northern-europe'],
     })
     expect(partialCountryPractice.introductions.get('world-countries:location-to-country:NO')?.introduced).toBe(true)
-    expect(partialCountryPractice.curriculumRecommendation?.track).toBe('learn-countries')
+    expect(partialCountryPractice.curriculumRecommendation?.track).toBe('countries')
     expect(partialCountryPractice.reviewOpportunity).toBeNull()
 
     const countryEstablished = planForHistory({
@@ -928,7 +928,7 @@ describe('World Countries Today plan', () => {
       localDate: TEST_LOCAL_DATE,
       effectiveSubregionIds: ['northern-europe'],
     })
-    expect(countryEstablished.curriculumRecommendation?.track).toBe('learn-capitals')
+    expect(countryEstablished.curriculumRecommendation?.track).toBe('capitals')
     expect(countryEstablished.reviewOpportunity?.kind).toBe('consolidate')
   })
 
@@ -944,7 +944,7 @@ describe('World Countries Today plan', () => {
       effectiveSubregionIds: ['northern-europe'],
     })
 
-    expect(plan.curriculumRecommendation?.track).toBe('learn-capitals')
+    expect(plan.curriculumRecommendation?.track).toBe('capitals')
     expect(plan.reviewOpportunity).toBeNull()
   })
 
@@ -961,7 +961,7 @@ describe('World Countries Today plan', () => {
       effectiveSubregionIds: ['northern-europe'],
     })
 
-    expect(plan.curriculumRecommendation?.track).toBe('learn-capitals')
+    expect(plan.curriculumRecommendation?.track).toBe('capitals')
     expect(plan.reviewOpportunity?.kind).toBe('consolidate')
     expect(plan.reviewQueue).toEqual(expect.arrayContaining([
       expect.objectContaining({ target: { countryId: 'NO', skill: 'location-to-country' } }),
@@ -984,7 +984,7 @@ describe('World Countries Today plan', () => {
       effectiveSubregionIds: ['northern-europe'],
     })
 
-    expect(plan.curriculumRecommendation).toBeNull()
+    expect(plan.curriculumRecommendation?.track).toBe('flags')
     expect(plan.reviewOpportunity?.kind).toBe('consolidate')
     expect(plan.reviewQueue).toEqual(expect.arrayContaining([
       expect.objectContaining({ target: { countryId: 'NO', skill: 'country-to-capital' } }),
@@ -1008,7 +1008,7 @@ describe('World Countries Today plan', () => {
       localDate: '2026-08-18',
     })
 
-    expect(plan.curriculumRecommendation?.track).toBe('learn-capitals')
+    expect(plan.curriculumRecommendation?.track).toBe('capitals')
     expect(plan.reviewOpportunity).toBeNull()
   })
 
@@ -1034,7 +1034,7 @@ describe('World Countries Today plan', () => {
       localDate: '2026-08-18',
     })
 
-    expect(plan.curriculumRecommendation?.track).toBe('learn-capitals')
+    expect(plan.curriculumRecommendation?.track).toBe('capitals')
   })
 
   it('derives the selected Subregion action with the same Country and Capital readiness rules', () => {
@@ -1050,8 +1050,8 @@ describe('World Countries Today plan', () => {
     })
 
     expect(plan.curriculumRecommendation?.subregionId).toBe('northern-europe')
-    expect(plan.curriculumRecommendationsBySubregion.get('northern-europe')?.track).toBe('learn-capitals')
-    expect(plan.curriculumRecommendationsBySubregion.get('central-europe')?.track).toBe('learn-countries')
+    expect(plan.curriculumRecommendationsBySubregion.get('northern-europe')?.track).toBe('capitals')
+    expect(plan.curriculumRecommendationsBySubregion.get('central-europe')?.track).toBe('countries')
   })
 
   it('does not require redundant Capital Learning when every Capital target is mastered', () => {
@@ -1074,7 +1074,7 @@ describe('World Countries Today plan', () => {
       localDate: '2026-08-18',
     })
 
-    expect(plan.curriculumRecommendation).toBeNull()
+    expect(plan.curriculumRecommendation?.track).toBe('flags')
     expect(plan.reviewOpportunity).toBeNull()
   })
 
@@ -1094,7 +1094,7 @@ describe('World Countries Today plan', () => {
     })
 
     expect(plan.reviewOpportunity?.kind).toBe('consolidate')
-    expect(plan.curriculumRecommendation?.track).toBe('learn-countries')
+    expect(plan.curriculumRecommendation?.track).toBe('countries')
     expect(plan.curriculumRecommendation?.subregionId).toBe('northern-europe')
     expect(plan.plannerFocusSubregionId).toBe('northern-europe')
   })
@@ -1169,7 +1169,7 @@ describe('World Countries Today plan', () => {
       effectiveCountries: [europe, africa],
       effectiveSubregionIds: ['central-europe', 'central-africa'],
       preferredJourneyContinent: 'africa',
-      learningStates: [{ subregionId: africa.subregionId, countriesLearnedAt: TEST_NOW, capitalsLearnedAt: TEST_NOW }],
+      learningStates: [{ subregionId: africa.subregionId, countriesLearnedAt: TEST_NOW, capitalsLearnedAt: TEST_NOW, flagsLearnedAt: TEST_NOW }],
       history: completeCoreHistory([africa.id]),
     })
 
@@ -1199,7 +1199,7 @@ describe('World Countries Today plan', () => {
       localDate: '2026-08-19',
     })
 
-    expect(plan.curriculumRecommendation).toBeNull()
+    expect(plan.curriculumRecommendation?.track).toBe('flags')
     expect(plan.reviewOpportunity?.kind).toBe('review')
     expect(plan.reviewQueue.length).toBeGreaterThan(1)
     expect(plan.reviewQueue.some(candidate => candidate.country.subregionId === 'southern-europe')).toBe(true)
@@ -1218,7 +1218,7 @@ describe('World Countries Today plan', () => {
       localDate: '2026-08-19',
     })
     expect(due.reviewOpportunity?.kind).toBe('consolidate')
-    expect(due.curriculumRecommendation).toBeNull()
+    expect(due.curriculumRecommendation?.track).toBe('flags')
 
     const learning = planForHistory({
       activeCountries: [country],
@@ -1226,7 +1226,7 @@ describe('World Countries Today plan', () => {
       localDate: '2026-08-19',
       effectiveSubregionIds: ['northern-europe'],
     })
-    expect(learning.curriculumRecommendation?.track).toBe('learn-countries')
+    expect(learning.curriculumRecommendation?.track).toBe('countries')
     expect(learning.reviewOpportunity).toBeNull()
 
     const consolidation = planForHistory({
@@ -1237,7 +1237,7 @@ describe('World Countries Today plan', () => {
       localDate: TEST_LOCAL_DATE,
     })
     expect(consolidation.dueCount).toBe(0)
-    expect(consolidation.curriculumRecommendation).toBeNull()
+    expect(consolidation.curriculumRecommendation?.track).toBe('flags')
     expect(consolidation.reviewOpportunity?.kind).toBe('consolidate')
 
     const complete = planForHistory({
@@ -1247,7 +1247,8 @@ describe('World Countries Today plan', () => {
       localDate: '2026-08-11',
     })
     expect(complete.scopeComplete).toBe(true)
-    expect(complete.plannerFocusSubregionId).toBeNull()
+    expect(complete.plannerFocusSubregionId).toBe('northern-europe')
+    expect(complete.curriculumComplete).toBe(false)
     expect(complete.reviewOpportunity).toBeNull()
   })
 
@@ -1301,5 +1302,55 @@ describe('World Countries Today plan', () => {
 
     expect(plan.consolidationCandidates.every(candidate => candidate.country.continent === 'Europe')).toBe(true)
     expect(plan.consolidationCandidates.some(candidate => candidate.country.id === india.id)).toBe(false)
+  })
+})
+
+describe('Flag curriculum recommendations', () => {
+  const europe = countries.find(country => country.id === 'NO')!
+  const africa = countries.find(country => country.subregionId === 'central-africa')!
+  const subregionId = europe.subregionId
+
+  it.each([
+    [{ flagsLearnedAt: 1 }, 'countries'],
+    [{ countriesLearnedAt: 1, flagsLearnedAt: 2 }, 'capitals'],
+    [{ countriesLearnedAt: 1, capitalsLearnedAt: 2 }, 'flags'],
+    [{ countriesLearnedAt: 1, capitalsLearnedAt: 2, flagsLearnedAt: 3 }, null],
+  ] as const)('preserves curriculum order with milestones %o', (milestones, track) => {
+    const plan = planForHistory({ activeCountries: [europe], learningStates: [{ subregionId, ...milestones }], history: new Map() })
+    expect(plan.curriculumRecommendation?.track ?? null).toBe(track)
+    expect(plan.curriculumComplete).toBe(track === null)
+  })
+
+  it('keeps a preferred Continent eligible when only its Flags remain', () => {
+    const entries = [africa, europe]
+    const plan = planForHistory({
+      activeCountries: entries,
+      effectiveCountries: entries,
+      preferredJourneyContinent: 'europe',
+      learningStates: [{ subregionId, countriesLearnedAt: 1, capitalsLearnedAt: 2 }],
+      history: new Map(),
+    })
+    expect(plan.curriculumRecommendation).toMatchObject({ subregionId, track: 'flags', countryIds: [europe.id] })
+    expect(plan.curriculumRecommendationsBySubregion.get(africa.subregionId)?.track).toBe('countries')
+  })
+
+  it('uses shared historical Flag mastery for establishment and leaves Review and pressure unchanged', () => {
+    const entries = [europe]
+    const learningStates = [{ subregionId, countriesLearnedAt: 1, capitalsLearnedAt: 2 }]
+    const flagAttempts = [10, 11, 12, 13].map((day, index) => ({
+      itemId: recallTargetIdFor(europe.id, 'flag-to-country'), at: index + 3, ok: index < 3, ms: 120,
+      localDate: '2026-08-' + day, evidenceKind: 'recall' as const,
+    }))
+    const base = planForHistory({ activeCountries: entries, learningStates, history: new Map(), now: TEST_NOW })
+    const withFlags = planForHistory({
+      activeCountries: entries, learningStates, history: historyFor(flagAttempts), now: TEST_NOW,
+    })
+    expect(base.curriculumRecommendation?.track).toBe('flags')
+    expect(withFlags.curriculumComplete).toBe(true)
+    expect(withFlags.curriculumRecommendation).toBeNull()
+    expect(withFlags.dueCandidates).toEqual(base.dueCandidates)
+    expect(withFlags.consolidationCandidates).toEqual(base.consolidationCandidates)
+    expect(withFlags.consolidationPressure).toEqual(base.consolidationPressure)
+    expect(withFlags.scopeComplete).toBe(base.scopeComplete)
   })
 })

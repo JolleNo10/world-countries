@@ -7,7 +7,7 @@ import { formatWorldCountriesScopeStatus, type WorldCountriesScopeStatus } from 
 import { GeographyBreadcrumbs } from '@/features/world-countries/ui/GeographyBreadcrumbs'
 import { WorldCountriesDualRecallBar } from '@/features/world-countries/ui/WorldCountriesDualRecallBar'
 import { WorldCountriesPanel } from '@/features/world-countries/ui/WorldCountriesPanel'
-import type { WorldCountriesJourneyPresentation } from './journeyPresentation'
+import { getJourneyTrackLaunchPurpose, type WorldCountriesJourneyPresentation, type WorldCountriesJourneyStageId } from './journeyPresentation'
 import type { WorldCountriesTodayReviewOpportunity } from './todayPlan'
 import type { WorldCountriesTodayReviewCompletion } from './TodayReviewSession'
 
@@ -31,15 +31,13 @@ export function GuidedHomeRails({
   reviewAvailableCount,
   reviewCompletion,
   journey,
-  activeLearningAvailable = true,
   refreshing,
   scopeSummaries,
   scopeProgress,
   scopeStatus,
   onWorld,
   onOpenProgress,
-  onRelearnCountries,
-  onRelearnCapitals,
+  onLaunchLearning,
 }: {
   level: 'world' | 'continent'
   continent?: Continent
@@ -49,15 +47,13 @@ export function GuidedHomeRails({
   reviewAvailableCount: number
   reviewCompletion?: WorldCountriesTodayReviewCompletion | null
   journey: WorldCountriesJourneyPresentation | null
-  activeLearningAvailable?: boolean
   refreshing: boolean
   scopeSummaries: readonly GuidedHomeScopeSummary[]
   scopeProgress: GuidedHomeScopeSummary['progress'] | null
   scopeStatus: WorldCountriesScopeStatus | null
   onWorld: () => void
   onOpenProgress: () => void
-  onRelearnCountries?: () => void
-  onRelearnCapitals?: () => void
+  onLaunchLearning?: (track: WorldCountriesJourneyStageId) => void
 }) {
   const scopeName = continent ?? 'World'
   const reviewResultText = reviewCompletion ? formatReviewCompletion(reviewCompletion) : null
@@ -169,7 +165,7 @@ export function GuidedHomeRails({
         {reviewPanel}
         {journey && (
           <WorldCountriesPanel className="space-y-4" aria-labelledby="world-countries-journey-heading" data-active-subregion={journey.subregionId}>
-            <CompactJourneyPath journey={journey} learningAvailable={activeLearningAvailable} onRelearnCountries={onRelearnCountries} onRelearnCapitals={onRelearnCapitals} />
+            <CompactJourneyPath journey={journey} onLaunchLearning={onLaunchLearning} disabled={refreshing} />
           </WorldCountriesPanel>
         )}
         {refreshing && <p role="status" aria-live="polite" className="text-xs text-zinc-500">Updating your progress…</p>}
@@ -177,33 +173,45 @@ export function GuidedHomeRails({
     ),
     leftLabel: 'Geography',
     rightLabel: 'Review and journey',
-  }), [activeLearningAvailable, continent, evidenceStatus, journey, level, onOpenProgress, onRelearnCapitals, onRelearnCountries, onWorld, refreshing, reviewPanel, scopeName, scopeProgress, scopeStatus, scopeSummaries])
+  }), [continent, evidenceStatus, journey, level, onOpenProgress, onLaunchLearning, onWorld, refreshing, reviewPanel, scopeName, scopeProgress, scopeStatus, scopeSummaries])
   useRails(rails)
   return null
 }
 
-function CompactJourneyPath({ journey, learningAvailable, onRelearnCountries, onRelearnCapitals }: {
+function CompactJourneyPath({ journey, onLaunchLearning, disabled }: {
   journey: WorldCountriesJourneyPresentation
-  learningAvailable: boolean
-  onRelearnCountries?: () => void
-  onRelearnCapitals?: () => void
+  onLaunchLearning?: (track: WorldCountriesJourneyStageId) => void
+  disabled: boolean
 }) {
   const subregionLabel = getSubregionDefinition(journey.subregionId).label
   return (
     <section className="space-y-2" aria-labelledby="world-countries-journey-heading">
-      <p id="world-countries-journey-heading" className="text-xs font-semibold uppercase tracking-wider text-zinc-500">{learningAvailable ? 'Your journey' : 'Learning complete'} · {subregionLabel}</p>
+      <p id="world-countries-journey-heading" className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Your journey · {subregionLabel}</p>
       <ol className="space-y-2">
-        {journey.stages.map(stage => (
-          <li key={stage.id} className="flex items-start gap-2" data-journey-milestone={stage.id} data-journey-status={stage.status}>
-            <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[10px] font-bold ${stage.status === 'complete' ? 'border-green-500/40 bg-green-500/10 text-green-300' : stage.status === 'current' ? 'border-violet-400 bg-violet-600 text-white' : 'border-zinc-700 text-zinc-500'}`} aria-hidden="true">{stage.status === 'complete' ? '✓' : stage.status === 'current' ? '•' : '○'}</span>
-            <span className="min-w-0 flex-1"><span className={`block text-xs font-semibold ${stage.status === 'current' ? 'text-violet-100' : 'text-zinc-300'}`}>{stage.label}</span><span className="mt-0.5 block text-[11px] text-zinc-500">{stage.status === 'complete' ? 'Complete' : stage.status === 'current' ? 'Current' : 'Upcoming'}</span></span>
-            {journey.regionLearned && stage.id === 'countries' && onRelearnCountries && <button type="button" data-relearn-track="countries" aria-label={`Relearn Countries in ${subregionLabel}`} onClick={onRelearnCountries} className="ml-auto shrink-0 rounded-md border border-zinc-700 bg-transparent px-2 py-1 text-[11px] font-semibold text-zinc-400 hover:border-violet-400 hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">Relearn</button>}
-            {journey.regionLearned && stage.id === 'capitals' && onRelearnCapitals && <button type="button" data-relearn-track="capitals" aria-label={`Relearn Capitals in ${subregionLabel}`} onClick={onRelearnCapitals} className="ml-auto shrink-0 rounded-md border border-zinc-700 bg-transparent px-2 py-1 text-[11px] font-semibold text-zinc-400 hover:border-violet-400 hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">Relearn</button>}
-          </li>
-        ))}
+        {journey.stages.map(stage => {
+          const purpose = getJourneyTrackLaunchPurpose(journey, stage)
+          const action = purpose === 'relearn' ? 'Relearn' : 'Learn'
+          return (
+            <li key={stage.id} className="flex items-center gap-2" data-journey-milestone={stage.id} data-journey-status={stage.status}>
+              <span aria-hidden="true" className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[10px] font-bold ${stage.status === 'current' ? 'border-violet-400 bg-violet-600 text-white' : stage.established ? 'border-green-500/40 bg-green-500/10 text-green-300' : 'border-zinc-700 text-zinc-500'}`}>{stage.established ? '✓' : stage.status === 'current' ? '•' : '○'}</span>
+              <span className="min-w-0 flex-1">
+                <span className={`block text-xs font-semibold ${stage.status === 'current' ? 'text-violet-100' : 'text-zinc-300'}`}>{stage.label}</span>
+                <span className="block text-[11px] text-zinc-500">
+                  {stage.established ? 'Learned' : 'Incomplete'}{stage.status === 'current' && ' · Recommended'}
+                  {stage.id === 'flags' && ` · ${journey.flagMasteredCountries}/${journey.totalCountries} mastered`}
+                </span>
+              </span>
+              {purpose && onLaunchLearning && (
+                <button type="button" data-learn-track={action === 'Learn' ? stage.id : undefined} data-relearn-track={action === 'Relearn' ? stage.id : undefined} aria-label={`${action} ${stage.label} in ${subregionLabel}`} disabled={disabled} onClick={() => onLaunchLearning(stage.id)} className="shrink-0 rounded-md border border-zinc-700 px-2 py-1 text-[11px] font-semibold text-zinc-300 hover:border-violet-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 disabled:opacity-40">{action}</button>
+              )}
+            </li>
+          )
+        })}
       </ol>
+      {journey.regionLearned && <p className="text-xs text-green-300">Countries and capitals learned</p>}
+      {journey.curriculumComplete && <p className="text-xs text-green-300">All curriculum dimensions learned</p>}
       <div className="border-t border-zinc-800 pt-3" aria-label="Mastery status">
-        <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Mastery</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Countries and Capitals mastery</p>
         <p className="mt-1 text-xs text-zinc-400">{journey.masteryStatus === 'mastered' ? '✓ Mastered' : journey.regionLearned ? 'Building through Review' : 'Builds through Review'}</p>
       </div>
     </section>

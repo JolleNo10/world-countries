@@ -5,7 +5,7 @@ import { getWorldCountriesInEffectiveOrder } from '@/features/world-countries/ge
 import { loadRecallHistory } from '@/features/world-countries/learning/recallHistory'
 import { deriveRecallSnapshot } from '@/features/world-countries/learning/recallProgress'
 import { createWorldCountriesEstablishedLearningReadinessByCountry } from '@/features/world-countries/learning/learningReadiness'
-import { CORE_RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
+import { CURRICULUM_RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
 import type { SubregionLearningState } from '@/features/world-countries/learning/subregionLearningState'
 import { buildWorldCountriesTodayPlan } from './todayPlan'
 
@@ -81,7 +81,7 @@ export function useTodayContinentCompletion({
       try {
         const worldRecallConfig = {
           countryIds: pending.activeCountries.map(country => country.id),
-          skills: CORE_RECALL_SKILLS,
+          skills: CURRICULUM_RECALL_SKILLS,
         }
         const history = await loadRecallHistory(worldRecallConfig)
         if (cancelled) return
@@ -100,14 +100,16 @@ export function useTodayContinentCompletion({
           preferredJourneyContinent: pending.preferredJourneyContinent,
         })
         const nextRecommendation = worldPlan.curriculumRecommendation
-        // Remaining Journey work inside this Continent means it is not complete after all.
-        const resolved: ContinentCompletionState | null = nextRecommendation?.continent === pending.continent
+        const localRecommendation = nextRecommendation?.continent === pending.continent ? nextRecommendation : null
+        // Flags can remain after the primary completion that earned this celebration.
+        const localCoreWork = localRecommendation && localRecommendation.track !== 'flags'
+        const resolved: ContinentCompletionState | null = localCoreWork
           ? null
           : {
               kind: 'resolved',
               continent: pending.continent,
               activeCountries: pending.activeCountries,
-              ...(nextRecommendation ? { nextContinent: nextRecommendation.continent } : {}),
+              ...(nextRecommendation && !localRecommendation ? { nextContinent: nextRecommendation.continent } : {}),
             }
         setCompletion(current => current === pending ? resolved : current)
       } catch {

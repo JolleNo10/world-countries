@@ -316,3 +316,10 @@ and keep latency on the evidence callback.
 A scripted edit also wrote shell-escaped template delimiters into the staged
 plan source. Use literal delimiters in direct file edits and inspect the actual
 generated lines before running verification.
+
+# Journey launch recommendation
+
+Extracting the shared Journey confirmation path initially left it reading
+the hub's recommendation from its closure. Typecheck caught the nullable
+value. Use the recommendation passed by the caller so a focused rail and
+the hub both confirm the action the learner selected.

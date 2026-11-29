@@ -10,9 +10,12 @@ function formatCountedAction(prefix: string, count: number, singular: string): s
 
 export function getJourneyActionLabel(
   recommendation: WorldCountriesTodayLearningRecommendation,
-): string | null {
-  if (recommendation.track === 'learn-capitals') return 'Add the capitals'
-  return formatCountedAction('Learn', recommendation.countryIds.length, 'country')
+): string {
+  switch (recommendation.track) {
+    case 'countries': return formatCountedAction('Learn', recommendation.countryIds.length, 'country')
+    case 'capitals': return 'Add the capitals'
+    case 'flags': return 'Learn the flags'
+  }
 }
 
 function getCurriculumRecommendationForSubregion(
@@ -63,14 +66,12 @@ export function deriveTodayHubActions({
   plan,
   hubJourneyRecommendation,
   selectedCompletedSubregionId,
-  flagLearning,
 }: {
   evidenceStatus: 'loading' | 'ready' | 'error'
   activeCountryCount: number
   plan: WorldCountriesTodayPlan | null
   hubJourneyRecommendation: WorldCountriesTodayLearningRecommendation | null
   selectedCompletedSubregionId: SubregionId | null
-  flagLearning?: { subregionId: SubregionId; established: boolean }
 }): { recommended: TodayHubActionDescriptor; otherActions: readonly TodayHubActionDescriptor[] } | null {
   if (evidenceStatus !== 'ready' || activeCountryCount === 0 || !plan) return null
 
@@ -121,14 +122,8 @@ export function deriveTodayHubActions({
       }
     : null
 
-  const flagAction: TodayHubActionDescriptor | null = flagLearning ? {
-    id: 'flags',
-    title: flagLearning.established ? 'Relearn flags' : 'Learn flags',
-    detail: getSubregionDefinition(flagLearning.subregionId).label,
-    tone: 'journey',
-  } : null
   const otherOptions = (...actions: (TodayHubActionDescriptor | null)[]) =>
-    [...actions, flagAction].filter((action): action is TodayHubActionDescriptor => action !== null)
+    actions.filter((action): action is TodayHubActionDescriptor => action !== null)
 
   if (reviewAction) return { recommended: reviewAction, otherActions: otherOptions(journeyAction, freeformAction) }
   if (strengthenAction && plan.consolidationPressure.isHigh) {
@@ -140,7 +135,7 @@ export function deriveTodayHubActions({
   if (journeyAction) return { recommended: journeyAction, otherActions: otherOptions(strengthenAction, freeformAction) }
   if (strengthenAction) return { recommended: strengthenAction, otherActions: otherOptions(freeformAction) }
   return {
-    recommended: freeformAction.id === 'playground'
+    recommended: freeformAction.id === 'playground' && plan.curriculumComplete
       ? { ...freeformAction, detail: 'Learning complete · You\'re caught up for now' }
       : freeformAction,
     otherActions: otherOptions(),

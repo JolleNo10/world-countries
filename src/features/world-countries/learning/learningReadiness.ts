@@ -228,6 +228,36 @@ export function isWorldCountriesFlagLayerEstablished(
     || isWorldCountriesRecallSkillMastered(entries, subregionId, recallProgress, 'flag-to-country')
 }
 
+export interface WorldCountriesEstablishedCountryIds {
+  readonly countries: ReadonlySet<CountryId>
+  readonly capitals: ReadonlySet<CountryId>
+  readonly flags: ReadonlySet<CountryId>
+}
+
+/** Project independent layer establishment over applicable Subregion membership. */
+export function getWorldCountriesEstablishedCountryIds(
+  entries: readonly Pick<Country, 'id' | 'subregionId'>[],
+  states: WorldCountriesLearningStates,
+  recallProgress: RecallProgress,
+): WorldCountriesEstablishedCountryIds {
+  const countries = new Set<CountryId>()
+  const capitals = new Set<CountryId>()
+  const flags = new Set<CountryId>()
+  for (const subregionId of new Set(entries.map(entry => entry.subregionId))) {
+    const members = entries.filter(entry => entry.subregionId === subregionId)
+    const state = getLearningState(states, subregionId)
+    const countriesEstablished = isWorldCountriesCountryLayerEstablished(members, subregionId, state, recallProgress)
+    const capitalsEstablished = isWorldCountriesCapitalLayerEstablished(members, subregionId, state, recallProgress)
+    const flagsEstablished = isWorldCountriesFlagLayerEstablished(members, subregionId, state, recallProgress)
+    for (const { id } of members) {
+      if (countriesEstablished) countries.add(id)
+      if (capitalsEstablished) capitals.add(id)
+      if (flagsEstablished) flags.add(id)
+    }
+  }
+  return { countries, capitals, flags }
+}
+
 /**
  * Derive the stable Learning signal for map presentation. Established-layer
  * fallback is intentionally the same historical evidence used by Today and

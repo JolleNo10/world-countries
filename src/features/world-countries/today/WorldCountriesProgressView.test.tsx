@@ -4,9 +4,12 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { countries, type Continent } from '@/features/world-countries/data/countries'
-import { deriveCountryProgress, deriveRecallProgress } from '@/features/world-countries/learning/recallProgress'
+import { deriveCountryProgress, deriveRecallSnapshot } from '@/features/world-countries/learning/recallProgress'
 import { deriveWorldCountriesScopeProgress } from '@/features/world-countries/learning/scopeProgress'
-import { createWorldCountriesEstablishedLearningReadinessByCountry } from '@/features/world-countries/learning/learningReadiness'
+import { createWorldCountriesEstablishedLearningReadinessByCountry, getWorldCountriesEstablishedCountryIds } from '@/features/world-countries/learning/learningReadiness'
+import { deriveRecallHistory } from '@/features/world-countries/learning/recallHistory'
+import { CURRICULUM_RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
+import { buildWorldCountriesTodayPlan } from './todayPlan'
 import { WorldCountriesProgressView } from './WorldCountriesProgressView'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -26,14 +29,18 @@ afterEach(() => {
 function renderProgress(
   scopeLabel: 'World' | Continent,
   scopeCountries: typeof countries,
-  learningStates: readonly { subregionId: typeof countries[number]['subregionId']; countriesLearnedAt?: number; capitalsLearnedAt?: number }[] = [],
+  learningStates: readonly { subregionId: typeof countries[number]['subregionId']; countriesLearnedAt?: number; capitalsLearnedAt?: number; flagsLearnedAt?: number }[] = [],
   attempts: readonly { itemId: string; at: number; ok: boolean; ms: number; evidenceKind: 'recall'; localDate: string }[] = [],
 ) {
-  const recallProgress = deriveRecallProgress({
-    countryIds: scopeCountries.map(country => country.id),
-    skills: ['location-to-country', 'country-to-capital'],
-  }, attempts.map(attempt => ({ attemptType: 'review' as const, ...attempt })))
+  const config = { countryIds: scopeCountries.map(country => country.id), skills: CURRICULUM_RECALL_SKILLS }
+  const history = deriveRecallHistory(config, attempts.map(attempt => ({ attemptType: 'review' as const, ...attempt })))
+  const recallSnapshot = deriveRecallSnapshot(config, history)
+  const recallProgress = recallSnapshot.progress
   const readinessByCountry = createWorldCountriesEstablishedLearningReadinessByCountry(scopeCountries, learningStates, recallProgress)
+  const establishedCountryIds = getWorldCountriesEstablishedCountryIds(scopeCountries, learningStates, recallProgress)
+  const plan = buildWorldCountriesTodayPlan({
+    activeCountries: scopeCountries, recallSnapshot, establishedReadinessByCountry: readinessByCountry, learningStates,
+  })
   const countryProgressById = new Map(scopeCountries.map(country => [
     country.id, deriveCountryProgress(country.id, recallProgress),
   ]))
@@ -42,6 +49,7 @@ function renderProgress(
     scopeCountries.map(country => country.id),
     countryProgressById,
     readinessByCountry,
+    establishedCountryIds,
   )
   const mount = document.createElement('div')
   document.body.append(mount)
@@ -56,6 +64,8 @@ function renderProgress(
       readinessByCountry,
       recallProgress,
       learningStates,
+      establishedCountryIds,
+      recommendationsBySubregion: plan.curriculumRecommendationsBySubregion,
       onBack: vi.fn(),
     }))
   })
@@ -74,7 +84,7 @@ describe('World Countries progress hierarchy', () => {
     expect(mount.textContent).toContain('Not learned')
     expect(mount.textContent).not.toContain('core recall distribution')
     expect(mount.querySelector('[data-testid="world-mastery-summary"]')).not.toBeNull()
-    expect(mount.querySelector('[aria-label="Country recall distribution"]')).not.toBeNull()
+    expect(mount.querySelector('[aria-label="Countries recall distribution"]')).not.toBeNull()
     expect(mount.textContent).not.toContain('Northern Europe')
   })
 
@@ -86,7 +96,7 @@ describe('World Countries progress hierarchy', () => {
     expect(mount.textContent).toContain('Western Europe')
     expect(mount.textContent).toContain('Journey')
     expect(mount.textContent).toContain('Meet the countries')
-    expect(mount.querySelector('[aria-label="Country recall distribution"]')).not.toBeNull()
+    expect(mount.querySelector('[aria-label="Countries recall distribution"]')).not.toBeNull()
     expect(mount.textContent).not.toContain('Africa')
   })
 
@@ -94,10 +104,31 @@ describe('World Countries progress hierarchy', () => {
     const northern = countries.find(country => country.subregionId === 'northern-europe')!
     const mount = renderProgress('Europe', [northern], [{ subregionId: northern.subregionId, countriesLearnedAt: 1, capitalsLearnedAt: 2 }])
 
-    expect(mount.textContent).toContain('Journey · Region learned')
-    expect(mount.textContent).toContain('Mastery · Building')
+    expect(mount.textContent).toContain('Journey · Learn the flags')
+    expect(mount.textContent).toContain('mastery · Building')
     expect(mount.textContent).not.toContain('Put it all together')
     expect(mount.textContent).not.toContain('Master the region')
+  })
+
+  it.each(['World', 'Europe'] as const)('shows Flag establishment and mastery in %s and its geography rows', scope => {
+    const entries = countries.filter(country => country.id === 'NO' || country.id === 'IT')
+    const norway = entries.find(country => country.id === 'NO')!
+    const italy = entries.find(country => country.id === 'IT')!
+    const attempts = [1, 2, 3].map(at => ({
+      itemId: 'world-countries:flag-to-country:IT', at, ok: true, ms: 100, evidenceKind: 'recall' as const, localDate: '2026-08-1' + at,
+    }))
+    const mount = renderProgress(scope, entries, [{ subregionId: norway.subregionId, flagsLearnedAt: 1 }], attempts)
+    const totals = mount.querySelector(`[aria-label="${scope} curriculum progress"] [aria-label="Flags recall distribution"]`)
+    expect(totals?.textContent).toContain('2 established')
+    expect(totals?.textContent).toContain('Mastered 1')
+    const rows = [...mount.querySelectorAll('article')].filter(row =>
+      row.querySelector('h2')?.textContent === (scope === 'World' ? 'Europe' : italy.subregion),
+    )
+    expect(rows).toHaveLength(1)
+    const flags = rows[0]?.querySelector('[aria-label="Flags recall distribution"]')
+    expect(flags?.textContent).toContain(scope === 'World' ? '2 established' : '1 established')
+    expect(flags?.textContent).toContain('Mastered 1')
+    expect(mount.querySelector('[data-testid="world-mastery-summary"]')?.textContent).toContain('0 / 2 Countries fully mastered')
   })
 
   it('keeps in-progress Country recall wording in Progress', () => {
@@ -120,25 +151,33 @@ describe('World Countries progress hierarchy', () => {
     ]
     const mount = renderProgress('Europe', [northern], [{ subregionId: northern.subregionId, countriesLearnedAt: 1, capitalsLearnedAt: 2 }], attempts)
 
-    expect(mount.textContent).toContain('Journey · Region learned')
-    expect(mount.textContent).toContain('Mastery · Mastered')
+    expect(mount.textContent).toContain('Journey · Learn the flags')
+    expect(mount.textContent).toContain('mastery · Mastered')
   })
 
   it('reports each recall ladder against its own Learning layer', () => {
     const northern = countries.find(country => country.subregionId === 'northern-europe')!
     const mount = renderProgress('Europe', [northern], [], [])
-    expect(mount.querySelector('[aria-label="Country recall distribution"]')).not.toBeNull()
-    expect(mount.querySelector('[aria-label="Capital recall distribution"]')).not.toBeNull()
+    expect(mount.querySelector('[aria-label="Countries recall distribution"]')).not.toBeNull()
+    expect(mount.querySelector('[aria-label="Capitals recall distribution"]')).not.toBeNull()
     // Nothing is learned, so neither ladder can claim recall health yet.
     expect(mount.textContent).toContain('Not learned 1')
     expect(mount.textContent).not.toContain('Learned 1')
 
     // Learning the Countries layer moves only the Country ladder off the floor.
     const countriesOnly = renderProgress('Europe', [northern], [{ subregionId: northern.subregionId, countriesLearnedAt: 1 }], [])
-    const countryTrack = countriesOnly.querySelector('[aria-label="Country recall distribution"]')
-    const capitalTrack = countriesOnly.querySelector('[aria-label="Capital recall distribution"]')
+    const countryTrack = countriesOnly.querySelector('[aria-label="Countries recall distribution"]')
+    const capitalTrack = countriesOnly.querySelector('[aria-label="Capitals recall distribution"]')
     expect(countryTrack?.textContent).toContain('Learned 1')
     expect(capitalTrack?.textContent).toContain('Not learned 1')
+  })
+
+  it('counts an independently established Capital layer while preserving the primary readiness headline', () => {
+    const norway = countries.find(country => country.id === 'NO')!
+    const mount = renderProgress('Europe', [norway], [{ subregionId: norway.subregionId, capitalsLearnedAt: 1 }])
+    expect(mount.querySelector('[aria-label="Capitals recall distribution"]')?.textContent).toContain('1 established')
+    expect(mount.querySelector('[data-testid="world-mastery-summary"]')?.textContent).toContain('0 / 1 Countries fully mastered')
+    expect(mount.textContent).toContain('Journey · Meet the countries')
   })
 
   it('headlines the highest reached rung while keeping strict overlap separate', () => {
@@ -163,7 +202,7 @@ describe('World Countries progress hierarchy', () => {
     )
     expect(mount.querySelector('[data-testid="world-mastery-summary"]')?.textContent).toContain('Mastered 50%')
     expect(mount.querySelector('[data-testid="world-mastery-summary"]')?.textContent).toContain('2 / 4 Countries fully mastered')
-    expect(mount.querySelectorAll('[data-recall-track]')).toHaveLength(2 * 2)
-    expect(mount.querySelectorAll('[data-recall-track]')).toHaveLength(4)
+    expect(mount.querySelectorAll('[data-recall-track="flag"]')).toHaveLength(1)
+    expect(mount.querySelectorAll('[data-recall-track]')).toHaveLength(5)
   })
 })

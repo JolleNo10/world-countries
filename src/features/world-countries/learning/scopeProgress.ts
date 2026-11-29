@@ -6,7 +6,7 @@ import type {
   RecallProgress,
 } from './recallProgress'
 import { deriveCountryProgress } from './recallProgress'
-import { isWorldCountriesSkillLearned, type WorldCountriesLearningReadiness } from './learningReadiness'
+import { isWorldCountriesSkillLearned, type WorldCountriesLearningReadiness, type WorldCountriesEstablishedCountryIds } from './learningReadiness'
 import { WORLD_COUNTRIES_SKILL_STATUSES, type WorldCountriesSkillStatus } from './progressPresentation'
 
 export const WORLD_COUNTRIES_COUNTRY_CORE_STATES = [
@@ -28,6 +28,12 @@ export interface WorldCountriesScopeProgress {
   coreMasteryRatio: number
   complete: boolean
   countryStateCounts: Readonly<Record<CountryCoreState, number>>
+  locationToCountryEstablishedCountries: number
+  countryToCapitalEstablishedCountries: number
+  flagToCountryEstablishedCountries: number
+  flagToCountryMasteredCountries: number
+  flagToCountryMasteryRatio: number
+  flagToCountryStateCounts: Readonly<Record<WorldCountriesSkillStatus, number>>
   locationToCountryMasteredCountries: number
   locationToCountryMasteryRatio: number
   countryToCapitalMasteredCountries: number
@@ -66,22 +72,38 @@ export function deriveWorldCountriesScopeProgress(
    * is treated as learned, which overstates a scope the learner has not met.
    */
   readinessByCountry?: ReadonlyMap<CountryId, WorldCountriesLearningReadiness>,
+  establishedCountryIds?: WorldCountriesEstablishedCountryIds,
 ): WorldCountriesScopeProgress {
   const uniqueCountryIds = [...new Set(countryIds)]
   const countryStates = emptyStateCounts()
   const locationToCountryStates = emptyAtomicStateCounts()
   const countryToCapitalStates = emptyAtomicStateCounts()
+  const flagToCountryStates = emptyAtomicStateCounts()
   let completeCountries = 0
   let coreMasteredSkills = 0
   let coreSkillCount = 0
   let locationToCountryMasteredCountries = 0
   let countryToCapitalMasteredCountries = 0
+  let locationToCountryEstablishedCountries = 0
+  let countryToCapitalEstablishedCountries = 0
+  let flagToCountryEstablishedCountries = 0
   let supplementaryMasteredSkills = 0
   let supplementarySkillCount = 0
 
   for (const countryId of uniqueCountryIds) {
     const progress = countryProgress.get(countryId)
     const readiness = readinessByCountry?.get(countryId)
+    const countryEstablished = establishedCountryIds?.countries.has(countryId)
+      ?? (readiness !== undefined && isWorldCountriesSkillLearned('location-to-country', readiness))
+    const capitalEstablished = establishedCountryIds?.capitals.has(countryId)
+      ?? (readiness !== undefined && isWorldCountriesSkillLearned('country-to-capital', readiness))
+    if (countryEstablished) locationToCountryEstablishedCountries++
+    if (capitalEstablished) countryToCapitalEstablishedCountries++
+    const flagEstablished = establishedCountryIds?.flags.has(countryId) ?? false
+    if (flagEstablished) flagToCountryEstablishedCountries++
+    const flagProficiency = progress?.skills.get('flag-to-country')?.proficiency ?? 'learned'
+    flagToCountryStates[flagProficiency === 'learned' && !flagEstablished ? 'NOT_LEARNED' : flagProficiency]++
+
     const skillStatus = (
       skill: 'location-to-country' | 'country-to-capital',
     ): WorldCountriesSkillStatus => (
@@ -120,6 +142,12 @@ export function deriveWorldCountriesScopeProgress(
     coreMasteryRatio: coreSkillCount ? coreMasteredSkills / coreSkillCount : 0,
     complete: totalCountries > 0 && completeCountries === totalCountries,
     countryStateCounts: countryStates,
+    locationToCountryEstablishedCountries,
+    countryToCapitalEstablishedCountries,
+    flagToCountryEstablishedCountries,
+    flagToCountryMasteredCountries: flagToCountryStates.mastered,
+    flagToCountryMasteryRatio: totalCountries ? flagToCountryStates.mastered / totalCountries : 0,
+    flagToCountryStateCounts: flagToCountryStates,
     locationToCountryMasteredCountries,
     locationToCountryMasteryRatio: totalCountries
       ? locationToCountryMasteredCountries / totalCountries
@@ -153,6 +181,7 @@ export function deriveWorldCountriesScopeProgressFromEvidence(
   countryIds: readonly CountryId[],
   itemProgress: RecallProgress,
   readinessByCountry?: ReadonlyMap<CountryId, WorldCountriesLearningReadiness>,
+  establishedCountryIds?: WorldCountriesEstablishedCountryIds,
 ): WorldCountriesScopeProgress {
   const countryProgress = new Map(
     [...new Set(countryIds)].map(countryId => [
@@ -160,7 +189,7 @@ export function deriveWorldCountriesScopeProgressFromEvidence(
       deriveCountryProgress(countryId, itemProgress),
     ]),
   )
-  return deriveWorldCountriesScopeProgress(scopeId, countryIds, countryProgress, readinessByCountry)
+  return deriveWorldCountriesScopeProgress(scopeId, countryIds, countryProgress, readinessByCountry, establishedCountryIds)
 }
 
 /** Derive a scope from canonical Country records supplied by the feature. */
@@ -169,12 +198,14 @@ export function deriveWorldCountriesScopeProgressForCountries(
   scopeCountries: readonly Pick<Country, 'id'>[],
   itemProgress: RecallProgress,
   readinessByCountry?: ReadonlyMap<CountryId, WorldCountriesLearningReadiness>,
+  establishedCountryIds?: WorldCountriesEstablishedCountryIds,
 ): WorldCountriesScopeProgress {
   return deriveWorldCountriesScopeProgressFromEvidence(
     scopeId,
     scopeCountries.map(country => country.id),
     itemProgress,
     readinessByCountry,
+    establishedCountryIds,
   )
 }
 
