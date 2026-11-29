@@ -572,6 +572,47 @@ describe('PWA update lifecycle', () => {
     expect(latest.tryBeginRestore()).toBe(false)
   })
 
+  it('retries registration after timeout and ignores the late first attempt', async () => {
+    vi.useFakeTimers()
+    let finishFirstAttempt!: (value: ServiceWorkerRegistration) => void
+    const staleRegistration = new MockRegistration()
+    const staleObserver = vi.spyOn(staleRegistration, 'addEventListener')
+    const active = activeWorker()
+    registration.active = active.native
+    const currentObserver = vi.spyOn(registration, 'addEventListener')
+    container.getRegistration
+      .mockImplementationOnce(() => new Promise<ServiceWorkerRegistration>(resolve => { finishFirstAttempt = resolve }))
+      .mockResolvedValueOnce(registration as unknown as ServiceWorkerRegistration)
+
+    render({ offlineMode: true })
+    await settle()
+    expect(container.getRegistration).toHaveBeenCalledOnce()
+    let concurrentCheck!: Promise<void>
+    act(() => { concurrentCheck = latest.checkForUpdate() })
+    await settle()
+    expect(container.getRegistration).toHaveBeenCalledOnce()
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); await concurrentCheck })
+    expect(status()).toBe('failed')
+    expect(latest.updateError).toContain('registration timed out')
+    expect(latest.busy).toBe(false)
+
+    await act(async () => { await latest.checkForUpdate() })
+    expect(container.getRegistration).toHaveBeenCalledTimes(2)
+    expect(registration.update).toHaveBeenCalledOnce()
+    expect(status()).toBe('up-to-date')
+
+    const observedUpdateFoundListeners = currentObserver.mock.calls.filter(([type]) => type === 'updatefound').length
+    await act(async () => { finishFirstAttempt(staleRegistration as unknown as ServiceWorkerRegistration); await Promise.resolve() })
+    expect(staleObserver).not.toHaveBeenCalled()
+    expect(currentObserver.mock.calls.filter(([type]) => type === 'updatefound')).toHaveLength(observedUpdateFoundListeners)
+
+    await act(async () => { await latest.checkForUpdate() })
+    expect(container.getRegistration).toHaveBeenCalledTimes(2)
+    expect(registration.update).toHaveBeenCalledTimes(2)
+    expect(staleRegistration.update).not.toHaveBeenCalled()
+  })
+
   it('records late activation without a controller change or an earlier mismatch', async () => {
     vi.useFakeTimers()
     registration.active = activeWorker().native

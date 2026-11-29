@@ -36,6 +36,7 @@ class PwaUpdateCoordinator {
   private listeners = new Set<() => void>()
   private container: ServiceWorkerContainer | null = null
   private registrationPromise: Promise<ServiceWorkerRegistration> | null = null
+  private registrationAttempt = 0
   private registration: ServiceWorkerRegistration | null = null
   private observedWorkers = new Set<ServiceWorker>()
   private runningWorker: ServiceWorker | null = null
@@ -98,20 +99,31 @@ class PwaUpdateCoordinator {
       container.addEventListener('controllerchange', this.reconcileLifecycle)
     }
     if (!this.registrationPromise) {
+      const attempt = ++this.registrationAttempt
       const registration = container.getRegistration('/').then(existing =>
         existing ?? container.register('/sw.js', { scope: '/' }),
       ).then(registration => {
+        if (attempt !== this.registrationAttempt) {
+          throw new UpdateFailure('The service worker registration attempt expired.')
+        }
         this.registration = registration
         registration.addEventListener('updatefound', this.reconcileLifecycle)
         this.reconcileLifecycle()
         return registration
-      }).catch(() => {
-        this.registrationPromise = null
+      })
+      let sharedAttempt!: Promise<ServiceWorkerRegistration>
+      sharedAttempt = this.withTimeout(registration, 'Service worker registration timed out.').catch(error => {
+        if (this.registrationPromise === sharedAttempt) {
+          this.registrationPromise = null
+          // Invalidate the underlying request too: it may complete after this timeout.
+          this.registrationAttempt += 1
+        }
+        if (error instanceof UpdateFailure) throw error
         throw new UpdateFailure('The update service could not start.')
       })
-      this.registrationPromise = registration
+      this.registrationPromise = sharedAttempt
     }
-    return this.withTimeout(this.registrationPromise, 'Service worker registration timed out.')
+    return this.registrationPromise
   }
 
   private reconcileLifecycle = (): void => {
