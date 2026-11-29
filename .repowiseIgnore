@@ -1,0 +1,3 @@
+# Ignore SVG assets
+*.svg
+coverage/
