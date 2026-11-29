@@ -1,5 +1,5 @@
 import type { CountryId } from '@/features/world-countries/data/countries'
-import type { CoreRecallSkill } from '@/features/world-countries/learning/recallTargets'
+import type { CurriculumRecallSkill } from '@/features/world-countries/learning/recallTargets'
 import type { WorldCountriesTodayReviewCandidate } from './todayPlan'
 
 interface RankedCandidate {
@@ -19,7 +19,7 @@ function selectFromTier(
   const remaining = [...candidates]
   const selected: WorldCountriesTodayReviewCandidate[] = []
   const representedCountries = new Set<CountryId>()
-  let previousSkill: CoreRecallSkill | undefined
+  let previousSkill: CurriculumRecallSkill | undefined
   let previousSubregion: WorldCountriesTodayReviewCandidate['country']['subregionId'] | undefined
   let previousContinent: WorldCountriesTodayReviewCandidate['country']['continent'] | undefined
 

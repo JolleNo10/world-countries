@@ -31,9 +31,10 @@ and uses breadcrumb/back context to return to the originating guided hub.
 The product uses the Drill, Learning and Practice activity semantics. The
 Playground offers recorded Drill, fixed non-recording Practice, Quiz as
 non-recording Practice, and ordered Recite with its own outcome contract.
-Guided Review and Strengthen use the existing typed recall/evidence path.
-Learning flows own their milestones. The geographical Journey recommends
-Countries, Capitals and Flags in order within a Subregion. Its focused
+Guided Review and Strengthen record typed recall for Countries, Capitals
+and Flags in mixed blocks. Guided Flag Learning records acquisition
+evidence. Learning flows own their milestones. The geographical Journey
+recommends Countries, Capitals and Flags in order within a Subregion. Its focused
 Journey rail also supports independent Flag Learning. Progress shows all
 three curriculum dimensions alongside the primary Countries and Capitals
 mastery summary.

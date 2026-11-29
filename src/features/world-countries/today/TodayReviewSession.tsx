@@ -1,15 +1,15 @@
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { Country } from '@/features/world-countries/data/countries'
 import { evaluateRecallAnswer } from '@/features/world-countries/learning/recallAnswerEvaluation'
 import { recordCountryRecallAttempt } from '@/features/world-countries/learning/recallProgress'
-import type { RecallSkill } from '@/features/world-countries/learning/recallTargets'
+import { deriveRecallTaskPresentation } from '@/features/world-countries/learning/recallTaskPresentation'
 import { CountryLearningMap } from '@/features/world-countries/learning/CountryLearningMap'
+import { CountryFlag } from '@/features/world-countries/ui/CountryFlag'
 import { TaskDock } from '@/features/world-countries/ui/MapSurface'
-import { WorldCountriesMapActivitySurface, type WorldCountriesActivityTask } from '@/features/world-countries/ui/WorldCountriesActivity'
-import { getWorldCountriesAnswerKind, getWorldCountriesTaskHighlightFill } from '@/features/world-countries/ui/WorldCountriesAnswerSemantics'
+import { WorldCountriesMapActivitySurface, WorldCountriesTaskContext, type WorldCountriesActivityTask } from '@/features/world-countries/ui/WorldCountriesActivity'
+import { getWorldCountriesTaskHighlightFill } from '@/features/world-countries/ui/WorldCountriesAnswerSemantics'
 import {
   WorldCountriesTypedAnswer,
-  type WorldCountriesTypedAnswerEvaluation,
   isWorldCountriesTypedAnswerResolved,
 } from '@/features/world-countries/ui/WorldCountriesTypedAnswer'
 import {
@@ -55,21 +55,34 @@ export function TodayReviewSession({
   onExit: () => void
 }) {
   const [queue, setQueue] = useState<WorldCountriesTodayReviewQueueState>(() => createWorldCountriesTodayReviewQueue(candidates))
-  const [advancing, setAdvancing] = useState(false)
-  const advancingRef = useRef(false)
-  const exitingRef = useRef(false)
-  const latestWriteRef = useRef<Promise<void> | null>(null)
-  const pendingWritesRef = useRef<Promise<void>[]>([])
+  const [exiting, setExiting] = useState(false)
+  const lifecycle = useRef<{
+    status: 'ready' | 'answered' | 'advancing' | 'exiting' | 'closed'
+    cursor: number
+    write: Promise<void> | null
+  }>({ status: 'ready', cursor: 0, write: null })
+  useLayoutEffect(() => {
+    const session = lifecycle.current
+    session.status = 'ready'
+    return () => { session.status = 'closed' }
+  }, [])
   const prompt = getCurrentWorldCountriesTodayReviewPrompt(queue)
 
   if (!prompt) return null
+  const promptKey = String(queue.cursor)
   const { candidate } = prompt
   const country = candidate.country
-  const skill: RecallSkill = candidate.target.skill
-  const answerKind = getWorldCountriesAnswerKind(skill)
+  const skill = candidate.target.skill
+  const presentation = deriveRecallTaskPresentation(skill, country)
+  const { answerKind } = presentation
   const isLocationQuestion = skill === 'location-to-country'
-  const expectedAnswer = isLocationQuestion ? country.country : country.capital
-  const promptLabel = isLocationQuestion ? 'Which country is this?' : `Capital of ${country.country}`
+  const isFlagQuestion = skill === 'flag-to-country'
+  const expectedAnswer = answerKind === 'country' ? country.country : country.capital
+  let cue = presentation.cue
+  switch (skill) {
+    case 'location-to-country': cue = 'Which country is this?'; break
+    case 'country-to-capital': cue = `Capital of ${presentation.cue}`; break
+  }
   const reviewReason = mode === 'consolidation'
     ? 'Weak spot to strengthen'
     : worldCountriesTodayReviewReasonLabel(
@@ -77,10 +90,9 @@ export function TodayReviewSession({
       candidate.schedule.overdueDays,
     )
   const activityTask: WorldCountriesActivityTask = {
-    direction: isLocationQuestion ? 'Location → Country' : 'Country → Capital',
-    cue: promptLabel,
+    ...presentation,
+    cue,
     sessionContext: mode === 'consolidation' ? 'Weak-spot practice' : 'Guided review',
-    answerKind,
     reviewReason,
     progress: {
       label: mode === 'consolidation' ? 'Practice' : 'Review',
@@ -90,16 +102,21 @@ export function TodayReviewSession({
   }
 
   const finishOrAdvance = async (result: 'correct' | 'incorrect' | 'skip') => {
-    if (advancingRef.current || exitingRef.current) return
-    advancingRef.current = true
-    setAdvancing(true)
-    await latestWriteRef.current?.catch(() => undefined)
+    const session = lifecycle.current
+    const expectedStatus = result === 'skip' ? 'ready' : 'answered'
+    if (session.status !== expectedStatus || session.cursor !== queue.cursor) return
+    session.status = 'advancing'
+    // Advancement serializes writes, so only the current prompt can have a pending write.
+    await session.write
+    if (session.status !== 'advancing') return
+
     const nextQueue = submitWorldCountriesTodayReviewPrompt(queue, result)
-    latestWriteRef.current = null
+    session.write = null
+    session.cursor = nextQueue.cursor
+    const complete = isWorldCountriesTodayReviewQueueComplete(nextQueue)
+    session.status = complete ? 'closed' : 'ready'
     setQueue(nextQueue)
-    setAdvancing(false)
-    advancingRef.current = false
-    if (isWorldCountriesTodayReviewQueueComplete(nextQueue)) {
+    if (complete) {
       onDone({
         reviewed: nextQueue.reviewed,
         correctFirstTry: nextQueue.correctFirstTry,
@@ -110,8 +127,13 @@ export function TodayReviewSession({
   }
 
   const exit = async () => {
-    exitingRef.current = true
-    await Promise.all(pendingWritesRef.current)
+    const session = lifecycle.current
+    if (session.status === 'exiting' || session.status === 'closed') return
+    session.status = 'exiting'
+    setExiting(true)
+    await session.write
+    if (session.status !== 'exiting') return
+    session.status = 'closed'
     onExit()
   }
 
@@ -130,7 +152,7 @@ export function TodayReviewSession({
         onExit={() => { void exit() }}
       />
       <WorldCountriesTypedAnswer
-        promptKey={`${country.id}-${skill}-${prompt.kind}`}
+        promptKey={promptKey}
         answerKind={answerKind}
         correctAnswer={expectedAnswer}
         evaluate={answer => evaluateRecallAnswer({
@@ -145,26 +167,49 @@ export function TodayReviewSession({
           incorrectMessage: `The correct answer is ${expectedAnswer}.`,
         })}
         onAnswer={(_answer, evaluation, latencyMs) => {
-          const write = recordCountryRecallAttempt(country.id, skill, {
+          const session = lifecycle.current
+          if (session.status !== 'ready' || session.cursor !== queue.cursor) return
+          session.status = 'answered'
+          session.write = recordCountryRecallAttempt(country.id, skill, {
             at: Date.now(),
             ok: isWorldCountriesTypedAnswerResolved(evaluation.outcome),
             ms: latencyMs,
             evidenceKind: 'recall',
             attemptType: mode === 'consolidation' ? 'strengthen' : 'review',
-          })
-          latestWriteRef.current = write
-          pendingWritesRef.current.push(write)
-          void write.then(() => {
-            pendingWritesRef.current = pendingWritesRef.current.filter(candidate => candidate !== write)
-          }, () => {
-            pendingWritesRef.current = pendingWritesRef.current.filter(candidate => candidate !== write)
-          })
+          }).catch(() => undefined)
         }}
-        onTransition={result => exitingRef.current
-          ? undefined
-          : finishOrAdvance(result.outcome === 'incorrect' ? 'incorrect' : 'correct')}
+        onTransition={result => {
+          if (result.promptKey === promptKey) {
+            return finishOrAdvance(result.outcome === 'incorrect' ? 'incorrect' : 'correct')
+          }
+        }}
       >
         {typed => {
+          const dock = !exiting && (
+            <TaskDock variant="form" answerKind={typed.feedbackActive ? undefined : answerKind}>
+              {typed.input}
+              {typed.isAnswerable && prompt.kind === 'retry' && (
+                <button type="button" onClick={() => { void finishOrAdvance('skip') }} className="rounded-lg border border-zinc-700 px-3 py-2 text-sm font-semibold text-zinc-300 hover:border-cyan-500 hover:text-zinc-100">
+                  Skip for now
+                </button>
+              )}
+            </TaskDock>
+          )
+          if (isFlagQuestion) {
+            return (
+              <div className="space-y-3 animate-fade-in">
+                <WorldCountriesTaskContext task={activityTask} />
+                <div className="relative">
+                  <CountryFlag countryId={country.id} alt="Flag to identify" className="mx-auto h-48 w-full max-w-sm sm:h-64" />
+                  {typed.feedbackOverlay && (
+                    <div className="pointer-events-none absolute inset-0 grid place-items-center p-2">{typed.feedbackOverlay}</div>
+                  )}
+                </div>
+                {dock}
+              </div>
+            )
+          }
+
           const answerResolved = isWorldCountriesTypedAnswerResolved(typed.outcome)
           const map = (
             <div className="relative">
@@ -183,12 +228,6 @@ export function TodayReviewSession({
                   : `Map with ${country.country} highlighted for guided recall`}
               />
             </div>
-          )
-          const dock = (
-            <TaskDock variant="form" answerKind={typed.feedbackActive ? undefined : answerKind}>
-              {typed.input}
-              {typed.isAnswerable && prompt.kind === 'retry' && <button type="button" disabled={advancing} onClick={() => { void finishOrAdvance('skip') }} className="rounded-lg border border-zinc-700 px-3 py-2 text-sm font-semibold text-zinc-300 hover:border-cyan-500 hover:text-zinc-100 disabled:opacity-40">Skip for now</button>}
-            </TaskDock>
           )
           return (
             <WorldCountriesMapActivitySurface

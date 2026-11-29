@@ -4,6 +4,7 @@ import { act, createElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { countries } from '@/features/world-countries/data/countries'
+import type { CurriculumRecallSkill } from '@/features/world-countries/learning/recallTargets'
 import { deriveWorldCountriesReviewSchedule } from '@/features/world-countries/learning/reviewSchedule'
 
 const recordAttemptMock = vi.hoisted(() => vi.fn(() => Promise.resolve()))
@@ -49,7 +50,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function candidate(countryId: string, skill: 'location-to-country' | 'country-to-capital' = 'location-to-country') {
+function candidate(countryId: string, skill: CurriculumRecallSkill = 'location-to-country') {
   const country = countries.find(entry => entry.id === countryId)!
   return {
     country,
@@ -189,5 +190,196 @@ describe('Today review session', () => {
       await Promise.resolve()
     })
     expect(mount.querySelector('[data-world-countries-task-reason]')?.textContent).toContain('Recent mistake')
+  })
+})
+
+function renderSession(candidates: ReturnType<typeof candidate>[], options: {
+  mode?: 'review' | 'consolidation'
+  fuzzyMatching?: boolean
+} = {}) {
+  vi.useFakeTimers({ toFake: ['Date', 'performance', 'setTimeout', 'clearTimeout'] })
+  const mount = document.createElement('div')
+  const railMount = document.createElement('div')
+  document.body.append(mount, railMount)
+  const onDone = vi.fn()
+  const onExit = vi.fn()
+  act(() => {
+    root = createRoot(mount)
+    root.render(createElement(TodayReviewSession, {
+      candidates,
+      activeCountries: candidates.map(entry => entry.country),
+      fuzzyMatching: false,
+      onDone,
+      onExit,
+      ...options,
+    }))
+  })
+  renderRails(railMount)
+  return { mount, railMount, onDone, onExit }
+}
+
+function submitAnswer(mount: HTMLElement, value: string, repeats = 1) {
+  const input = mount.querySelector<HTMLInputElement>('input[aria-label="Recall answer"]')!
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    for (let count = 0; count < repeats; count += 1) {
+      input.form?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    }
+  })
+}
+
+async function elapse(ms: number) {
+  await act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+}
+
+function deferredWrite() {
+  let resolve!: () => void
+  let reject!: (error: Error) => void
+  const promise = new Promise<void>((done, fail) => { resolve = done; reject = fail })
+  recordAttemptMock.mockReturnValueOnce(promise)
+  return { resolve, reject }
+}
+
+function exitButton(railMount: HTMLElement) {
+  return [...railMount.querySelectorAll('button')].find(button => button.textContent === 'Exit Review')!
+}
+
+describe('recorded Flag Review and Strengthen', () => {
+  it('uses a neutral flag cue and accepts a Country alias after non-resolving Capital feedback', async () => {
+    const { mount, railMount, onDone } = renderSession([candidate('GB', 'flag-to-country')])
+    expect(mount.querySelector('img')?.getAttribute('alt')).toBe('Flag to identify')
+    expect(mount.querySelector('input')?.getAttribute('aria-describedby')).toBe('world-countries-task-cue')
+    expect(mount.querySelector('h1')?.textContent).toBe('Which country does this flag belong to?')
+    expect(mount.textContent).toContain('Flag → Country')
+    expect(mount.textContent).not.toContain('United Kingdom')
+    expect(railMount.textContent).not.toContain('United Kingdom')
+    expect(railMount.textContent).toContain('Northern Europe')
+    expect(countryLearningMapMock).not.toHaveBeenCalled()
+
+    submitAnswer(mount, 'London')
+    expect(mount.querySelector('[data-world-answer-outcome="wrong-kind"]')).not.toBeNull()
+    expect(recordAttemptMock).not.toHaveBeenCalled()
+    await elapse(650)
+
+    await elapse(275)
+    submitAnswer(mount, 'UK', 2)
+    expect(mount.querySelector('[data-world-answer-outcome="exact"]')).not.toBeNull()
+    expect(recordAttemptMock).toHaveBeenCalledTimes(1)
+    expect(recordAttemptMock).toHaveBeenCalledWith('GB', 'flag-to-country', {
+      at: Date.now(), ok: true, evidenceKind: 'recall', attemptType: 'review', ms: 925,
+    })
+    await elapse(500)
+    expect(onDone).toHaveBeenCalledTimes(1)
+    expect(onDone).toHaveBeenCalledWith({ reviewed: 1, correctFirstTry: 1, recoveredOnRetry: 0, stillNeedsWork: 0 })
+  })
+
+  it('uses fuzzy Country matching and records Strengthen provenance', () => {
+    const { mount, onDone } = renderSession([candidate('NO', 'flag-to-country')], { mode: 'consolidation', fuzzyMatching: true })
+    submitAnswer(mount, 'Norwy')
+    expect(mount.querySelector('[data-world-answer-outcome="fuzzy"]')).not.toBeNull()
+    expect(mount.textContent).toContain('Spelling: Norway')
+    expect(recordAttemptMock).toHaveBeenCalledTimes(1)
+    expect(recordAttemptMock).toHaveBeenCalledWith('NO', 'flag-to-country', expect.objectContaining({
+      ok: true, evidenceKind: 'recall', attemptType: 'strengthen',
+    }))
+    expect(onDone).not.toHaveBeenCalled()
+  })
+
+  it('switches from map to Flag and back, delays the Flag retry and skips it without writing', async () => {
+    const { mount, onDone } = renderSession([
+      candidate('SE'), candidate('NO', 'flag-to-country'), candidate('FI', 'country-to-capital'), candidate('GB'),
+    ])
+    expect(mount.querySelector('[data-testid="today-map"]')).not.toBeNull()
+    act(() => mount.querySelector<HTMLButtonElement>('[aria-label="Expand map"]')?.click())
+    submitAnswer(mount, 'Sweden')
+    await elapse(500)
+
+    expect(mount.querySelector('[data-testid="today-map"]')).toBeNull()
+    expect(mount.querySelector('[aria-label="Collapse map"]')).toBeNull()
+    expect(mount.querySelector('[data-world-answer-outcome]')).toBeNull()
+    submitAnswer(mount, 'Sweden')
+    expect(mount.textContent).toContain('The correct answer is Norway.')
+    expect(mount.querySelector('img[alt="Flag to identify"]')).not.toBeNull()
+    await elapse(1800)
+
+    expect(mount.querySelector('[data-testid="today-map"]')).not.toBeNull()
+    expect(mount.querySelector('h1')?.textContent).toBe('Capital of Finland')
+    expect(mount.querySelector('[aria-label="Expand map"]')).not.toBeNull()
+    expect(mount.querySelector('[data-world-answer-outcome]')).toBeNull()
+    submitAnswer(mount, 'Helsinki')
+    await elapse(500)
+    submitAnswer(mount, 'United Kingdom')
+    await elapse(500)
+
+    expect(mount.querySelector('img[alt="Flag to identify"]')).not.toBeNull()
+    const skip = [...mount.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Skip for now')!
+    await act(async () => { skip.click(); skip.click() })
+    expect(recordAttemptMock).toHaveBeenCalledTimes(4)
+    expect(recordAttemptMock).toHaveBeenNthCalledWith(2, 'NO', 'flag-to-country', expect.objectContaining({ ok: false }))
+    expect(onDone).toHaveBeenCalledTimes(1)
+    expect(onDone).toHaveBeenCalledWith({ reviewed: 4, correctFirstTry: 3, recoveredOnRetry: 0, stillNeedsWork: 1 })
+  })
+})
+
+describe('recorded Review return lifecycle', () => {
+  it('waits for an accepted write and lets explicit exit win over pending completion', async () => {
+    const { mount, railMount, onDone, onExit } = renderSession([candidate('NO', 'flag-to-country')])
+    const write = deferredWrite()
+    submitAnswer(mount, 'Norway', 2)
+    await elapse(500)
+    act(() => { exitButton(railMount).click(); exitButton(railMount).click() })
+    expect(onDone).not.toHaveBeenCalled()
+    expect(onExit).not.toHaveBeenCalled()
+    expect(mount.querySelector('input')).toBeNull()
+
+    await act(async () => write.resolve())
+    expect(recordAttemptMock).toHaveBeenCalledTimes(1)
+    expect(onDone).not.toHaveBeenCalled()
+    expect(onExit).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['completion', 'exit'])('ignores pending %s after unmount', async action => {
+    const { mount, railMount, onDone, onExit } = renderSession([candidate('NO', 'flag-to-country')])
+    const write = deferredWrite()
+    submitAnswer(mount, 'Norway')
+    await elapse(500)
+    if (action === 'exit') act(() => exitButton(railMount).click())
+    act(() => root?.unmount())
+    root = null
+    await act(async () => write.resolve())
+    expect(onDone).not.toHaveBeenCalled()
+    expect(onExit).not.toHaveBeenCalled()
+  })
+
+  it('can exit after a failed write', async () => {
+    const { mount, railMount, onDone, onExit } = renderSession([candidate('NO', 'flag-to-country')])
+    const write = deferredWrite()
+    submitAnswer(mount, 'Norway')
+    await elapse(500)
+    act(() => exitButton(railMount).click())
+    await act(async () => write.reject(new Error('Storage unavailable')))
+    expect(onExit).toHaveBeenCalledTimes(1)
+    expect(onDone).not.toHaveBeenCalled()
+  })
+
+  it('rejects submission once exit starts, even before the unanswered prompt is removed', async () => {
+    const { mount, railMount, onDone, onExit } = renderSession([candidate('NO', 'flag-to-country')])
+    await act(async () => {
+      exitButton(railMount).click()
+      submitAnswer(mount, 'Norway')
+    })
+    expect(onExit).toHaveBeenCalledTimes(1)
+    expect(onDone).not.toHaveBeenCalled()
+    expect(recordAttemptMock).not.toHaveBeenCalled()
+  })
+
+  it('ignores an obsolete exit action after completion has published', async () => {
+    const { mount, railMount, onDone, onExit } = renderSession([candidate('NO', 'flag-to-country')])
+    submitAnswer(mount, 'Norway')
+    await elapse(500)
+    await act(async () => exitButton(railMount).click())
+    expect(onDone).toHaveBeenCalledTimes(1)
+    expect(onExit).not.toHaveBeenCalled()
   })
 })

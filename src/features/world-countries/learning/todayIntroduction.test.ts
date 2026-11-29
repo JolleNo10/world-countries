@@ -27,3 +27,17 @@ describe('World Countries Today introduction', () => {
     expect(introductions.get('world-countries:country-to-capital:NO')?.introduced).toBe(false)
   })
 })
+
+it('accepts finite Flag milestones and keeps attempt precedence', () => {
+  const entries = [{ id: 'NO', subregionId: 'northern-europe' }] as const
+  const itemId = 'world-countries:flag-to-country:NO'
+  const history = deriveRecallHistory({ countryIds: ['NO'], skills: ['flag-to-country'] }, [
+    { itemId, at: 11, ok: true, ms: 100, evidenceKind: 'recall', attemptType: 'learning' },
+  ])
+  expect(deriveWorldCountriesIntroducedness(entries, history, [
+    { subregionId: 'northern-europe', flagsLearnedAt: 10 },
+  ]).get(itemId)).toMatchObject({ source: 'attempt', milestoneAt: 10 })
+  expect(deriveWorldCountriesIntroducedness(entries, new Map(), [
+    { subregionId: 'northern-europe', flagsLearnedAt: Infinity },
+  ]).get(itemId)).toMatchObject({ introduced: false, source: 'none', milestoneAt: null })
+})

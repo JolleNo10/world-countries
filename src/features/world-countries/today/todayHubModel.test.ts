@@ -5,7 +5,7 @@ import type { SubregionId } from '@/features/world-countries/data/subregions'
 import { deriveRecallHistory } from '@/features/world-countries/learning/recallHistory'
 import { deriveRecallSnapshot } from '@/features/world-countries/learning/recallProgress'
 import { deriveWorldCountriesReadinessByCountryFromEstablishment, getWorldCountriesEstablishedCountryIds } from '@/features/world-countries/learning/learningReadiness'
-import { CORE_RECALL_SKILLS, recallTargetIdFor } from '@/features/world-countries/learning/recallTargets'
+import { CURRICULUM_RECALL_SKILLS, recallTargetIdFor } from '@/features/world-countries/learning/recallTargets'
 import { deriveTodayFocus, deriveTodayHubActions } from './todayHubModel'
 import { buildWorldCountriesTodayPlan, type WorldCountriesTodayPlan } from './todayPlan'
 
@@ -18,7 +18,7 @@ function planFor(
   learningStates: NonNullable<Parameters<typeof buildWorldCountriesTodayPlan>[0]['learningStates']> = [],
   attempts: readonly AttemptEntry[] = [],
 ) {
-  const config = { countryIds: entries.map(country => country.id), skills: CORE_RECALL_SKILLS }
+  const config = { countryIds: entries.map(country => country.id), skills: CURRICULUM_RECALL_SKILLS }
   const recallSnapshot = deriveRecallSnapshot(config, deriveRecallHistory(config, attempts))
   const establishedCountryIds = getWorldCountriesEstablishedCountryIds(entries, learningStates, recallSnapshot.progress)
   const establishedReadinessByCountry = deriveWorldCountriesReadinessByCountryFromEstablishment(entries, establishedCountryIds)
@@ -119,11 +119,24 @@ describe('Today Hub action priority', () => {
     expect(actions.otherActions.map(action => action.id)).toEqual(['strengthen', 'playground'])
   })
 
-  it('offers Strengthen when Journey is absent', () => {
-    const plan = planFor([norway], [{ subregionId: norway.subregionId, countriesLearnedAt: 1, capitalsLearnedAt: 1, flagsLearnedAt: 1 }])
+  it('offers Strengthen when Journey is absent and fewer than three targets are due', () => {
+    const plan = planFor([norway], [{
+      subregionId: norway.subregionId,
+      countriesLearnedAt: 1,
+      capitalsLearnedAt: 1,
+      flagsLearnedAt: now - 5 * 60_000,
+    }])
+    expect(plan.dueCount).toBe(2)
+    expect(plan.consolidationCandidates).toHaveLength(3)
     const actions = actionsFor(plan)
     expect(actions.recommended.id).toBe('strengthen')
     expect(actions.otherActions.map(action => action.id)).toEqual(['playground'])
+  })
+
+  it('offers scheduled Review when Flag recall is the third due target', () => {
+    const plan = planFor([norway], [{ subregionId: norway.subregionId, countriesLearnedAt: 1, capitalsLearnedAt: 1, flagsLearnedAt: 1 }])
+    expect(actionsFor(plan).recommended).toMatchObject({ id: 'review', title: 'Review 3 now' })
+    expect(plan.dueCountryCount).toBe(1)
   })
 
   it('offers scoped Drill for a selected completed region and caught-up Playground otherwise', () => {

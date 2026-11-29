@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { countries } from '@/features/world-countries/data/countries'
 import { deriveWorldCountriesReviewSchedule } from '@/features/world-countries/learning/reviewSchedule'
-import type { CoreRecallSkill } from '@/features/world-countries/learning/recallTargets'
+import type { CurriculumRecallSkill } from '@/features/world-countries/learning/recallTargets'
 import {
   interleaveWorldCountriesTodayReviewCandidates,
 } from './reviewInterleaving'
@@ -9,7 +9,7 @@ import type { WorldCountriesTodayReviewCandidate } from './todayPlan'
 
 function candidate(
   countryId: string,
-  skill: CoreRecallSkill = 'location-to-country',
+  skill: CurriculumRecallSkill = 'location-to-country',
   tier: 1 | 2 | 3 = 1,
 ): WorldCountriesTodayReviewCandidate {
   const country = countries.find(entry => entry.id === countryId)!
@@ -34,9 +34,9 @@ describe('World Countries Today review interleaving', () => {
   it('consumes a complete higher-priority tier before entering a lower one', () => {
     const input = [
       candidate('NO', 'location-to-country', 1),
-      candidate('SE', 'country-to-capital', 1),
-      candidate('FI', 'location-to-country', 1),
-      ...['KE', 'GH', 'JP', 'TH', 'AU', 'BR', 'CA'].map(countryId => candidate(countryId, 'location-to-country', 2)),
+      candidate('SE', 'location-to-country', 1),
+      candidate('FI', 'flag-to-country', 1),
+      ...['KE', 'GH', 'JP', 'TH', 'AU', 'BR', 'CA'].map(countryId => candidate(countryId, 'country-to-capital', 2)),
     ]
 
     const queue = interleaveWorldCountriesTodayReviewCandidates(input, 8, () => 0)
@@ -68,17 +68,19 @@ describe('World Countries Today review interleaving', () => {
     const queue = interleaveWorldCountriesTodayReviewCandidates([
       candidate('NO', 'location-to-country'),
       candidate('SE', 'location-to-country'),
-      candidate('FI', 'country-to-capital'),
+      candidate('FI', 'flag-to-country'),
+      candidate('GB', 'country-to-capital'),
     ], 8, () => 0)
 
-    expect(queue.map(entry => entry.country.id)).toEqual(['NO', 'FI', 'SE'])
+    expect(queue.map(entry => entry.country.id)).toEqual(['NO', 'FI', 'SE', 'GB'])
+    expect(new Set(queue.map(entry => entry.target.skill)).size).toBe(3)
   })
 
   it('prefers a different Subregion after skill alternatives tie', () => {
     const queue = interleaveWorldCountriesTodayReviewCandidates([
       candidate('NO'),
       candidate('SE'),
-      candidate('DE'),
+      candidate('DE', 'flag-to-country'),
     ], 8, () => 0)
 
     expect(queue.map(entry => entry.country.id)).toEqual(['NO', 'DE', 'SE'])

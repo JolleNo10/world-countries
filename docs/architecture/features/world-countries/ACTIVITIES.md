@@ -44,8 +44,9 @@ Random versus ordered Drill scheduling is separate from authored order.
 ## Drill and Practice
 
 Recorded Drill has exactly Countries + Capitals, Countries and Capitals.
-Only Location → Country and Country → Capital write Drill evidence. In
-Countries + Capitals, each answered step writes its own atomic skill record.
+Only Location → Country and Country → Capital write Drill evidence.
+Recorded Flag performance is available through guided Review and Strengthen.
+In Countries + Capitals, each answered step writes its own atomic skill record.
 Recording Shape → Country or Capital → Country as peer Drill modes would
 misrepresent progress toward the core finish line. Active Drill hides progress
 treatments during recall and restores them in feedback.

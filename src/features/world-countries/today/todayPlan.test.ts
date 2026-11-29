@@ -3,7 +3,7 @@ import { countries, type Country } from '@/features/world-countries/data/countri
 import { deriveRecallHistory, type RecallHistory } from '@/features/world-countries/learning/recallHistory'
 import type { AttemptEntry } from '@/core/learning'
 import { deriveRecallProgress, deriveRecallSnapshot } from '@/features/world-countries/learning/recallProgress'
-import { recallTargetIdFor, CURRICULUM_RECALL_SKILLS, type CoreRecallSkill, type CurriculumRecallSkill } from '@/features/world-countries/learning/recallTargets'
+import { recallTargetIdFor, CURRICULUM_RECALL_SKILLS, type CurriculumRecallSkill } from '@/features/world-countries/learning/recallTargets'
 import { buildWorldCountriesTodayPlan, type WorldCountriesTodayPlanInput } from './todayPlan'
 import { deriveWorldCountriesReadinessByCountryFromEstablishment, getWorldCountriesEstablishedCountryIds } from '@/features/world-countries/learning/learningReadiness'
 
@@ -120,7 +120,7 @@ function countryLayerLearningStatesFor(
   }))
 }
 
-function candidateId(candidate: { target: { countryId: Country['id']; skill: CoreRecallSkill } }): string {
+function candidateId(candidate: { target: { countryId: Country['id']; skill: CurriculumRecallSkill } }): string {
   return recallTargetIdFor(candidate.target.countryId, candidate.target.skill)
 }
 
@@ -1335,7 +1335,7 @@ describe('Flag curriculum recommendations', () => {
     expect(plan.curriculumRecommendationsBySubregion.get(africa.subregionId)?.track).toBe('countries')
   })
 
-  it('uses shared historical Flag mastery for establishment and leaves Review and pressure unchanged', () => {
+  it('uses shared historical Flag mastery for establishment and includes lapsed Flags in Review and pressure', () => {
     const entries = [europe]
     const learningStates = [{ subregionId, countriesLearnedAt: 1, capitalsLearnedAt: 2 }]
     const flagAttempts = [10, 11, 12, 13].map((day, index) => ({
@@ -1349,9 +1349,138 @@ describe('Flag curriculum recommendations', () => {
     expect(base.curriculumRecommendation?.track).toBe('flags')
     expect(withFlags.curriculumComplete).toBe(true)
     expect(withFlags.curriculumRecommendation).toBeNull()
-    expect(withFlags.dueCandidates).toEqual(base.dueCandidates)
-    expect(withFlags.consolidationCandidates).toEqual(base.consolidationCandidates)
-    expect(withFlags.consolidationPressure).toEqual(base.consolidationPressure)
+    expect(withFlags.dueCandidates[0]).toMatchObject({
+      target: { skill: 'flag-to-country' },
+      schedule: { priorityTier: 1, reason: 'latest-failure', difficulty: 'lapse' },
+    })
+    expect(withFlags.consolidationCandidates).toHaveLength(base.consolidationCandidates.length + 1)
+    expect(withFlags.consolidationPressure.establishedNonMasteredTargetCount).toBe(3)
     expect(withFlags.scopeComplete).toBe(base.scopeComplete)
+    expect(withFlags.incompleteCountryCount).toBe(base.incompleteCountryCount)
+    expect(withFlags.incompleteSubregionLabels).toEqual(base.incompleteSubregionLabels)
+  })
+})
+
+describe('recorded Flag performance planning', () => {
+  const activeCountries = ['NO', 'SE', 'FI'].map(id => countries.find(country => country.id === id)!)
+  const [norway, sweden] = activeCountries
+  const subregionId = norway.subregionId
+  const day = 24 * 60 * 60 * 1000
+  const flagsLearnedAt = TEST_NOW - 2 * day
+  const learningStates = [{ subregionId, flagsLearnedAt }]
+  const baseInput = { activeCountries, now: TEST_NOW, localDate: TEST_LOCAL_DATE }
+  const itemId = recallTargetIdFor(norway.id, 'flag-to-country')
+  const acquisition = {
+    itemId, at: TEST_NOW - day, ok: true, ms: 120, evidenceKind: 'recall',
+    attemptType: 'learning', localDate: TEST_PREVIOUS_LOCAL_DATE,
+  } as const
+
+  it('schedules milestone-only Flags without granting Country or Capital eligibility', () => {
+    const plan = planForHistory({
+      ...baseInput,
+      learningStates: [{ ...learningStates[0], capitalsLearnedAt: flagsLearnedAt }],
+      history: new Map(),
+    })
+    expect(plan.dueCount).toBe(3)
+    expect(plan.dueCountryCount).toBe(3)
+    expect(plan.reviewOpportunity?.kind).toBe('review')
+    expect(plan.dueCandidates.map(candidate => candidate.target.skill)).toEqual(Array(3).fill('flag-to-country'))
+    expect(plan.dueCandidates[0]?.schedule).toMatchObject({
+      priorityTier: 3, nextDueAt: flagsLearnedAt + day, latestAttemptAt: null,
+    })
+    expect(plan.introductions.get(itemId)).toMatchObject({ source: 'milestone', milestoneAt: flagsLearnedAt })
+    expect(plan.consolidationPressure.establishedNonMasteredTargetCount).toBe(3)
+    expect(plan.curriculumRecommendation?.track).toBe('countries')
+    expect(plan.incompleteCountryCount).toBe(3)
+    expect(plan.scopeComplete).toBe(false)
+  })
+
+  it('uses acquisition to introduce Flags and seed spacing without establishing the layer or earning mastery', () => {
+    const history = deriveTestHistory({ countryIds: ['NO'], skills: ['flag-to-country'] }, [acquisition])
+    const unestablished = planForHistory({ ...baseInput, history })
+    const established = planForHistory({ ...baseInput, learningStates, history })
+
+    expect(unestablished.introductions.get(itemId)).toMatchObject({ source: 'attempt', milestoneAt: null })
+    expect(unestablished.dueCandidates).toEqual([])
+    expect(unestablished.consolidationCandidates).toEqual([])
+    expect(unestablished.consolidationPressure.establishedNonMasteredTargetCount).toBe(0)
+    expect(established.introductions.get(itemId)).toMatchObject({ source: 'attempt', milestoneAt: flagsLearnedAt })
+    const candidate = established.dueCandidates.find(entry => entry.country.id === norway.id)
+    expect(candidate?.schedule).toMatchObject({ qualifyingRecallDates: [TEST_PREVIOUS_LOCAL_DATE], intervalDays: 1 })
+    expect(deriveRecallSnapshot({ countryIds: ['NO'], skills: ['flag-to-country'] }, history).progress.get(itemId))
+      .toMatchObject({ proficiency: 'learned', mastered: false })
+  })
+
+  it('uses the newer Flag activity for cooldown and gives same-day qualifying recall consolidation rest', () => {
+    const performance = {
+      ...acquisition, ok: true, attemptType: 'strengthen', localDate: TEST_LOCAL_DATE, at: TEST_NOW - 5 * 60 * 1000,
+    } as const
+    const history = deriveTestHistory({ countryIds: ['NO'], skills: ['flag-to-country'] }, [performance])
+    const rested = planForHistory({ ...baseInput, learningStates, history })
+    expect(rested.consolidationCandidates.map(candidate => candidate.country.id)).not.toContain(norway.id)
+    expect(rested.consolidationPressure).toMatchObject({ fragileTargetCount: 3, eligibleFragileTargetCount: 2 })
+
+    const fail = { ...performance, ok: false }
+    for (const [milestoneAt, attemptAt] of [[TEST_NOW - 1, fail.at], [flagsLearnedAt, TEST_NOW - 1]]) {
+      const cooled = planForHistory({
+        ...baseInput,
+        learningStates: [{ subregionId, flagsLearnedAt: milestoneAt }],
+        history: deriveTestHistory({ countryIds: ['NO'], skills: ['flag-to-country'] }, [{ ...fail, at: attemptAt }]),
+      })
+      expect(cooled.dueCandidates.map(candidate => candidate.country.id)).not.toContain(norway.id)
+      expect(cooled.consolidationCandidates.map(candidate => candidate.country.id)).not.toContain(norway.id)
+      expect(cooled.consolidationPressure.establishedNonMasteredTargetCount).toBe(3)
+    }
+  })
+
+  it('ranks all three skills in one bounded block and counts Flags toward high pressure', () => {
+    const entries = countries.slice(0, 6)
+    const plan = planForHistory({
+      ...baseInput,
+      activeCountries: entries,
+      learningStates: establishedLearningStatesFor(entries, flagsLearnedAt).map(state => ({ ...state, flagsLearnedAt })),
+      history: historyFor([{
+        itemId: recallTargetIdFor(entries[0].id, 'flag-to-country'),
+        at: TEST_NOW - day, ok: false, evidenceKind: 'recall', localDate: TEST_PREVIOUS_LOCAL_DATE,
+      }], entries.map(country => country.id)),
+    })
+    expect(plan.dueCount).toBe(18)
+    expect(plan.dueCountryCount).toBe(6)
+    expect(plan.reviewQueue).toHaveLength(8)
+    expect(plan.consolidationQueue).toHaveLength(8)
+    expect(plan.dueCandidates.slice(0, 3).map(candidate => candidate.target.skill))
+      .toEqual(['flag-to-country', 'location-to-country', 'country-to-capital'])
+    expect(plan.reviewQueue[0]?.schedule.priorityTier).toBe(1)
+    expect(plan.consolidationPressure).toMatchObject({ eligibleFragileTargetCount: 18, isHigh: true })
+  })
+
+  it('prefers unfinished primary recall, then uses geographic order for unfinished Flag mastery', () => {
+    const germany = countries.find(country => country.id === 'DE')!
+    const entries = [norway, germany]
+    const milestones = establishedLearningStatesFor(entries, flagsLearnedAt).map(state => ({ ...state, flagsLearnedAt }))
+    const history = new Map(completeCoreHistory([norway.id, germany.id]))
+    const failedFlagId = recallTargetIdFor(germany.id, 'flag-to-country')
+    history.set(failedFlagId, [{
+      itemId: failedFlagId, at: TEST_NOW - day, ok: false, ms: 120, localDate: TEST_PREVIOUS_LOCAL_DATE, evidenceKind: 'recall', attemptType: 'review',
+    }])
+
+    const completePrimary = planForHistory({ ...baseInput, activeCountries: entries, learningStates: milestones, history })
+    expect(completePrimary.dueCandidates[0]?.country.id).toBe(germany.id)
+    expect(completePrimary.plannerFocusSubregionId).toBe(norway.subregionId)
+    expect(completePrimary).toMatchObject({ curriculumComplete: true, scopeComplete: true, incompleteCountryCount: 0, incompleteSubregionLabels: [] })
+
+    history.delete(recallTargetIdFor(germany.id, 'country-to-capital'))
+    const incompletePrimary = planForHistory({ ...baseInput, activeCountries: entries, learningStates: milestones, history })
+    expect(incompletePrimary.plannerFocusSubregionId).toBe(germany.subregionId)
+  })
+
+  it('excludes a currently mastered Flag from Strengthen and pressure', () => {
+    const history = historyFor(['2026-08-10', '2026-08-11', '2026-08-12'].map((localDate, index) => ({
+      itemId, at: index + 1, ok: true, evidenceKind: 'recall', localDate,
+    })))
+    const plan = planForHistory({ ...baseInput, learningStates, history })
+    expect(plan.consolidationCandidates.map(candidate => candidate.country.id)).toContain(sweden.id)
+    expect(plan.consolidationCandidates.map(candidate => candidate.country.id)).not.toContain(norway.id)
+    expect(plan.consolidationPressure.establishedNonMasteredTargetCount).toBe(2)
   })
 })

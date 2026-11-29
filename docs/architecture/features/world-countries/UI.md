@@ -85,9 +85,9 @@ label describes the answer separately from visual placeholder text. Enter,
 Check and native submit share one deduplicated path and reject blank answers.
 
 Exact, fuzzy, incorrect and revealed feedback use the shared centered
-map-relative overlay. The dock owns answer entry and answerable-state
-actions, including workflow-owned Review delayed-retry Skip and Recite
-Reveal / Skip. Exact feedback lasts **500 ms**. Incorrect and revealed
+overlay over the active map or artwork. The dock owns answer entry and
+answerable-state actions, including workflow-owned Review delayed-retry Skip
+and Recite Reveal / Skip. Exact feedback lasts **500 ms**. Incorrect and revealed
 feedback lasts **1800 ms**. Resolved prompts advance after the relevant
 dwell without a generic Continue/Next action. [Recite](ACTIVITIES.md#recite)
 retains its incorrect-answer retry exception.
@@ -136,6 +136,11 @@ presentation supplies neutral flag cues and attaches the same feedback over
 the artwork. Before submission the Country answer is absent from labels,
 headings and rails. Recreating typed answer handling in Flag presentation
 would duplicate remediation, latency and evidence behavior.
+
+Today Review and Strengthen use the same typed-answer lifecycle for map
+and Flag cues in one block. Flag prompts show neutral artwork and keep
+geographic scope in the Today rails. Feedback overlays the flag. The map
+surface and its layout registration unmount when the next cue is a flag.
 
 ## Source anchors
 

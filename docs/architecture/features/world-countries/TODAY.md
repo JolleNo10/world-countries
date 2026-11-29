@@ -33,17 +33,18 @@ return lifecycle.
 
 ## Review and Strengthen
 
-- Only core skills with their corresponding established Learning layer are
-  eligible. Introduction by successful evidence helps curriculum planning
-  but is insufficient to qualify for Review or consolidation. Consolidation
-  uses established, non-mastered eligible targets and the guided typed free
-  recall and evidence path. Established layers, rather than a separate
-  introduction predicate, provide the eligibility gate.
+- Review and Strengthen draw from one mixed curriculum queue and record
+  typed recall as performance evidence. Location → Country requires Country
+  readiness. Country → Capital requires combined Country and Capital
+  readiness. Flag → Country requires the independent Flag layer.
+  Introduction informs Journey planning. Eligibility comes from the
+  established layers, and the shared consolidation policy selects eligible,
+  non-mastered targets across all three skills.
 - At least three due targets qualify a scheduled Review opportunity. When
   below that threshold, the planner can offer bounded Strengthen from
-  unfinished core recall. Curriculum is independently derived. All due work
-  remains visible to urgency/count derivation, while the launch block has at
-  most eight candidates.
+  unfinished curriculum recall. Curriculum is independently derived. All
+  due work remains visible to urgency/count derivation, while the launch
+  block has at most eight candidates.
 - Priority is latest failure, then missing successful typed recall, then
   scheduled or overdue review. Within a tier, prefer unseen Countries and
   different Continents, Subregions and skills. Where several candidates
@@ -59,6 +60,8 @@ return lifecycle.
   from the last Strengthen block would disagree with reload and remount.
   The active Review queue owns delayed retry. Plans, blocks, retries and
   checkpoints are transient. Blocks never auto-chain or start another mode.
+  Completion and exit wait for accepted evidence writes before Today
+  refreshes the hub and Progress from retained evidence.
 
 ## Hub focus and action priority
 
@@ -69,9 +72,10 @@ is unestablished. Take the first applicable recommendation in effective
 order. Explicit valid geographic selection wins over planner focus. The same focus drives
 rail selection, Journey context, map outline and local Learning launch.
 World Home associates that Subregion with its Continent row. Ignore or clear
-selection when it leaves the active scope. If curriculum is complete, the
-first incomplete core-recall Subregion can orient recall without appearing
-as unfinished Journey. Review block order never selects geography.
+selection when it leaves the active scope. If curriculum is complete, focus
+follows the first Subregion with unfinished primary recall, then the first
+with unfinished Flag recall. Both fallbacks use effective geographic order.
+Queue order has no role in geographic focus.
 
 The Next Step hub chooses in this order:
 

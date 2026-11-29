@@ -1,10 +1,11 @@
 import type { Attempt } from '@/core/learning'
-import type { Country, CountryId } from '@/features/world-countries/data/countries'
+import type { Country } from '@/features/world-countries/data/countries'
 import type { SubregionLearningState } from './subregionLearningState'
 import {
   recallTargetIdFor,
-  CORE_RECALL_SKILLS,
-  type CoreRecallSkill,
+  CURRICULUM_RECALL_SKILLS,
+  isCurriculumRecallSkill,
+  type CurriculumRecallSkill,
   type RecallTarget,
 } from './recallTargets'
 
@@ -17,26 +18,28 @@ export interface WorldCountriesTargetIntroduction {
   milestoneAt: number | null
 }
 
-function milestoneFieldForSkill(skill: CoreRecallSkill): keyof SubregionLearningState {
-  return skill === 'location-to-country' ? 'countriesLearnedAt' : 'capitalsLearnedAt'
-}
+const milestoneFieldForSkill = {
+  'location-to-country': 'countriesLearnedAt',
+  'country-to-capital': 'capitalsLearnedAt',
+  'flag-to-country': 'flagsLearnedAt',
+} as const satisfies Record<CurriculumRecallSkill, keyof SubregionLearningState>
 
 function validMilestoneAt(
   state: SubregionLearningState | undefined,
-  skill: CoreRecallSkill,
+  skill: CurriculumRecallSkill,
 ): number | null {
-  const value = state?.[milestoneFieldForSkill(skill)]
+  const value = state?.[milestoneFieldForSkill[skill]]
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-/** Derive planner-only introduction for one core target. */
+/** Derive planner-only introduction for one recall target. */
 export function deriveWorldCountriesTargetIntroduction(
   target: RecallTarget,
   history: readonly Attempt[],
   learningState?: SubregionLearningState,
 ): WorldCountriesTargetIntroduction {
   const successfulAttempt = history.some(attempt => attempt.ok === true)
-  const milestoneAt = target.skill === 'location-to-country' || target.skill === 'country-to-capital'
+  const milestoneAt = isCurriculumRecallSkill(target.skill)
     ? validMilestoneAt(learningState, target.skill)
     : null
 
@@ -48,7 +51,7 @@ export function deriveWorldCountriesTargetIntroduction(
   }
 }
 
-/** Derive introduction for every active core Country target. */
+/** Derive introduction for every active curriculum target. */
 export function deriveWorldCountriesIntroducedness(
   activeCountries: readonly Pick<Country, 'id' | 'subregionId'>[],
   history: ReadonlyMap<string, readonly Attempt[]>,
@@ -58,8 +61,8 @@ export function deriveWorldCountriesIntroducedness(
   const result = new Map<string, WorldCountriesTargetIntroduction>()
 
   for (const country of activeCountries) {
-    for (const skill of CORE_RECALL_SKILLS) {
-      const target = { countryId: country.id as CountryId, skill }
+    for (const skill of CURRICULUM_RECALL_SKILLS) {
+      const target = { countryId: country.id, skill }
       const itemId = recallTargetIdFor(country.id, skill)
       result.set(itemId, deriveWorldCountriesTargetIntroduction(
         target,

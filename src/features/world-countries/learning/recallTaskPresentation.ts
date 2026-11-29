@@ -1,4 +1,5 @@
 import type { Country } from '@/features/world-countries/data/countries'
+import { getRecallSkillLabel } from './recallLabels'
 import type { RecallSkill } from './recallTargets'
 import { getWorldCountriesAnswerKind, type WorldCountriesAnswerKind } from '@/features/world-countries/ui/WorldCountriesAnswerSemantics'
 
@@ -13,37 +14,15 @@ export function deriveRecallTaskPresentation(
   skill: RecallSkill,
   country: Country,
 ): WorldCountriesRecallTaskPresentation {
-  const answerKind = getWorldCountriesAnswerKind(skill)
+  const presentation = {
+    direction: getRecallSkillLabel(skill),
+    answerKind: getWorldCountriesAnswerKind(skill),
+  }
   switch (skill) {
-    case 'location-to-country':
-      return {
-        direction: 'Location → Country',
-        cue: 'Name the highlighted country',
-        answerKind,
-      }
-    case 'country-to-capital':
-      return {
-        direction: 'Country → Capital',
-        cue: country.country,
-        answerKind,
-      }
-    case 'capital-to-country':
-      return {
-        direction: 'Capital → Country',
-        cue: country.capital,
-        answerKind,
-      }
-    case 'flag-to-country':
-      return {
-        direction: 'Flag → Country',
-        cue: 'Which country does this flag belong to?',
-        answerKind,
-      }
-    case 'shape-to-country':
-      return {
-        direction: 'Shape → Country',
-        cue: 'Name this country',
-        answerKind,
-      }
+    case 'location-to-country': return { ...presentation, cue: 'Name the highlighted country' }
+    case 'country-to-capital': return { ...presentation, cue: country.country }
+    case 'capital-to-country': return { ...presentation, cue: country.capital }
+    case 'flag-to-country': return { ...presentation, cue: 'Which country does this flag belong to?' }
+    case 'shape-to-country': return { ...presentation, cue: 'Name this country' }
   }
 }

@@ -35,7 +35,10 @@ types would misstate their provenance.
   establish the Learned floor and supplies no mastery dates. Learning
   evidence is excluded when calculating performance proficiency and lapses.
 - `review`, `strengthen` and `drill` are performance evidence and can
-  advance a target independently of guided Learning.
+  advance a target independently of guided Learning. Flag → Country
+  receives recorded performance evidence from Review and Strengthen.
+  Its atomic proficiency uses the same evaluator as the two primary
+  skills. Primary mastery still counts Countries and Capitals.
 - Without explicit Learning provenance, the first legacy effective-local-day
   cluster is acquisition-equivalent for core skills. Later clusters use
   performance interpretation. Once explicit Learning exists, all Legacy,
@@ -107,9 +110,10 @@ or historical mastery of its curriculum skill for **every** active Country
 in the Subregion. Capitals can be established independently, while combined
 primary readiness is Country-first. Today derives that readiness from the
 same projection it supplies to planning, Journey and Progress. Country
-establishment unlocks the Capital recommendation, and combined readiness
-gates core Review. Introduction, partial practice and incidental work on
-another skill are insufficient. Historical qualification sets no milestone.
+establishment unlocks the Capital recommendation and Location → Country
+Review. Combined readiness gates Country → Capital Review. Introduction,
+partial practice and incidental work on another skill are insufficient.
+Historical qualification sets no milestone.
 Later failures change current proficiency and Review urgency while curriculum
 remains established. Drill setup has a separate display-only Countries readiness
 bridge when all active Countries have current Location → Country
@@ -150,8 +154,9 @@ headline. Drill setup centers scope and launch rather than a mastery summary.
 Flag establishment is independent. The applicable `flagsLearnedAt`
 milestone or historical Flag mastery for every active Country in the
 Subregion establishes that layer. Historical establishment writes no
-milestone. Flags have no prerequisite layer. All-curriculum completion
-requires all three established layers. The primary Country-and-Capital
+milestone. Flag Review and Strengthen use this independent layer as their
+eligibility gate. All-curriculum completion requires all three established
+layers. The primary Country-and-Capital
 readiness, mastery and status map retain their own completion rules.
 
 Scope progress counts established Flag Countries from the applicable

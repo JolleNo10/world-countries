@@ -15,7 +15,8 @@ import {
 import {
   recallTargetIdFor,
   CORE_RECALL_SKILLS,
-  type CoreRecallSkill,
+  CURRICULUM_RECALL_SKILLS,
+  type CurriculumRecallSkill,
 } from '@/features/world-countries/learning/recallTargets'
 import type { RecallProficiency } from '@/features/world-countries/learning/recallMastery'
 import type { RecallProgress, RecallSnapshot } from '@/features/world-countries/learning/recallProgress'
@@ -31,7 +32,7 @@ const WORLD_COUNTRIES_TODAY_MIN_ACTIVITY_AGE_MS = 5 * 60 * 1000
 const WORLD_COUNTRIES_TODAY_HIGH_CONSOLIDATION_MIN_FRAGILE_TARGETS = 16
 
 export interface WorldCountriesTodayReviewCandidate {
-  target: { countryId: CountryId; skill: CoreRecallSkill }
+  target: { countryId: CountryId; skill: CurriculumRecallSkill }
   country: Country
   schedule: WorldCountriesReviewSchedule
   purpose?: 'review' | 'consolidation'
@@ -97,8 +98,8 @@ export interface WorldCountriesTodayPlanInput {
   localDate?: string
 }
 
-function skillIndex(skill: CoreRecallSkill): number {
-  return CORE_RECALL_SKILLS.indexOf(skill)
+function skillIndex(skill: CurriculumRecallSkill): number {
+  return CURRICULUM_RECALL_SKILLS.indexOf(skill)
 }
 
 function orderedActiveCountries(
@@ -116,14 +117,12 @@ function orderedActiveCountries(
 
 function createCandidate(
   country: Country,
-  skill: CoreRecallSkill,
+  skill: CurriculumRecallSkill,
   history: RecallHistory,
-  reviewEligible: boolean,
   milestoneAt: number | null,
   options: Pick<WorldCountriesTodayPlanInput, 'now' | 'localDate'>,
-): WorldCountriesTodayReviewCandidate | null {
+): WorldCountriesTodayReviewCandidate {
   const itemId = recallTargetIdFor(country.id, skill)
-  if (!reviewEligible) return null
   const schedule = deriveWorldCountriesReviewSchedule(history.get(itemId) ?? [], {
     now: options.now,
     localDate: options.localDate,
@@ -132,13 +131,16 @@ function createCandidate(
   return { target: { countryId: country.id, skill }, country, schedule }
 }
 
-function isTargetEstablishedForReadiness(
-  skill: CoreRecallSkill,
+function isEligibleCurriculumTarget(
+  skill: CurriculumRecallSkill,
   readiness: WorldCountriesLearningReadiness,
+  flagEstablished: boolean,
 ): boolean {
-  return skill === 'location-to-country'
-    ? readiness !== 'NOT_LEARNED'
-    : readiness === 'COUNTRIES_AND_CAPITALS_LEARNED'
+  switch (skill) {
+    case 'location-to-country': return readiness !== 'NOT_LEARNED'
+    case 'country-to-capital': return readiness === 'COUNTRIES_AND_CAPITALS_LEARNED'
+    case 'flag-to-country': return flagEstablished
+  }
 }
 
 function createsConsolidationPressure(proficiency: RecallProficiency): boolean {
@@ -161,30 +163,24 @@ function hasMinimumActivityAge(
 }
 
 function deriveConsolidationPressure({
-  countries,
-  establishedReadinessByCountry,
+  eligibleCandidates,
   progressByTarget,
   consolidationCandidates,
 }: {
-  countries: readonly Country[]
-  establishedReadinessByCountry: ReadonlyMap<CountryId, WorldCountriesLearningReadiness>
+  eligibleCandidates: readonly WorldCountriesTodayReviewCandidate[]
   progressByTarget: RecallProgress
   consolidationCandidates: readonly WorldCountriesTodayReviewCandidate[]
 }): WorldCountriesTodayConsolidationPressure {
   let establishedNonMasteredTargetCount = 0
   let fragileTargetCount = 0
 
-  for (const country of countries) {
-    const readiness = establishedReadinessByCountry.get(country.id) ?? 'NOT_LEARNED'
-    for (const skill of CORE_RECALL_SKILLS) {
-      if (!isTargetEstablishedForReadiness(skill, readiness)) continue
-      const progress = progressByTarget.get(recallTargetIdFor(country.id, skill))
-      if (!progress || progress.mastered) continue
+  for (const { target: { countryId, skill } } of eligibleCandidates) {
+    const progress = progressByTarget.get(recallTargetIdFor(countryId, skill))
+    if (!progress || progress.mastered) continue
 
-      establishedNonMasteredTargetCount += 1
-      if (createsConsolidationPressure(progress.proficiency)) {
-        fragileTargetCount += 1
-      }
+    establishedNonMasteredTargetCount += 1
+    if (createsConsolidationPressure(progress.proficiency)) {
+      fragileTargetCount += 1
     }
   }
 
@@ -317,6 +313,7 @@ function deriveCurriculumRecommendations({
   establishedReadinessByCountry,
   establishedCountryIds,
   incompleteCountries,
+  progressByTarget,
   preferredJourneyContinent,
 }: {
   countriesInOrder: readonly Country[]
@@ -325,6 +322,7 @@ function deriveCurriculumRecommendations({
   establishedReadinessByCountry: ReadonlyMap<CountryId, WorldCountriesLearningReadiness>
   establishedCountryIds: WorldCountriesEstablishedCountryIds
   incompleteCountries: ReadonlySet<CountryId>
+  progressByTarget: RecallProgress
   preferredJourneyContinent?: ContinentId | null
 }): {
   curriculumRecommendation: WorldCountriesTodayLearningRecommendation | null
@@ -351,6 +349,9 @@ function deriveCurriculumRecommendations({
   const curriculumRecommendation = preferredCurriculumRecommendation ?? ordinaryCurriculumRecommendation
   const plannerFocusSubregionId = curriculumRecommendation?.subregionId
     ?? subregionIds.find(subregionId => countriesBySubregion.get(subregionId)?.some(country => incompleteCountries.has(country.id)))
+    ?? subregionIds.find(subregionId => countriesBySubregion.get(subregionId)?.some(country =>
+      !progressByTarget.get(recallTargetIdFor(country.id, 'flag-to-country'))?.mastered,
+    ))
     ?? null
   return { curriculumRecommendation, plannerFocusSubregionId, curriculumRecommendationsBySubregion }
 }
@@ -375,6 +376,7 @@ export function buildWorldCountriesTodayPlan(
     input.learningStates,
   )
   const countryOrder = new Map(effectiveCountries.map((country, index) => [country.id, index]))
+  const eligibleCandidates: WorldCountriesTodayReviewCandidate[] = []
   const dueCandidates: WorldCountriesTodayReviewCandidate[] = []
   const consolidationCandidates: WorldCountriesTodayReviewCandidate[] = []
   const incompleteCountries = new Set(
@@ -386,13 +388,14 @@ export function buildWorldCountriesTodayPlan(
   const establishedReadinessByCountry = input.establishedReadinessByCountry
 
   for (const country of effectiveCountries) {
-    for (const skill of CORE_RECALL_SKILLS) {
+    const readiness = establishedReadinessByCountry.get(country.id) ?? 'NOT_LEARNED'
+    const flagEstablished = input.establishedCountryIds.flags.has(country.id)
+    for (const skill of CURRICULUM_RECALL_SKILLS) {
+      if (!isEligibleCurriculumTarget(skill, readiness, flagEstablished)) continue
       const itemId = recallTargetIdFor(country.id, skill)
-      const readiness = establishedReadinessByCountry.get(country.id) ?? 'NOT_LEARNED'
-      const reviewEligible = isTargetEstablishedForReadiness(skill, readiness)
       const milestoneAt = introductions.get(itemId)?.milestoneAt ?? null
-      const candidate = createCandidate(country, skill, history, reviewEligible, milestoneAt, temporalOptions)
-      if (!candidate) continue
+      const candidate = createCandidate(country, skill, history, milestoneAt, temporalOptions)
+      eligibleCandidates.push(candidate)
       if (!hasMinimumActivityAge(candidate.schedule, milestoneAt, now)) continue
       if (candidate.schedule.due) dueCandidates.push({ ...candidate, purpose: 'review' })
       const recalledSuccessfullyToday = candidate.schedule.qualifyingRecallDates.includes(localDate)
@@ -419,12 +422,12 @@ export function buildWorldCountriesTodayPlan(
     subregionIds,
     establishedReadinessByCountry,
     incompleteCountries,
+    progressByTarget,
     establishedCountryIds: input.establishedCountryIds,
     preferredJourneyContinent: input.preferredJourneyContinent,
   })
   const consolidationPressure = deriveConsolidationPressure({
-    countries: effectiveCountries,
-    establishedReadinessByCountry,
+    eligibleCandidates,
     progressByTarget,
     consolidationCandidates,
   })

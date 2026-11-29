@@ -323,3 +323,15 @@ Extracting the shared Journey confirmation path initially left it reading
 the hub's recommendation from its closure. Typecheck caught the nullable
 value. Use the recommendation passed by the caller so a focused rail and
 the hub both confirm the action the learner selected.
+
+# Review return during a pending attempt
+
+Review checked exit before waiting for the last attempt write. An explicit
+exit during that wait could publish alongside completion. Check the same
+session state after the write and close the session before publishing either
+return. Invalidate it on unmount.
+
+The Flag lapse integration fixture initially expected one delayed retry after
+three consecutive misses. The queue counts already inserted retries as
+intervening prompts. Exercise the pending retries through the shared queue
+when checking completion after consecutive misses.
