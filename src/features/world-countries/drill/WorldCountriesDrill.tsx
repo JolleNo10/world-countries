@@ -16,7 +16,9 @@ import { DrillSession } from './DrillSession'
 import { DrillSetup } from './DrillSetup'
 import type { WorldCountriesDrillMode } from './drillModes'
 import type { WorldCountriesDrillOrder } from './drillOrder'
-import { getCountriesForDrillSelectionInEffectiveOrder, normalizeDrillSelection, selectAllDrillSubregions, type DrillSelectionMetadata, type WorldCountriesDrillSelection } from './drillSelection'
+import type { WorldCountriesDrillInitialScope } from '../WorldCountriesDrillScope'
+export type { WorldCountriesDrillInitialScope } from '../WorldCountriesDrillScope'
+import { getCountriesForDrillSelectionInEffectiveOrder, getAllDrillSubregionIds, normalizeDrillSelection, selectAllDrillSubregions, type DrillSelectionMetadata, type WorldCountriesDrillSelection } from './drillSelection'
 import { toggleWorldScope } from '@/features/world-countries/geography/subregionScope'
 import {
   createDrillSession,
@@ -54,12 +56,10 @@ type ActiveDrillRun = {
   answers: DrillAnswerRecord[]
 }
 
-export type WorldCountriesDrillInitialScope =
-  | { kind: 'world' }
-  | { kind: 'subregion'; subregionId: SubregionId }
+
 
 /** Coordinator for shared geography setup, recorded Drill, and non-recording Practice. */
-export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { kind: 'drill' }, initialScope, onOpenPlayground }: { answerMode: AnswerMode; onExit?: () => void; initialActivity?: WorldCountriesSetupActivity; initialScope?: WorldCountriesDrillInitialScope; onOpenPlayground?: () => void }) {
+export function WorldCountriesDrill({ answerMode, onExit, returnLabel = 'Back to guided home', initialActivity = { kind: 'drill' }, initialScope }: { answerMode: AnswerMode; onExit?: () => void; returnLabel?: string; initialActivity?: WorldCountriesSetupActivity; initialScope?: WorldCountriesDrillInitialScope }) {
   const { settings } = useSettings()
   const activeCountries = useCountryPopulation()
   const geographyRevision = useWorldCountriesGeographyRevision()
@@ -72,6 +72,9 @@ export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { ki
     const loaded = loadDrillPreferences()
     if (initialScope?.kind === 'world') {
       return { ...loaded, subregionIds: selectAllDrillSubregions(activeCountries, selectionMetadata).subregionIds }
+    }
+    if (initialScope?.kind === 'continent') {
+      return { ...loaded, subregionIds: getAllDrillSubregionIds(initialScope.continent, activeCountries, selectionMetadata) }
     }
     return initialScope?.kind === 'subregion'
       ? { ...loaded, subregionIds: [initialScope.subregionId] }
@@ -90,7 +93,7 @@ export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { ki
   const [practiceInteraction, setPracticeInteraction] = useState<WorldCountriesPracticeInteraction>(
     () => initialActivity.kind === 'practice' ? getDefaultPracticeInteraction(initialActivity.mode) : 'recall',
   )
-  const [setupContinent, setSetupContinent] = useState<Continent | null>(() => initialScope?.kind === 'subregion' ? getSubregionDefinition(initialScope.subregionId).continent : null)
+  const [setupContinent, setSetupContinent] = useState<Continent | null>(() => initialScope?.kind === 'continent' ? initialScope.continent : initialScope?.kind === 'subregion' ? getSubregionDefinition(initialScope.subregionId).continent : null)
   const [hoveredGroupId, setHoveredGroupId] = useState<string | null>(null)
   const [activeRun, setActiveRun] = useState<ActiveDrillRun | null>(null)
   const launchGeneration = useRef(0)
@@ -332,7 +335,14 @@ export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { ki
     }
   }, [settleAcceptedWrites])
 
-  const exitToSetup = useCallback((expectedRunId: number) => {
+  const returnToSetup = useCallback(() => {
+    launchGeneration.current += 1
+    activeRunRef.current = null
+    setActiveRun(null)
+    setPhase('setup')
+    setHoveredGroupId(null)
+  }, [])
+  const exitActiveRun = useCallback((expectedRunId: number) => {
     const run = activeRunRef.current
     if (!run || run.runId !== expectedRunId || launchGeneration.current !== expectedRunId || !isDrillSessionCompatible(run.session, activeCountriesRef.current)) return
     const exitGeneration = ++launchGeneration.current
@@ -344,12 +354,9 @@ export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { ki
         navigateExternally(onExit)
         return
       }
-      setActiveRun(null)
-      setPhase('setup')
-      setSetupContinent(null)
-      setHoveredGroupId(null)
+      returnToSetup()
     })
-  }, [navigateExternally, onExit, settleAcceptedWrites])
+  }, [navigateExternally, onExit, returnToSetup, settleAcceptedWrites])
 
   const selectContinent = useCallback((continent: Continent) => {
     launchGeneration.current += 1
@@ -380,14 +387,14 @@ export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { ki
   const handleOrderChange = useCallback((order: WorldCountriesDrillOrder) => updatePreferences({ ...preferences, order }), [preferences, updatePreferences])
   if ((phase === 'recall' || phase === 'practice') && activeRun && activeRunRef.current?.runId === activeRun.runId && launchGeneration.current === activeRun.runId && activeRunMatchesPopulation) {
     if (activeRun.activity === 'practice') {
-      return <PracticeSession answerMode={answerMode} fuzzyMatching={settings.worldCountriesFuzzyAnswerMatching} state={activeRun.session} interaction={activeRun.interaction} learningStates={learningStates} proficiencySelection={effectiveProficiencySelection} selection={activeRun.selection} scopeLabel={activeRun.scopeLabel} entries={sessionEntries} activeCountries={activeCountries} onAnswer={record => answerPractice(record, activeRun.runId)} onContinue={correct => continuePractice(correct, activeRun.runId)} onExit={() => exitToSetup(activeRun.runId)} />
+      return <PracticeSession answerMode={answerMode} fuzzyMatching={settings.worldCountriesFuzzyAnswerMatching} state={activeRun.session} interaction={activeRun.interaction} learningStates={learningStates} proficiencySelection={effectiveProficiencySelection} selection={activeRun.selection} scopeLabel={activeRun.scopeLabel} entries={sessionEntries} activeCountries={activeCountries} onAnswer={record => answerPractice(record, activeRun.runId)} onContinue={correct => continuePractice(correct, activeRun.runId)} onExit={() => exitActiveRun(activeRun.runId)} />
     }
-    return <DrillSession answerMode={answerMode} fuzzyMatching={settings.worldCountriesFuzzyAnswerMatching} state={activeRun.session} selection={activeRun.selection} scopeLabel={activeRun.scopeLabel} entries={sessionEntries} proficiencySelection={effectiveProficiencySelection} onAnswer={record => answer(record, activeRun.runId)} onContinueStep={(correct, stepKey) => continueSession(correct, activeRun.runId, stepKey)} onExit={() => exitToSetup(activeRun.runId)} />
+    return <DrillSession answerMode={answerMode} fuzzyMatching={settings.worldCountriesFuzzyAnswerMatching} state={activeRun.session} selection={activeRun.selection} scopeLabel={activeRun.scopeLabel} entries={sessionEntries} proficiencySelection={effectiveProficiencySelection} onAnswer={record => answer(record, activeRun.runId)} onContinueStep={(correct, stepKey) => continueSession(correct, activeRun.runId, stepKey)} onExit={() => exitActiveRun(activeRun.runId)} />
   }
 
   if (phase === 'results' && activeRun && activeRunRef.current?.runId === activeRun.runId && launchGeneration.current === activeRun.runId) {
-    if (activeRun.activity === 'practice') return <PracticeResults scopeCountries={sessionEntries} answers={activeRun.answers} onAgain={restart} onChangeSetup={() => exitToSetup(activeRun.runId)} />
-    return <DrillResults mode={activeRun.session.mode} scopeCountries={sessionEntries} answers={activeRun.answers} retryFailedCountryCount={retryFailedCountryIds.length} onRetryFailedCountries={retryFailedCountries} onAgain={restart} onChangeSetup={() => exitToSetup(activeRun.runId)} />
+    if (activeRun.activity === 'practice') return <PracticeResults scopeCountries={sessionEntries} answers={activeRun.answers} onAgain={restart} onChangeSetup={returnToSetup} />
+    return <DrillResults mode={activeRun.session.mode} scopeCountries={sessionEntries} answers={activeRun.answers} retryFailedCountryCount={retryFailedCountryIds.length} onRetryFailedCountries={retryFailedCountries} onAgain={restart} onChangeSetup={returnToSetup} />
   }
 
   return <DrillSetup
@@ -413,7 +420,7 @@ export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { ki
     onStart={initialActivity.kind === 'drill' ? startDrill : startPractice}
     onWorld={goToWorld}
     onExit={onExit ? () => navigateExternally(onExit) : undefined}
-    onOpenPlayground={onOpenPlayground ? () => navigateExternally(onOpenPlayground) : undefined}
+    returnLabel={returnLabel}
     onSelectContinent={selectContinent}
     onToggleWorld={toggleWorld}
     selectionMetadata={selectionMetadata}

@@ -21,17 +21,9 @@ changes, follow the routing in [SYSTEM.md](../SYSTEM.md).
 
 ## Product and composition
 
-World Countries opens on map-centered **Home**, the stable guided root.
-The World map and mastery context support a map-attached **Next Step** hub.
-The **Continent hub** is a transient guided view of the same composition over
-a Continent population. **Progress** is a derived supporting view entered from
-the geography rail. **Playground** selects a freeform activity before setup
-and uses breadcrumb/back context to return to the originating guided hub.
+World Countries opens on map-centered **Home**, the stable guided root. The World map and mastery context support a map-attached **Next Step** hub, and the **Continent hub** is the same guided Home destination over a Continent population. **Progress** remains a derived supporting view entered from the geography rail.
 
-The product uses the Drill, Learning and Practice activity semantics. The
-Playground offers recorded Drill, including typed Flag recall, fixed
-non-recording Practice, Quiz as non-recording Practice, and ordered Recite
-with its own outcome contract.
+The feature has three product destinations. **Home** owns guided learning, Review, Strengthen, Journey, Progress and recorded Custom Drill. **Playground** is an independent landing page for the transitional non-recording Practice modes and Recite. **Quiz** opens directly into the existing finite scored Quiz setup. The compact primary navigation is owned by `WorldCountries.tsx`, uses the existing PageLayout header slot on destination screens only, preserves the originating World/Continent hub, and is absent during active sessions. A router, generic activity registry and app-level navigation seam were rejected because the destination hierarchy and workflow boundaries remain feature-owned. The shared `WorldCountriesDrillInitialScope` contract lives at the feature root so Today can launch contextual Drill without importing sibling workflow internals or duplicating the scope type.
 Guided Review and Strengthen record typed recall for Countries, Capitals
 and Flags in mixed blocks. Guided Flag Learning records acquisition
 evidence. Learning flows own their milestones. The geographical Journey

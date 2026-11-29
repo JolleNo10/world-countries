@@ -10,10 +10,7 @@ and proficiency meanings.
 App PageLayout owns layout geometry and responsive presentation. World
 Countries workflows own semantic rail slots. Standard map activity uses
 the left rail for geographic context and the right rail for workflow status
-and tools. The center carries the map, immediate cue and interaction. World
-Countries publishes no `useLayoutHeader` content. Local titles and
-navigation replace the duplicated app-level feature header, which repeated
-titles and navigation and shifted common map placement between screens.
+and tools. The center carries the map, immediate cue and interaction. On the Home/Continent hub, Playground landing page and Quiz setup, World Countries publishes compact product navigation through `useLayoutHeader` and the existing PageLayout header slot. It carries only Home, Playground and Quiz destination choices and an accessible current state. Active Learning, Review, Progress, Drill, Practice, Recite and Quiz session/result views do not publish it; workflow titles, breadcrumbs and active-session chrome remain owned by their existing surfaces. A feature-owned slot was retained instead of restoring a duplicate app-level header or adding a router, so navigation does not alter PageLayout geometry or workflow ownership.
 
 Active Drill, Practice, Recite, Today Review and map-backed Learning use
 one feature-local task/activity presentation seam. Workflows provide direction

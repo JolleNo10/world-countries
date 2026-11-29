@@ -99,7 +99,7 @@ describe('Today Hub action priority', () => {
       detail: '10 items due \u00b7 next review 8',
       tone: 'review',
     })
-    expect(actions.otherActions.map(action => action.id)).toEqual(['journey', 'playground'])
+    expect(actions.otherActions.map(action => action.id)).toEqual(['journey', 'drill'])
   })
 
   it('puts high consolidation pressure ahead of Journey and uses the full available count in the detail', () => {
@@ -110,13 +110,13 @@ describe('Today Hub action priority', () => {
       detail: '16 items available to strengthen \u00b7 next practice 8',
       tone: 'strengthen',
     })
-    expect(actions.otherActions.map(action => action.id)).toEqual(['journey', 'playground'])
+    expect(actions.otherActions.map(action => action.id)).toEqual(['journey', 'drill'])
   })
 
   it('puts Journey ahead of ordinary consolidation', () => {
     const actions = actionsFor(withRecallWork(2, 0))
     expect(actions.recommended.id).toBe('journey')
-    expect(actions.otherActions.map(action => action.id)).toEqual(['strengthen', 'playground'])
+    expect(actions.otherActions.map(action => action.id)).toEqual(['strengthen', 'drill'])
   })
 
   it('offers Strengthen when Journey is absent and fewer than three targets are due', () => {
@@ -130,7 +130,7 @@ describe('Today Hub action priority', () => {
     expect(plan.consolidationCandidates).toHaveLength(3)
     const actions = actionsFor(plan)
     expect(actions.recommended.id).toBe('strengthen')
-    expect(actions.otherActions.map(action => action.id)).toEqual(['playground'])
+    expect(actions.otherActions.map(action => action.id)).toEqual(['drill'])
   })
 
   it('offers scheduled Review when Flag recall is the third due target', () => {
@@ -139,14 +139,14 @@ describe('Today Hub action priority', () => {
     expect(plan.dueCountryCount).toBe(1)
   })
 
-  it('offers scoped Drill for a selected completed region and caught-up Playground otherwise', () => {
+  it('offers scoped Drill for a selected completed region and caught-up Custom Drill otherwise', () => {
     const plan = planFor([norway], [{ subregionId: norway.subregionId, countriesLearnedAt: now, capitalsLearnedAt: now, flagsLearnedAt: now }])
     expect(actionsFor(plan, norway.subregionId)).toEqual({
-      recommended: { id: 'drill', title: 'Drill Northern Europe', detail: 'Focus your drill on this region', tone: 'playground' },
+      recommended: { id: 'drill', title: 'Drill Northern Europe', detail: 'Focus your drill on this region', tone: 'drill' },
       otherActions: [],
     })
     expect(actionsFor(plan)).toEqual({
-      recommended: { id: 'playground', title: 'Playground', detail: "Learning complete \u00b7 You're caught up for now", tone: 'playground' },
+      recommended: { id: 'drill', title: 'Custom Drill', detail: "Learning complete \u00b7 You're caught up for now", tone: 'drill' },
       otherActions: [],
     })
   })

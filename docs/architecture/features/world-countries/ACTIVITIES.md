@@ -1,4 +1,4 @@
-# World Countries Playground activities
+# World Countries activities
 
 Start with the [feature overview](../WORLD_COUNTRIES.md). See [Geography](GEOGRAPHY.md)
 for scope and order, [Learning](LEARNING.md) for skill and proficiency meanings,
@@ -6,15 +6,19 @@ and [UI](UI.md) for shared answer handling.
 
 ## Setup and launch
 
-Playground selects the activity before setup. `WorldCountriesDrill` coordinates
-recorded Drill and fixed non-recording Practice setup, active runs and results.
-Practice owns its execution. Drill setup and active recall are separate phases.
+Home owns recorded Drill entry from its Next Step hub and learned-Subregion shortcuts. Playground is a separate destination for the non-recording Practice modes and Recite; it selects the activity before setup. Quiz is a separate destination that opens directly into its existing finite scored setup. `WorldCountries.tsx` supplies the feature-owned navigation and keeps the originating World or Continent context for destination returns; active sessions do not publish that navigation.
 
-The shared Geography selection rail uses stable World-wide Subregion IDs.
-The open Continent is transient navigation. World rows derive unchecked,
-mixed or checked state from selected Subregions. The World rail and summary
-own selection, and the World map navigates. Drill remembers its configured
-selection under the [persistence contract](../../PERSISTENCE.md#stable-identities).
+`WorldCountriesDrill` coordinates recorded Drill and fixed non-recording Practice
+setup, active runs and results. Practice owns its execution. Drill setup and
+active recall are separate phases. Contextual Drill entry accepts World,
+Continent or Subregion scope. World and Continent entry initializes every active
+Subregion in that scope; an explicit Subregion initializes only that Subregion.
+This initial membership and visible setup breadth stay aligned, remain editable,
+and do not overwrite saved Drill mode or order preferences. `Change setup` for
+Drill, Practice and Quiz stays within the local setup; explicit exit returns to
+the owning Home or Playground destination. Accepted recorded Drill writes still
+settle before an external destination transition.
+
 Recite setup remains transient.
 
 Geography and proficiency are mutually exclusive **launch sources**. One

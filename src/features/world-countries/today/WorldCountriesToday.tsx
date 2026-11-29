@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AnswerMode } from '@/core/types'
 import { useSettings } from '@/app/settings/SettingsContext'
 import type { Continent, Country } from '@/features/world-countries/data/countries'
@@ -28,16 +28,10 @@ import { deriveTodayFocus, deriveTodayHubActions, getJourneyActionLabel, type To
 import { useTodayScopeData } from './useTodayScopeData'
 import { useTodayActivity, type LearningRun } from './useTodayActivity'
 import { useTodayContinentCompletion } from './useTodayContinentCompletion'
+import type { WorldCountriesDrillInitialScope } from '@/features/world-countries/WorldCountriesDrillScope'
 
 export type WorldCountriesTodayNavigation =
-  | {
-      area: 'drill'
-      scope:
-        | { kind: 'world' }
-        | { kind: 'subregion'; subregionId: SubregionId }
-    }
-  | { area: 'recite' }
-  | { area: 'play' }
+  | { area: 'drill'; scope: WorldCountriesDrillInitialScope }
 
 function isCurrentLearningRecommendation(
   run: LearningRun,
@@ -86,6 +80,7 @@ function createCompletionHandoff({
 export function WorldCountriesToday({
   answerMode: _answerMode,
   onNavigate,
+  navigation,
   continent = null,
   worldJourneyContinent = null,
   onSelectContinent,
@@ -94,6 +89,7 @@ export function WorldCountriesToday({
 }: {
   answerMode: AnswerMode
   onNavigate: (navigation: WorldCountriesTodayNavigation) => void
+  navigation?: ReactNode
   continent?: Continent | null
   worldJourneyContinent?: Continent | null
   onSelectContinent?: (continent: Continent, worldJourneyContinent: Continent | null) => void
@@ -490,16 +486,17 @@ export function WorldCountriesToday({
         return { ...action, onAction: startReview }
       case 'journey':
         return { ...action, onAction: startJourney }
-      case 'playground':
-        return { ...action, onAction: () => onNavigate({ area: 'play' }) }
       case 'drill':
         return {
           ...action,
-          onAction: () => {
-            if (selectedCompletedSubregionId) {
-              onNavigate({ area: 'drill', scope: { kind: 'subregion', subregionId: selectedCompletedSubregionId } })
-            }
-          },
+          onAction: () => onNavigate({
+            area: 'drill',
+            scope: selectedCompletedSubregionId
+              ? { kind: 'subregion', subregionId: selectedCompletedSubregionId }
+              : continent
+                ? { kind: 'continent', continent }
+                : { kind: 'world' },
+          }),
         }
     }
   }
@@ -509,6 +506,7 @@ export function WorldCountriesToday({
   }
   return (
     <>
+      {navigation}
       {journeySwitchPrompt && (
         <JourneyContinentSwitchDialog
           currentContinent={journeySwitchPrompt.currentContinent}

@@ -31,7 +31,6 @@ vi.mock('./DrillSetup', () => ({
       } }, 'Select weak'),
       createElement('button', { type: 'button', 'data-testid': 'start-practice', onClick: () => (props.onStart as () => void)() }, 'Start Practice'),
       createElement('button', { type: 'button', 'data-testid': 'setup-exit', onClick: () => (props.onExit as (() => void) | undefined)?.() }, 'Exit setup'),
-      createElement('button', { type: 'button', 'data-testid': 'setup-playground', onClick: () => (props.onOpenPlayground as (() => void) | undefined)?.() }, 'Open Playground'),
     )
   },
 }))
@@ -331,32 +330,6 @@ describe('WorldCountriesDrill activity integration', () => {
     expect(onExit).toHaveBeenCalledOnce()
   })
 
-  it('waits for setup Playground navigation requested during a pending exit', async () => {
-    const deferred = createDeferred<void>()
-    const onExit = vi.fn()
-    const onOpenPlayground = vi.fn()
-    recordCountryRecallAttemptMock.mockReturnValueOnce(deferred.promise)
-    localStorage.setItem('world-countries-drill-preferences', JSON.stringify({ subregionIds: ['northern-europe'], mode: 'flags', order: 'ordered' }))
-    const mount = renderActivity([retryCountries[0]], { kind: 'drill' }, onExit)
-    act(() => mount.querySelector<HTMLButtonElement>('[data-testid="start-drill"]')!.click())
-    const props = drillSessionProps.current as { state: DrillSessionState; onAnswer: (record: DrillAnswerRecord) => void; onExit: () => void }
-    const step = getCurrentDrillStep(props.state)!
-    act(() => props.onAnswer({ countryId: step.countryId, skill: step.skill, answer: 'Norway', correct: true, at: 1, ms: 100 }))
-    act(() => props.onExit())
-    act(() => root!.render(createElement(SettingsProvider, null,
-      createElement(CountryPopulationProvider, {
-        countries: [retryCountries[0]],
-        children: createElement(WorldCountriesDrill, { answerMode: 'typing', onExit, onOpenPlayground }),
-      }),
-    )))
-
-    act(() => mount.querySelector<HTMLButtonElement>('[data-testid="setup-playground"]')!.click())
-    expect(onExit).not.toHaveBeenCalled()
-    expect(onOpenPlayground).not.toHaveBeenCalled()
-    await act(async () => { deferred.resolve(); await deferred.promise })
-    expect(onExit).not.toHaveBeenCalled()
-    expect(onOpenPlayground).toHaveBeenCalledOnce()
-  })
 
   it('waits for setup navigation after incompatible population invalidation', async () => {
     const deferred = createDeferred<void>()
@@ -476,6 +449,21 @@ describe('WorldCountriesDrill activity integration', () => {
     expect(drillSetupProps.current?.mode).toBe('capitals')
     expect(drillSetupProps.current?.order).toBe('ordered')
     expect(drillSessionProps.current).toBeNull()
+  })
+
+  it('opens Continent setup with every active Subregion while retaining saved Drill preferences', () => {
+    localStorage.setItem('world-countries-drill-preferences', JSON.stringify({
+      subregionIds: ['northern-europe'], mode: 'capitals', order: 'ordered',
+    }))
+
+    renderDrill({ initialScope: { kind: 'continent', continent: 'Europe' } })
+
+    expect(drillSetupProps.current?.setupContinent).toBe('Europe')
+    const selectedSubregionIds = (drillSetupProps.current?.selection as { subregionIds: readonly string[] }).subregionIds
+    const expectedSubregionIds = new Set(countries.filter(country => country.continent === 'Europe').map(country => country.subregionId))
+    expect(new Set(selectedSubregionIds)).toEqual(expectedSubregionIds)
+    expect(drillSetupProps.current?.mode).toBe('capitals')
+    expect(drillSetupProps.current?.order).toBe('ordered')
   })
 
   it('starts Country from Shape as non-recording Practice with the full active map population', () => {

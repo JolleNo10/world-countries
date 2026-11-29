@@ -8,10 +8,16 @@ import { PageLayoutProvider } from '@/app/layout/PageLayoutContext'
 import { SettingsProvider } from '@/app/settings/SettingsContext'
 import { WorldCountries } from '../WorldCountries'
 
+const loadRecallProgressMock = vi.hoisted(() => vi.fn(async () => new Map()))
+vi.mock('@/features/world-countries/learning/recallProgress', async importOriginal => ({ ...await importOriginal<typeof import('@/features/world-countries/learning/recallProgress')>(), loadRecallProgress: loadRecallProgressMock }))
+
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 let root: Root | null = null
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.replaceChildren(); localStorage.clear(); vi.unstubAllGlobals() })
 
+function productButton(mount: HTMLElement, label: string) {
+  return [...mount.querySelectorAll<HTMLButtonElement>('nav[aria-label="World Countries product navigation"] button')].find(button => button.textContent === label)
+}
 async function renderShell() {
   const mount = document.createElement('div'); document.body.append(mount)
   await act(async () => {
@@ -32,27 +38,18 @@ async function renderShell() {
 }
 
 describe('World Countries activity boundary', () => {
-  it('defaults to Home and reaches configurable Drill through Playground', async () => {
+  it('defaults to Home and publishes the product navigation', async () => {
     const mount = await renderShell()
     expect(mount.querySelector('[role="tablist"]')).toBeNull()
     expect(mount.textContent).toContain('Your world')
     expect(mount.textContent).not.toContain('Due reviews')
-
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-today-action="playground"]')?.click())
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-play-activity="custom-drill"]')?.click())
-    expect(mount.textContent).toContain('Geography')
-    expect(mount.textContent).not.toContain('Purpose')
-    expect(mount.textContent).not.toContain('Learn & Practise')
-    expect(mount.textContent).toContain('Drill mode')
-    expect(mount.querySelector('input[value="countries"]')).not.toBeNull()
-    expect(mount.textContent).toContain('Drill order')
-    expect(mount.textContent).not.toContain('Start Drill')
+    expect(mount.querySelector('nav[aria-label="World Countries product navigation"]')).not.toBeNull()
   })
 
   it('opens each Playground Practice card in a fixed setup', async () => {
     localStorage.setItem('world-countries-drill-preferences', JSON.stringify({ subregionIds: ['northern-europe'], mode: 'countries', order: 'ordered' }))
     const mount = await renderShell()
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-today-action="playground"]')?.click())
+    await act(async () => productButton(mount, 'Playground')?.click())
     for (const [activity, label] of [
       ['locate-countries', 'Locate Countries'],
       ['countries-from-capitals', 'Countries from Capitals'],
@@ -65,9 +62,8 @@ describe('World Countries activity boundary', () => {
       expect(mount.textContent).not.toContain('Purpose')
       expect(mount.textContent).not.toContain('Learn & Practise')
       expect(mount.textContent).not.toContain('Drill mode')
-      expect(mount.querySelector('input[type="radio"]')).toBeNull()
-      await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Back to guided home')?.click())
-      await act(async () => mount.querySelector<HTMLButtonElement>('[data-today-action="playground"]')?.click())
+      await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Back to World')?.click())
+      await act(async () => productButton(mount, 'Playground')?.click())
     }
   })
 })

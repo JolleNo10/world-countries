@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 
-export type TodayHubActionTone = 'review' | 'journey' | 'strengthen' | 'playground'
+export type TodayHubActionTone = 'review' | 'journey' | 'strengthen' | 'drill'
 
 export interface TodayHubAction {
-  id: 'review' | 'journey' | 'strengthen' | 'playground' | 'drill'
+  id: 'review' | 'journey' | 'strengthen' | 'drill'
   title: string
   detail: string
   tone: TodayHubActionTone
@@ -14,14 +14,14 @@ const toneClasses: Record<TodayHubActionTone, { border: string; icon: string; ti
   review: { border: 'border-green-500/45 hover:border-green-400/70', icon: 'text-green-300', title: 'text-green-100' },
   journey: { border: 'border-violet-500/45 hover:border-violet-400/70', icon: 'text-violet-300', title: 'text-violet-100' },
   strengthen: { border: 'border-green-500/45 hover:border-green-400/70', icon: 'text-green-300', title: 'text-green-100' },
-  playground: { border: 'border-cyan-500/35 hover:border-cyan-400/60', icon: 'text-cyan-300', title: 'text-cyan-100' },
+  drill: { border: 'border-cyan-500/35 hover:border-cyan-400/60', icon: 'text-cyan-300', title: 'text-cyan-100' },
 }
 
 const actionIcons: Record<TodayHubActionTone, string> = {
   review: '✦',
   journey: '→',
   strengthen: '✦',
-  playground: '▶',
+  drill: '▶',
 }
 
 export function TodayActionHub({

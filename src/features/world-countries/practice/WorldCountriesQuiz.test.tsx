@@ -12,7 +12,7 @@ import { PageLayoutProvider } from '@/app/layout/PageLayoutContext'
 import { SettingsProvider, useSettings } from '@/app/settings/SettingsContext'
 import { countries, type Country } from '@/features/world-countries/data/countries'
 import { CountryPopulationProvider } from '@/features/world-countries/CountryPopulationContext'
-import { WorldCountriesQuiz } from './WorldCountriesQuiz'
+import { WorldCountriesQuiz, type WorldCountriesQuizInitialScope } from './WorldCountriesQuiz'
 
 vi.mock('@/features/world-countries/maps/GeographyOverviewMap', () => ({
   GeographyOverviewMap: ({ level, onCountryClick, onMapStateChange }: { level: string; onCountryClick?: (country: Country) => void; onMapStateChange?: (state: 'loading' | 'ready' | 'error') => void }) => {
@@ -40,22 +40,22 @@ afterEach(() => {
   mockedWorldMapState = 'ready'
 })
 
-function quizTree(activeCountries: readonly Country[]) {
+function quizTree(activeCountries: readonly Country[], initialScope: WorldCountriesQuizInitialScope = { kind: 'world' }) {
   return createElement(SettingsProvider, null,
     createElement(PageLayoutProvider, null,
       createElement(PageLayout, null,
-        createElement(CountryPopulationProvider, { countries: activeCountries, children: createElement(WorldCountriesQuiz, { answerMode: 'typing' }) }),
+        createElement(CountryPopulationProvider, { countries: activeCountries, children: createElement(WorldCountriesQuiz, { answerMode: 'typing', initialScope }) }),
       ),
     ),
   )
 }
 
-function renderQuiz(activeCountries: readonly Country[] = countries.slice(0, 2)) {
+function renderQuiz(activeCountries: readonly Country[] = countries.slice(0, 2), initialScope?: WorldCountriesQuizInitialScope) {
   const mount = document.createElement('div')
   document.body.append(mount)
   act(() => {
     root = createRoot(mount)
-    root.render(quizTree(activeCountries))
+    root.render(quizTree(activeCountries, initialScope))
   })
   return mount
 }
@@ -158,6 +158,22 @@ function typeInto(input: HTMLInputElement, value: string): void {
 }
 
 describe('World Countries Quiz', () => {
+  it('opens Continent-origin setup with that Continent selected', () => {
+    const europe = countries.filter(country => country.continent === 'Europe').slice(0, 1)
+    const mount = renderQuiz(europe, { kind: 'continent', continent: 'Europe' })
+
+    expect(mount.querySelector('[data-testid="quiz-map-continent"]')).not.toBeNull()
+    expect(mount.querySelector('[data-testid="quiz-map-world"]')).toBeNull()
+    expect(mount.textContent).toContain('Europe')
+
+    vi.useFakeTimers()
+    startQuiz(mount)
+    clickButton(mount, "Don't know")
+    act(() => vi.advanceTimersByTime(1800))
+    clickButton(mount, 'Change setup')
+    expect(mount.querySelector('[data-testid="quiz-map-continent"]')).not.toBeNull()
+    expect(mount.querySelector('[data-testid="quiz-map-world"]')).toBeNull()
+  })
   it('offers all five Quiz types with Capitals selected by default', () => {
     const mount = renderQuiz()
 

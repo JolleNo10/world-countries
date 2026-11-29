@@ -85,13 +85,13 @@ export function deriveTodayHubActions({
         id: 'drill',
         title: `Drill ${getSubregionDefinition(selectedCompletedSubregionId).label}`,
         detail: 'Focus your drill on this region',
-        tone: 'playground',
+        tone: 'drill',
       }
     : {
-        id: 'playground',
-        title: 'Playground',
-        detail: 'Choose Drill, Quiz, Recite or Practice',
-        tone: 'playground',
+        id: 'drill',
+        title: 'Custom Drill',
+        detail: plan.curriculumComplete ? 'Learning complete · You\'re caught up for now' : 'Choose what to train',
+        tone: 'drill',
       }
   const journeyAction: TodayHubActionDescriptor | null = hubJourneyRecommendation && journeyActionLabel
     ? {
@@ -135,7 +135,7 @@ export function deriveTodayHubActions({
   if (journeyAction) return { recommended: journeyAction, otherActions: otherOptions(strengthenAction, freeformAction) }
   if (strengthenAction) return { recommended: strengthenAction, otherActions: otherOptions(freeformAction) }
   return {
-    recommended: freeformAction.id === 'playground' && plan.curriculumComplete
+    recommended: !selectedCompletedSubregionId && plan.curriculumComplete
       ? { ...freeformAction, detail: 'Learning complete · You\'re caught up for now' }
       : freeformAction,
     otherActions: otherOptions(),

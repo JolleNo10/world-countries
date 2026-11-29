@@ -28,13 +28,9 @@ IndexedDB hold user state; bundled TypeScript and SVG files supply
 reference content. `src/app/main.tsx` mounts the startup gate and providers.
 `src/app/App.tsx` owns application chrome, settings, and composition. It
 mounts World Countries directly inside `PageLayout` as the application root.
-`WorldCountries.tsx` owns navigation between Home, Continent hubs, Playground,
-and the geography workflows.
+`WorldCountries.tsx` owns the feature hierarchy for three product destinations: Home (including Continent hubs and guided mastery), Playground (independent practice), and Quiz (finite scored challenges). It publishes a compact feature-owned primary navigation through the existing PageLayout header slot only on destination screens; active workflows keep their workflow-owned exit controls and do not expose destination switching.
 
-World Countries is the sole product feature. Direct composition supports its
-feature-owned navigation. A single-entry generic mode registry would add a
-second navigation layer. Keeping unrelated product modules was rejected
-because they add maintenance and dependency surface to the standalone app.
+World Countries is the sole product feature. Direct composition supports its feature-owned destination navigation. A router or app-level product registry was rejected: it would create a second navigation owner and add an integration seam for a hierarchy that remains local to this feature.
 
 ## Top-level ownership
 

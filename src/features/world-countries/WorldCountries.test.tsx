@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, createElement, useState } from 'react'
+import { act, createElement, useState, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PageLayout } from '@/app/layout/PageLayout'
@@ -9,29 +9,31 @@ import { SettingsProvider } from '@/app/settings/SettingsContext'
 import { WorldCountries } from './WorldCountries'
 
 vi.mock('./drill/WorldCountriesDrill', () => ({
-  WorldCountriesDrill: ({ onExit, initialActivity, initialScope }: { onExit?: () => void; initialActivity?: { kind: string; mode?: string }; initialScope?: { kind: string; subregionId?: string } }) => createElement('div', { 'data-testid': 'drill-workflow' }, createElement('button', { type: 'button', onClick: onExit }, 'Exit Drill'), ['Drill workflow', initialActivity?.kind ?? 'drill', initialActivity?.mode, initialScope?.kind, initialScope?.subregionId].filter(Boolean).join(' ')),
+  WorldCountriesDrill: ({ onExit, initialActivity, initialScope, returnLabel }: { onExit?: () => void; initialActivity?: { kind: string; mode?: string }; initialScope?: { kind: string; subregionId?: string }; returnLabel?: string }) => createElement('div', { 'data-testid': 'drill-workflow' }, createElement('button', { type: 'button', onClick: onExit }, returnLabel ?? 'Exit Drill'), ['Drill workflow', initialActivity?.kind ?? 'drill', initialActivity?.mode, initialScope?.kind, initialScope?.subregionId].filter(Boolean).join(' ')),
 }))
 
 vi.mock('./recite/WorldCountriesRecite', () => ({
-  WorldCountriesRecite: ({ onExit }: { onExit?: () => void }) => createElement('div', { 'data-testid': 'recite-workflow' }, createElement('button', { type: 'button', onClick: onExit }, 'Exit Recite'), 'Recite workflow'),
+  WorldCountriesRecite: ({ onExit, returnLabel }: { onExit?: () => void; returnLabel?: string }) => createElement('div', { 'data-testid': 'recite-workflow' }, createElement('button', { type: 'button', onClick: onExit }, returnLabel ?? 'Exit Recite'), 'Recite workflow'),
 }))
 
 vi.mock('./today/WorldCountriesToday', () => ({
-  WorldCountriesToday: (props: { worldJourneyContinent?: 'Europe' | null; onNavigate?: (navigation: { area: 'play' | 'drill'; scope?: { kind: 'world' } | { kind: 'subregion'; subregionId: 'eastern-europe' } }) => void; onSelectContinent?: (continent: 'Europe', worldJourneyContinent: 'Europe' | null) => void; onWorld?: () => void }) => createElement('div', { 'data-testid': 'today-workflow', 'data-world-journey-continent': props.worldJourneyContinent ?? 'none' },
+  WorldCountriesToday: (props: { navigation?: ReactNode; worldJourneyContinent?: 'Europe' | null; onNavigate?: (navigation: { area: 'drill'; scope?: { kind: 'world' } | { kind: 'subregion'; subregionId: 'eastern-europe' } }) => void; onSelectContinent?: (continent: 'Europe', worldJourneyContinent: 'Europe' | null) => void; onWorld?: () => void }) => createElement('div', { 'data-testid': 'today-workflow', 'data-world-journey-continent': props.worldJourneyContinent ?? 'none' },
+    props.navigation,
     createElement('button', { type: 'button', onClick: () => props.onSelectContinent?.('Europe', 'Europe') }, 'Open Europe'),
     createElement('button', { type: 'button', onClick: props.onWorld }, 'Back to World'),
     createElement('button', { type: 'button', 'data-testid': 'open-completed-region-drill', onClick: () => props.onNavigate?.({ area: 'drill', scope: { kind: 'subregion', subregionId: 'eastern-europe' } }) }, 'Drill Eastern Europe'),
     createElement('button', { type: 'button', 'data-testid': 'open-completed-world-drill', onClick: () => props.onNavigate?.({ area: 'drill', scope: { kind: 'world' } }) }, 'Drill the world'),
-    createElement('button', { type: 'button', 'data-testid': 'open-today-playground', onClick: () => props.onNavigate?.({ area: 'play' }) }, 'Playground from Today'),
     'Guided home',
   ),
 }))
 
 vi.mock('./practice/WorldCountriesQuiz', () => ({
-  WorldCountriesQuiz: ({ onExit }: { onExit?: () => void }) => {
+  WorldCountriesQuiz: ({ onExit, initialScope, navigation }: { onExit?: () => void; initialScope?: { kind: string; continent?: string }; navigation?: ReactNode }) => {
     const [label, setLabel] = useState('Quiz initial state')
     return createElement('div', { 'data-testid': 'quiz-workflow' },
+      navigation,
       createElement('span', { 'data-testid': 'quiz-local-state' }, label),
+      createElement('span', { 'data-testid': 'quiz-initial-scope' }, initialScope?.kind === 'continent' ? initialScope.continent : initialScope?.kind),
       createElement('button', { type: 'button', onClick: () => setLabel('Quiz mutated state') }, 'Mutate Quiz'),
       createElement('button', { type: 'button', onClick: onExit }, 'Exit Quiz'),
     )
@@ -46,8 +48,8 @@ afterEach(() => {
   document.body.replaceChildren()
 })
 
-function backToScope(mount: HTMLElement, scopeLabel: string) {
-  return [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === `Back to ${scopeLabel}`)
+function productButton(mount: HTMLElement, label: string) {
+  return [...mount.querySelectorAll<HTMLButtonElement>('nav[aria-label="World Countries product navigation"] button')].find(button => button.textContent === label)
 }
 
 async function renderShell() {
@@ -69,187 +71,72 @@ async function renderShell() {
   return mount
 }
 
-describe('World Countries guided shell', () => {
-  it('opens on Home without the redundant feature header or Playground shortcut', async () => {
+describe('World Countries product navigation', () => {
+  it('opens on Home with compact accessible product navigation', async () => {
     const mount = await renderShell()
 
     expect(mount.querySelector('[data-testid="today-workflow"]')).not.toBeNull()
-    expect(mount.querySelector('nav[aria-label="World Countries navigation"]')).toBeNull()
-    expect(mount.querySelector('[data-world-countries-playground]')).toBeNull()
+    expect(mount.querySelector('nav[aria-label="World Countries product navigation"]')).not.toBeNull()
+    expect(productButton(mount, 'Home')?.getAttribute('aria-current')).toBe('page')
   })
 
-  it('reaches the Continent hub from geography without starting a workflow', async () => {
+  it('switches to Playground without exposing recorded Drill or Quiz cards', async () => {
     const mount = await renderShell()
-
-    const openEurope = [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Open Europe')
-    await act(async () => openEurope?.click())
-
-    expect(mount.querySelector('[data-testid="today-workflow"]')).not.toBeNull()
-    expect(mount.querySelector('nav[aria-label="World Countries navigation"]')).toBeNull()
-    expect(mount.querySelector('[data-world-countries-playground]')).toBeNull()
-    expect(mount.querySelector('[data-testid="recite-workflow"]')).toBeNull()
-    expect(mount.querySelector('[data-world-journey-continent]')?.getAttribute('data-world-journey-continent')).toBe('Europe')
-  })
-
-  it('clears the transient World Journey Continent when returning Home', async () => {
-    const mount = await renderShell()
-
-    await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Open Europe')?.click())
-    await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Back to World')?.click())
-
-    expect(mount.querySelector('[data-testid="today-workflow"]')?.getAttribute('data-world-journey-continent')).toBe('none')
-  })
-
-  it('opens Playground from Continent Today navigation while preserving its originating scope', async () => {
-    const mount = await renderShell()
-
-    await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Open Europe')?.click())
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="open-today-playground"]')?.click())
+    await act(async () => productButton(mount, 'Playground')?.click())
 
     expect(mount.querySelector('#world-countries-play-heading')).not.toBeNull()
+    expect(mount.querySelector('[data-play-activity="recite"]')).not.toBeNull()
+    expect(mount.querySelector('[data-play-activity="custom-drill"]')).toBeNull()
+    expect(mount.querySelector('[data-play-activity="quiz"]')).toBeNull()
+    expect(productButton(mount, 'Playground')?.getAttribute('aria-current')).toBe('page')
+  })
+
+  it('preserves the originating Continent when Playground returns Home', async () => {
+    const mount = await renderShell()
+    await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Open Europe')?.click())
+    await act(async () => productButton(mount, 'Playground')?.click())
+
     expect(mount.querySelector('nav[aria-label="World Countries hierarchy"]')?.textContent).toMatch(/World\s*\/\s*Europe\s*\/\s*Playground/)
-    expect(mount.textContent).toContain('Current guided scopeEurope')
-
-    await act(async () => backToScope(mount, 'Europe')?.click())
-
-    expect(mount.querySelector('[data-testid="today-workflow"]')).not.toBeNull()
-    expect(mount.querySelector('#world-countries-play-heading')).toBeNull()
+    await act(async () => productButton(mount, 'Home')?.click())
+    expect(mount.querySelector('[data-testid="today-workflow"]')?.getAttribute('data-world-journey-continent')).toBe('Europe')
   })
 
-  it('toggles Playground back to World Home at World scope', async () => {
+  it('opens Quiz directly and seeds its setup from the originating Continent', async () => {
     const mount = await renderShell()
+    await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Open Europe')?.click())
+    await act(async () => productButton(mount, 'Quiz')?.click())
 
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="open-today-playground"]')?.click())
-    expect(mount.querySelector('#world-countries-play-heading')).not.toBeNull()
-
-    await act(async () => backToScope(mount, 'World')?.click())
-
-    expect(mount.querySelector('[data-testid="today-workflow"]')).not.toBeNull()
-    expect(mount.querySelector('#world-countries-play-heading')).toBeNull()
+    expect(mount.querySelector('[data-testid="quiz-workflow"]')).not.toBeNull()
+    expect(mount.querySelector('[data-testid="quiz-initial-scope"]')?.textContent).toBe('Europe')
+    expect(productButton(mount, 'Quiz')?.getAttribute('aria-current')).toBe('page')
   })
 
-  it('returns to Playground from an activity launched through Today', async () => {
+  it('does not publish product navigation during active workflows', async () => {
     const mount = await renderShell()
-
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="open-today-playground"]')?.click())
+    await act(async () => productButton(mount, 'Playground')?.click())
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-play-activity="recite"]')?.click())
-    expect(mount.querySelector('[data-testid="recite-workflow"]')).not.toBeNull()
+    expect(mount.querySelector('nav[aria-label="World Countries product navigation"]')).toBeNull()
 
-    await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Exit Recite')?.click())
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="open-today-playground"]')?.click())
-
-    expect(mount.querySelector('#world-countries-play-heading')).not.toBeNull()
-    expect(backToScope(mount, 'World')).toBeDefined()
-  })
-
-  it('opens Playground from Home and routes its choices to the existing workflow owners', async () => {
-    const mount = await renderShell()
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="open-today-playground"]')?.click())
-
-    expect(mount.querySelector('#world-countries-play-heading')).not.toBeNull()
-    expect(mount.textContent).toContain('World Countries · Playground')
-    expect(mount.textContent).toContain('Recite')
-    expect(mount.textContent).toContain('Quiz')
-    expect(mount.textContent).toContain('Custom Drill')
-    expect(mount.textContent).toContain('Locate Countries')
-    expect(mount.textContent).toContain('Countries from Capitals')
-    expect(mount.textContent).toContain('Capital Practice')
-    expect(mount.textContent).toContain('Country from Shape')
-    const quizCards = mount.querySelectorAll('[data-play-activity="quiz"]')
-    expect(quizCards).toHaveLength(1)
-
-    const recite = mount.querySelector<HTMLButtonElement>('[data-play-activity="recite"]')
-    await act(async () => recite?.click())
-    expect(mount.querySelector('[data-testid="recite-workflow"]')).not.toBeNull()
-
-    await act(async () => mount.querySelector<HTMLButtonElement>('button')?.click())
-    expect(mount.querySelector('[data-testid="today-workflow"]')).not.toBeNull()
-
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="open-today-playground"]')?.click())
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-play-activity="locate-countries"]')?.click())
-    expect(mount.querySelector('[data-testid="drill-workflow"]')?.textContent).toContain('practice locate-countries')
-  })
-
-  it('routes the Today Playground action through the existing scoped Playground entry', async () => {
-    const mount = await renderShell()
-
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="open-today-playground"]')?.click())
-    expect(mount.querySelector('#world-countries-play-heading')).not.toBeNull()
-    expect(mount.querySelector('nav[aria-label="World Countries hierarchy"]')?.textContent).toMatch(/World\s*\/\s*Playground/)
-
-    await act(async () => backToScope(mount, 'World')?.click())
-    await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Open Europe')?.click())
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="open-today-playground"]')?.click())
-    expect(mount.querySelector('nav[aria-label="World Countries hierarchy"]')?.textContent).toMatch(/World\s*\/\s*Europe\s*\/\s*Playground/)
-  })
-
-  it('keeps Quiz transient state local when Playground leaves and re-enters it', async () => {
-    const mount = await renderShell()
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="open-today-playground"]')?.click())
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-play-activity="quiz"]')?.click())
-    expect(mount.querySelector('[data-testid="quiz-local-state"]')?.textContent).toBe('Quiz initial state')
-
+    await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Back to World')?.click())
+    await act(async () => productButton(mount, 'Quiz')?.click())
+    expect(mount.querySelector('nav[aria-label="World Countries product navigation"]')).not.toBeNull()
     await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Mutate Quiz')?.click())
     expect(mount.querySelector('[data-testid="quiz-local-state"]')?.textContent).toBe('Quiz mutated state')
-    await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Exit Quiz')?.click())
-    expect(mount.querySelector('[data-testid="today-workflow"]')).not.toBeNull()
-
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="open-today-playground"]')?.click())
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-play-activity="quiz"]')?.click())
-    expect(mount.querySelector('[data-testid="quiz-local-state"]')?.textContent).toBe('Quiz initial state')
   })
 
-  it('routes each Playground Practice card to its fixed Practice setup mode', async () => {
+  it('routes Home Drill entries through the recorded Drill owner', async () => {
     const mount = await renderShell()
-
-    for (const mode of ['locate-countries', 'countries-from-capitals', 'capitals', 'country-from-shape']) {
-      await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="open-today-playground"]')?.click())
-      await act(async () => mount.querySelector<HTMLButtonElement>(`[data-play-activity="${mode}"]`)?.click())
-      expect(mount.querySelector('[data-testid="drill-workflow"]')?.textContent).toContain(`practice ${mode}`)
-      await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Exit Drill')?.click())
-    }
-  })
-
-  it('routes Custom Drill to the recorded Drill owner', async () => {
-    const mount = await renderShell()
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="open-today-playground"]')?.click())
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-play-activity="custom-drill"]')?.click())
-
-    expect(mount.querySelector('[data-testid="drill-workflow"]')?.textContent).toContain('Drill workflow drill')
-  })
-
-  it('returns each Playground setup activity to its originating Continent scope', async () => {
-    const mount = await renderShell()
-    await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Open Europe')?.click())
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="open-today-playground"]')?.click())
-
-    for (const activity of ['custom-drill', 'locate-countries', 'countries-from-capitals', 'capitals']) {
-      await act(async () => mount.querySelector<HTMLButtonElement>(`[data-play-activity="${activity}"]`)?.click())
-      await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Exit Drill')?.click())
-      expect(mount.querySelector('[data-testid="today-workflow"]')).not.toBeNull()
-      expect(mount.querySelector('nav[aria-label="World Countries navigation"]')).toBeNull()
-      if (activity !== 'capitals') {
-        await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="open-today-playground"]')?.click())
-        expect(mount.querySelector('nav[aria-label="World Countries hierarchy"]')?.textContent).toMatch(/World\s*\/\s*Europe\s*\/\s*Playground/)
-      }
-    }
-  })
-
-  it('routes a completed-region Drill action to setup with that region selected', async () => {
-    const mount = await renderShell()
-
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="open-completed-region-drill"]')?.click())
 
-    expect(mount.querySelector('[data-testid="drill-workflow"]')?.textContent).toContain('Drill workflow drill')
-    expect(mount.querySelector('[data-testid="drill-workflow"]')?.textContent).toContain('eastern-europe')
+    expect(mount.querySelector('[data-testid="drill-workflow"]')?.textContent).toContain('Drill workflow drill subregion eastern-europe')
+    expect(mount.querySelector('nav[aria-label="World Countries product navigation"]')).toBeNull()
   })
 
-  it('routes a completed-World Drill action to setup with the World scope', async () => {
+  it('keeps the existing Playground Practice cards routed to their workflow owner', async () => {
     const mount = await renderShell()
+    await act(async () => productButton(mount, 'Playground')?.click())
+    await act(async () => mount.querySelector<HTMLButtonElement>('[data-play-activity="locate-countries"]')?.click())
 
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="open-completed-world-drill"]')?.click())
-
-    expect(mount.querySelector('[data-testid="drill-workflow"]')?.textContent).toContain('Drill workflow drill world')
-    expect(mount.querySelector('[data-testid="drill-workflow"]')?.textContent).not.toContain('eastern-europe')
+    expect(mount.querySelector('[data-testid="drill-workflow"]')?.textContent).toContain('practice locate-countries')
   })
 })

@@ -83,14 +83,20 @@ The Next Step hub chooses in this order:
 2. Strengthen under high consolidation pressure.
 3. Journey.
 4. Ordinary Strengthen.
-5. Contextual freeform action.
+5. Contextual manually configured Custom Drill.
 
-The hub prefers the selected Subregion's available Learning action. A
-completed Subregion may remain selected while the hub offers unfinished
-Journey elsewhere. The default freeform destination is Playground. In a
-Continent hub, an explicitly focused learned Subregion can instead offer
-direct scoped Drill. Supporting rails show status, counts, orientation and
-feedback. The map-attached hub owns primary Review and Strengthen actions.
+The hub prefers the selected Subregion's available Learning action. A completed
+Subregion may remain selected while the hub offers unfinished Journey elsewhere.
+When an explicitly selected learned Subregion is eligible, the contextual Drill
+action remains scoped to that Subregion. Otherwise the fallback is Custom Drill:
+World Home selects all active World Subregions, a Continent hub selects all
+active Subregions of that Continent, and no automatic Journey focus narrows that
+selection. The fallback remains available when curriculum is complete and says
+that the learner is caught up rather than implying more scheduled work. Its
+initial scope is freely editable in the existing Drill setup, including a later
+switch to proficiency selection; saved Drill mode and order preferences are not
+rewritten by contextual entry. Supporting rails show status, counts, orientation
+and feedback. The map-attached hub owns primary Review and Strengthen actions.
 
 The Journey rail presents Countries, Capitals and Flags for the focused
 Subregion. It owns per-dimension Learn and Relearn actions. Flags can be

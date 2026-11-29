@@ -344,3 +344,7 @@ authorization expires, and a second operation can start before React commits.
 Observe worker identity for the page lifetime and acquire update or restoration
 ownership synchronously. Model activation and controller changes separately in
 tests, including uncontrolled clients and delayed activation.
+
+# Windows text editing
+
+- A line-oriented PowerShell rewrite temporarily corrupted UTF-8 text in `ReciteSetup.tsx`. Restore from the repository blob when an edit goes wrong, then use raw UTF-8 reads/writes and inspect the diff before testing.
