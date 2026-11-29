@@ -495,7 +495,7 @@ describe('WorldCountriesDrill activity integration', () => {
   it.each([
     { mode: 'locate-countries', skill: 'location-to-country', interaction: 'location-click' },
     { mode: 'countries-from-capitals', skill: 'capital-to-country', interaction: 'location-click' },
-    { mode: 'capitals', skill: 'country-to-capital', interaction: 'recall' },
+
   ] as const)('starts $mode as non-recording Practice', ({ mode, skill, interaction }) => {
     localStorage.setItem('world-countries-drill-preferences', JSON.stringify({
       continent: 'Europe', subregionIds: ['northern-europe'], mode: 'countries', order: 'ordered',
@@ -519,8 +519,7 @@ describe('WorldCountriesDrill activity integration', () => {
     act(() => (drillSessionProps.current?.onAnswer as (record: Record<string, unknown>) => void)({ countryId: 'NO', skill, answer: 'Norway', correct: true }))
     expect(recordCountryRecallAttemptMock).not.toHaveBeenCalled()
   })
-
-  it('switches Countries from Capitals Practice between the map and typed answers', () => {
+  it('switches Map Challenge from Country-name to Capital cues without changing the activity owner', () => {
     localStorage.setItem('world-countries-drill-preferences', JSON.stringify({
       continent: 'Europe', subregionIds: ['northern-europe'], mode: 'countries', order: 'ordered',
     }))
@@ -530,16 +529,36 @@ describe('WorldCountriesDrill activity integration', () => {
     act(() => {
       root = createRoot(mount)
       root.render(createElement(SettingsProvider, null,
-        createElement(WorldCountriesDrill, { answerMode: 'typing', initialActivity: { kind: 'practice', mode: 'countries-from-capitals' } }),
+        createElement(WorldCountriesDrill, { answerMode: 'typing', initialActivity: { kind: 'practice', mode: 'locate-countries' } }),
       ))
     })
 
-    expect(drillSetupProps.current?.practiceInteraction).toBe('location-click')
-    act(() => (drillSetupProps.current?.onPracticeInteractionChange as (interaction: string) => void)('recall'))
+    expect(drillSetupProps.current?.activity).toEqual({ kind: 'practice', mode: 'locate-countries' })
+    act(() => (drillSetupProps.current?.onPracticeModeChange as (mode: string) => void)('countries-from-capitals'))
+    expect(drillSetupProps.current?.activity).toEqual({ kind: 'practice', mode: 'countries-from-capitals' })
     act(() => mount.querySelector<HTMLButtonElement>('[data-testid="start-practice"]')!.click())
 
-    expect(drillSessionProps.current?.interaction).toBe('recall')
+    expect(drillSessionProps.current?.interaction).toBe('location-click')
     expect((drillSessionProps.current?.state as { skills?: readonly string[] }).skills).toEqual(['capital-to-country'])
+  })
+
+  it('invalidates a pending Map Challenge launch when its cue changes', async () => {
+    const pendingProgress = createDeferred<Map<string, never>>()
+    loadRecallProgressMock.mockImplementationOnce(() => pendingProgress.promise)
+    resolveProficiencyScopeMock.mockReturnValue({ counts: { weak: 1, developing: 0 }, countryIds: ['AL'], countries: [{ id: 'AL' }] } as never)
+
+    const mount = renderDrill({ initialActivity: { kind: 'practice', mode: 'locate-countries' } })
+    act(() => (drillSetupProps.current?.onSelectContinent as (continent: string) => void)('Europe'))
+    act(() => mount.querySelector<HTMLButtonElement>('[data-testid="select-proficiency"]')!.click())
+    act(() => mount.querySelector<HTMLButtonElement>('[data-testid="start-practice"]')!.click())
+    act(() => (drillSetupProps.current?.onPracticeModeChange as (mode: string) => void)('countries-from-capitals'))
+
+    await act(async () => {
+      pendingProgress.resolve(new Map<string, never>())
+      await pendingProgress.promise
+    })
+    expect(mount.querySelector('[data-testid="practice-session"]')).toBeNull()
+    expect(drillSetupProps.current?.activity).toEqual({ kind: 'practice', mode: 'countries-from-capitals' })
   })
 
   it('starts a proficiency Drill scope while leaving the geographic selection intact', async () => {

@@ -1,4 +1,4 @@
-import { useId, useMemo, type ReactNode } from 'react'
+import { useId, useMemo } from 'react'
 import { usePageLayoutPresentationMode, useRails } from '@/app/layout/PageLayoutContext'
 import type { Continent, Country } from '@/features/world-countries/data/countries'
 import type { SubregionDefinition, SubregionId } from '@/features/world-countries/data/subregions'
@@ -60,7 +60,6 @@ export interface ReciteSetupProps {
   progress: WorldCountriesReciteProgress
   onExit?: () => void
   returnLabel: string
-  navigation?: ReactNode
 }
 
 export function ReciteSetup({
@@ -91,7 +90,6 @@ export function ReciteSetup({
   progress,
   onExit,
   returnLabel,
-  navigation,
 }: ReciteSetupProps) {
   const visibleCountries = useMemo(
     () => selectedContinent ? activeCountries.filter(country => country.continent === selectedContinent) : activeCountries,
@@ -176,7 +174,7 @@ export function ReciteSetup({
   const expanded = usePageLayoutPresentationMode() === 'expanded-center'
 
   return (
-    <>{navigation}<section className="space-y-3 animate-fade-in" aria-labelledby="world-countries-recite-heading">
+    <section className="space-y-3 animate-fade-in" aria-labelledby="world-countries-recite-heading">
       <MapSurface
         context={(
           <div className="px-1 text-center">
@@ -204,7 +202,7 @@ export function ReciteSetup({
       {/* An in-flow sibling would push past the expanded surface's full-viewport
           height and make the page scroll, so the legend yields while expanded. */}
       {!expanded && <ReciteStatusLegend mode={mode} progress={progress} />}
-    </section></>
+    </section>
   )
 }
 

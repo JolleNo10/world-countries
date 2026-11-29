@@ -50,19 +50,17 @@ describe('World Countries activity boundary', () => {
     localStorage.setItem('world-countries-drill-preferences', JSON.stringify({ subregionIds: ['northern-europe'], mode: 'countries', order: 'ordered' }))
     const mount = await renderShell()
     await act(async () => productButton(mount, 'Playground')?.click())
-    for (const [activity, label] of [
-      ['locate-countries', 'Locate Countries'],
-      ['countries-from-capitals', 'Countries from Capitals'],
-      ['capitals', 'Capital Practice'],
-      ['country-from-shape', 'Country from Shape'],
+    for (const [activity, label, startLabel] of [
+      ['map-challenge', 'Map Challenge', 'Start Map Challenge'],
+      ['country-shapes', 'Country Shapes', 'Start Country Shapes'],
     ] as const) {
       await act(async () => mount.querySelector<HTMLButtonElement>(`[data-play-activity="${activity}"]`)?.click())
       expect(mount.textContent).toContain(label)
-      expect(mount.textContent).toContain(`Start ${label}`)
+      expect(mount.textContent).toContain(startLabel)
       expect(mount.textContent).not.toContain('Purpose')
       expect(mount.textContent).not.toContain('Learn & Practise')
       expect(mount.textContent).not.toContain('Drill mode')
-      await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Back to World')?.click())
+      await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Back to Playground')?.click())
       await act(async () => productButton(mount, 'Playground')?.click())
     }
   })

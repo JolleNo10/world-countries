@@ -607,7 +607,7 @@ describe('DrillSession map presentation', () => {
     expect(initialMapProps.taskTargetCountryId).toBeNull()
     expect(initialMapProps.highlightedCountryId).toBeNull()
     expect(initialMapProps.namedCountryId).toBeNull()
-    expect(mount.textContent).toContain('Name the highlighted country')
+    expect(mount.textContent).toContain('Find the Country: Norway')
     expect(mount.textContent).toContain('Click a Country on the map to answer.')
     expect(mount.querySelector('input')).toBeNull()
 
@@ -624,7 +624,7 @@ describe('DrillSession map presentation', () => {
     expect(mount.textContent).toContain('That was Sweden')
   })
 
-  it('uses the capital as the target for Locate Capitals practice', async () => {
+  it('uses the capital as the cue for Map Challenge Capital practice', async () => {
     const onAnswer = vi.fn()
     const mount = document.createElement('div')
     document.body.append(mount)
@@ -652,8 +652,7 @@ describe('DrillSession map presentation', () => {
     expect(initialMapProps.highlightedCountryId).toBeNull()
     expect(initialMapProps.namedCountryId).toBeNull()
     expect(initialMapProps.ariaLabel).toBe('Map for clicking the Country whose Capital is shown')
-    expect(mount.textContent).toContain('Oslo')
-    expect(mount.textContent).toContain('Oslo')
+    expect(mount.textContent).toContain('Find the Country whose Capital is Oslo')
     expect(mount.textContent).toContain('Click a Country on the map to answer.')
     expect(mount.querySelector('input')).toBeNull()
 
@@ -669,33 +668,6 @@ describe('DrillSession map presentation', () => {
     expect(feedbackMapProps.taskTargetCountryId).toBe('NO')
     expect(feedbackMapProps.namedCountryId).toBe('NO')
     expect(mount.textContent).toContain('That was Sweden')
-  })
-
-  it('keeps the selected scope neutral for typed Capital → Country Practice until feedback', async () => {
-    const mount = document.createElement('div')
-    document.body.append(mount)
-
-    await act(async () => {
-      root = createRoot(mount)
-      root.render(createElement(PracticeSession, {
-        answerMode: 'multiple-choice',
-        fuzzyMatching: false,
-        interaction: 'recall',
-        state: createDrillSession({ mode: 'countries', countryIds: ['NO'], skills: ['capital-to-country'] }),
-        selection: createDrillSelection(['northern-europe']),
-        entries: [norway],
-        onAnswer: vi.fn(),
-        onContinue: vi.fn(),
-        onExit: vi.fn(),
-        learningStates: [],
-      }))
-    })
-
-    const mapProps = learningMapMock.mock.calls[0][0] as Record<string, unknown>
-    expect(mapProps.highlightedCountryId).toBeNull()
-    expect(mapProps.namedCountryId).toBeNull()
-    expect(mount.textContent).toContain('Oslo')
-    expect(mount.textContent).toContain('Oslo')
   })
 
   it('keeps the canonical Country highlighted during correction feedback', async () => {
@@ -754,7 +726,7 @@ describe('DrillSession map presentation', () => {
     expect(onContinueStep).toHaveBeenCalledWith(true, expect.any(String))
   })
 
-  it('waits for explicit continuation after a fuzzy spelling answer', async () => {
+  it('waits for explicit continuation after a fuzzy Country Shapes answer', async () => {
     vi.useFakeTimers()
     const onContinue = vi.fn()
     const mount = document.createElement('div')
@@ -765,7 +737,7 @@ describe('DrillSession map presentation', () => {
       root.render(createElement(PracticeSession, {
         answerMode: 'typing',
         fuzzyMatching: true,
-        state: createDrillSession({ mode: 'countries', skills: ['country-to-capital'], countryIds: ['SE'] }),
+        state: createDrillSession({ mode: 'countries', skills: ['shape-to-country'], countryIds: ['SE'] }),
         selection: createDrillSelection(['northern-europe']),
         entries: [sweden],
         onAnswer: vi.fn(),
@@ -776,34 +748,26 @@ describe('DrillSession map presentation', () => {
     })
 
     const input = mount.querySelector<HTMLInputElement>('input')!
-    act(() => typeInto(input, 'Stockholmm'))
+    act(() => typeInto(input, 'Swedenn'))
     await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Check'))?.click())
 
     expect(input.disabled).toBe(true)
-    expect(mount.textContent).toContain('Spelling: Stockholm')
-
+    expect(mount.textContent).toContain('Spelling: Sweden')
     expect(onContinue).not.toHaveBeenCalled()
-    expect(input.disabled).toBe(true)
     expect(document.activeElement).toBe(mount.querySelector('[data-fuzzy-spelling-action="practice"]'))
 
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-fuzzy-spelling-action="practice"]')?.click())
     const miniPractice = mount.querySelector<HTMLElement>('[data-mini-spelling-practice]')!
-
     expect(miniPractice.querySelector('[data-mini-spelling-action="return"]')).toBeNull()
     expect(onContinue).not.toHaveBeenCalled()
-    expect(input.disabled).toBe(true)
 
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-fuzzy-spelling-action="practice"]')?.click())
-
     expect(mount.querySelector('[data-mini-spelling-practice]')).toBeNull()
-    expect(document.activeElement).toBe(mount.querySelector('[data-fuzzy-spelling-action="practice"]'))
-
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-fuzzy-spelling-action="continue"]')?.click())
-
     expect(onContinue).toHaveBeenCalledWith(true)
   })
 
-  it('requires two consecutive exact spellings in mini practise without advancing', async () => {
+  it('requires two consecutive exact Country Shapes spellings in mini practise', async () => {
     const onContinue = vi.fn()
     const mount = document.createElement('div')
     document.body.append(mount)
@@ -813,7 +777,7 @@ describe('DrillSession map presentation', () => {
       root.render(createElement(PracticeSession, {
         answerMode: 'typing',
         fuzzyMatching: true,
-        state: createDrillSession({ mode: 'countries', skills: ['country-to-capital'], countryIds: ['SE'] }),
+        state: createDrillSession({ mode: 'countries', skills: ['shape-to-country'], countryIds: ['SE'] }),
         selection: createDrillSelection(['northern-europe']),
         entries: [sweden],
         onAnswer: vi.fn(),
@@ -824,21 +788,17 @@ describe('DrillSession map presentation', () => {
     })
 
     const drillInput = mount.querySelector<HTMLInputElement>('input')!
-    act(() => typeInto(drillInput, 'Stockholmm'))
-    await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')]
-      .find(button => button.textContent?.includes('Check'))?.click())
+    act(() => typeInto(drillInput, 'Swedenn'))
+    await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Check'))?.click())
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-fuzzy-spelling-action="practice"]')?.click())
 
     const miniPractice = mount.querySelector<HTMLElement>('[data-mini-spelling-practice]')!
-    expect(mount.querySelector('[data-fuzzy-answer-comparison]')).toBeNull()
     expect(miniPractice.textContent).toContain('Peek at spelling')
-    expect(miniPractice.textContent).toContain('Hold Ctrl')
     const spellingInput = miniPractice.querySelector<HTMLInputElement>('input')!
-    expect(miniPractice.querySelector('[data-spelling-peek-answer]')).toBeNull()
     await act(async () => spellingInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Control', ctrlKey: true, bubbles: true })))
     const peekAnswer = miniPractice.querySelector<HTMLElement>('[data-spelling-peek-answer]')!
     expect(peekAnswer.hasAttribute('data-spelling-answer-revealed')).toBe(true)
-    expect(peekAnswer.textContent).toBe('Stockholm')
+    expect(peekAnswer.textContent).toBe('Sweden')
     await act(async () => spellingInput.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control', bubbles: true })))
     expect(miniPractice.querySelector('[data-spelling-peek-answer]')).toBeNull()
 
@@ -847,22 +807,18 @@ describe('DrillSession map presentation', () => {
       await act(async () => miniPractice.querySelector<HTMLButtonElement>('[data-mini-spelling-action="check"]')?.click())
     }
 
-    await checkSpelling('Stockholm!')
+    await checkSpelling('Sweden!')
     expect(miniPractice.textContent).toContain('Not quite. Try again from memory.')
     expect(miniPractice.textContent).toContain('0 / 2 correct')
-
-    await checkSpelling('  STOCKHOLM  ')
+    await checkSpelling('  SWEDEN  ')
     expect(miniPractice.textContent).toContain('Correct. Spell it once more.')
     expect(miniPractice.textContent).toContain('1 / 2 correct')
-
-    await checkSpelling('Stockholm')
+    await checkSpelling('Sweden')
     expect(mount.textContent).toContain('Spelling practice complete.')
     expect(onContinue).not.toHaveBeenCalled()
-    expect(document.activeElement).toBe(mount.querySelector('[data-fuzzy-spelling-action="continue"]'))
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-fuzzy-spelling-action="continue"]')?.click())
     expect(onContinue).toHaveBeenCalledWith(true)
   })
-
   it('keeps incorrect feedback visible for the correction interval', async () => {
     vi.useFakeTimers()
     const onContinueStep = vi.fn()

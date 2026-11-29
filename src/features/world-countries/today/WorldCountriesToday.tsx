@@ -491,8 +491,8 @@ export function WorldCountriesToday({
           ...action,
           onAction: () => onNavigate({
             area: 'drill',
-            scope: selectedCompletedSubregionId
-              ? { kind: 'subregion', subregionId: selectedCompletedSubregionId }
+            scope: continent && validSelectedSubregionId
+              ? { kind: 'subregion', subregionId: validSelectedSubregionId }
               : continent
                 ? { kind: 'continent', continent }
                 : { kind: 'world' },

@@ -100,13 +100,15 @@ describe('World Countries Drill session launch resolution', () => {
       proficiencySelection: [],
       activity: 'practice',
       practiceMode: 'countries-from-capitals',
-      skills: ['capital-to-country'],
-      interaction: 'location-click',
+      skills: ['country-to-capital'],
+      interaction: 'recall',
     })
 
     if (!launch || launch instanceof Promise) throw new Error('Expected a synchronous launch')
     expect(launch.activity).toBe('practice')
     expect(launch.practiceMode).toBe('countries-from-capitals')
+    expect(launch.skills).toEqual(['capital-to-country'])
+    expect(launch.interaction).toBe('location-click')
   })
 
   it('rejects a Practice launch without an explicit Practice mode', () => {

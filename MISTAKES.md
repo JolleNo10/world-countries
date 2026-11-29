@@ -348,3 +348,7 @@ tests, including uncontrolled clients and delayed activation.
 # Windows text editing
 
 - A line-oriented PowerShell rewrite temporarily corrupted UTF-8 text in `ReciteSetup.tsx`. Restore from the repository blob when an edit goes wrong, then use raw UTF-8 reads/writes and inspect the diff before testing.
+# Step 2 consolidation edits
+
+- A PowerShell replacement helper initially conflicted with the built-in `R` alias and used literal `\n` text in a few exact replacements. Rename helpers descriptively, use here-strings for multiline replacements, and inspect the edited region before testing.
+- A broad test-string replacement changed a typed Capital recall assertion while updating Map Challenge copy. Scope replacements to the surrounding test block and rerun the focused suite immediately after presentation changes.

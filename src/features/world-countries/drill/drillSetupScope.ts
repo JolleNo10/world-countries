@@ -15,12 +15,7 @@ import { getSkillsForDrillMode, type WorldCountriesDrillMode } from './drillMode
 import type { WorldCountriesDrillOrder } from './drillOrder'
 import type { WorldCountriesSetupActivity } from './setupActivity'
 import { getRecallSkillLabel } from '@/features/world-countries/learning/recallLabels'
-import {
-  getPracticeInteractionLabel,
-  getPracticeModeDefinition,
-  resolvePracticeInteraction,
-  type WorldCountriesPracticeInteraction,
-} from '@/features/world-countries/practice/practiceModes'
+import { getPracticeModeDefinition } from '@/features/world-countries/practice/practiceModes'
 
 /** Shown until a geography scope resolves; the prompt never varies by level. */
 const SELECTION_PROMPT = 'Choose at least one Subregion'
@@ -108,20 +103,15 @@ export function describeDrillSetupRun({
   activity,
   mode,
   order,
-  practiceInteraction,
 }: {
   activity: WorldCountriesSetupActivity
   mode: WorldCountriesDrillMode
   order: WorldCountriesDrillOrder
-  practiceInteraction?: WorldCountriesPracticeInteraction
 }): string {
   if (activity.kind === 'practice') {
-    const definition = getPracticeModeDefinition(activity.mode)
-    const parts = [getRecallSkillLabel(definition.skill)]
-    if (definition.interactions.length > 1) {
-      parts.push(getPracticeInteractionLabel(resolvePracticeInteraction(activity.mode, practiceInteraction)))
-    }
-    return parts.join(' · ')
+    if (activity.mode === 'locate-countries') return 'Map Challenge · Country name'
+    if (activity.mode === 'countries-from-capitals') return 'Map Challenge · Capital'
+    return getPracticeModeDefinition(activity.mode).label
   }
   const skills = getSkillsForDrillMode(mode).map(getRecallSkillLabel).join(', then ')
   return `${skills} · ${order === 'random' ? 'Random order' : 'In order'}`

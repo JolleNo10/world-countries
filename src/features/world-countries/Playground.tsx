@@ -3,7 +3,7 @@ import { useRails } from '@/app/layout/PageLayoutContext'
 import type { Continent } from './data/countries'
 import { GeographyBreadcrumbs } from '@/features/world-countries/ui/GeographyBreadcrumbs'
 import { WorldCountriesPanel } from '@/features/world-countries/ui/WorldCountriesPanel'
-import { WORLD_COUNTRIES_PRACTICE_MODES, type WorldCountriesPracticeMode } from '@/features/world-countries/practice/practiceModes'
+import type { WorldCountriesPracticeMode } from '@/features/world-countries/practice/practiceModes'
 
 export function Playground({
   navigation,
@@ -33,9 +33,8 @@ export function Playground({
         <div className="space-y-1"><p className="text-xs font-semibold uppercase tracking-wider text-cyan-400">World Countries · Playground</p><h1 id="world-countries-play-heading" className="text-2xl font-black text-zinc-100">What do you feel like doing?</h1><p className="text-sm text-zinc-500">Practice geography independently.</p></div>
         <div className="grid gap-3 sm:grid-cols-2">
           <PlayCard activity="recite" title="Recite" description="Recall Countries and Capitals in the existing ordered modes." onClick={onOpenRecite} />
-          {WORLD_COUNTRIES_PRACTICE_MODES.map(practiceMode => (
-            <PlayCard key={practiceMode.id} activity={practiceMode.id} title={practiceMode.label} description={practiceMode.description} onClick={() => onOpenPractice(practiceMode.id)} />
-          ))}
+          <PlayCard activity="map-challenge" title="Map Challenge" description="Locate countries using their names or capitals." onClick={() => onOpenPractice('locate-countries')} />
+          <PlayCard activity="country-shapes" title="Country Shapes" description="Recognise countries by their geographic outlines." onClick={() => onOpenPractice('country-from-shape')} />
         </div>
       </section>
     </>

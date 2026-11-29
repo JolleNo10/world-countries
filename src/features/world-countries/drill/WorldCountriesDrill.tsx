@@ -7,7 +7,7 @@ import { useCountryPopulation } from '@/features/world-countries/CountryPopulati
 import { useWorldCountriesGeographyRevision } from '@/features/world-countries/geography/geographyRefresh'
 import { readWorldCountriesGeography } from '@/features/world-countries/geography/worldScope'
 import { getAllSubregionLearningStates, useWorldCountriesSubregionLearningRevision } from '@/features/world-countries/learning/subregionLearningStore'
-import { getDefaultPracticeInteraction, getPracticeModeSkill, resolvePracticeInteraction, type WorldCountriesPracticeInteraction, type WorldCountriesPracticeMode } from '@/features/world-countries/practice/practiceModes'
+import { getPracticeModeInteraction, getPracticeModeSkill, type WorldCountriesPracticeMode } from '@/features/world-countries/practice/practiceModes'
 import { recordCountryRecallAttempt } from '@/features/world-countries/learning/recallProgress'
 import { DrillResults } from './DrillResults'
 import { PracticeResults } from '@/features/world-countries/practice/PracticeResults'
@@ -81,6 +81,9 @@ export function WorldCountriesDrill({ answerMode, onExit, returnLabel = 'Back to
       : loaded
   })
   const [phase, setPhase] = useState<DrillPhase>('setup')
+  const [practiceMode, setPracticeMode] = useState<WorldCountriesPracticeMode | null>(
+    () => initialActivity.kind === 'practice' ? initialActivity.mode : null,
+  )
   const [scopeSource, setScopeSource] = useState<WorldCountriesDrillScopeSource>('geography')
   const [proficiencySelection, setProficiencySelection] = useState<WorldCountriesProficiencySelection>([])
   /**
@@ -90,9 +93,11 @@ export function WorldCountriesDrill({ answerMode, onExit, returnLabel = 'Back to
    * the other threw away work the learner had done.
    */
   const effectiveProficiencySelection = scopeSource === 'proficiency' ? proficiencySelection : []
-  const [practiceInteraction, setPracticeInteraction] = useState<WorldCountriesPracticeInteraction>(
-    () => initialActivity.kind === 'practice' ? getDefaultPracticeInteraction(initialActivity.mode) : 'recall',
-  )
+  const isDrill = initialActivity.kind === 'drill'
+  const currentActivity: WorldCountriesSetupActivity = isDrill
+    ? { kind: 'drill' }
+    : { kind: 'practice', mode: practiceMode ?? 'locate-countries' }
+
   const [setupContinent, setSetupContinent] = useState<Continent | null>(() => initialScope?.kind === 'continent' ? initialScope.continent : initialScope?.kind === 'subregion' ? getSubregionDefinition(initialScope.subregionId).continent : null)
   const [hoveredGroupId, setHoveredGroupId] = useState<string | null>(null)
   const [activeRun, setActiveRun] = useState<ActiveDrillRun | null>(null)
@@ -233,22 +238,21 @@ export function WorldCountriesDrill({ answerMode, onExit, returnLabel = 'Back to
   const startDrill = useCallback(() => startSession(effectivePreferences), [effectivePreferences, startSession])
 
   const startPractice = useCallback(() => {
-    if (initialActivity.kind !== 'practice') return
-    const practiceMode = initialActivity.mode
+    if (initialActivity.kind !== 'practice' || !practiceMode) return
     startSession(effectivePreferences, {
       persistPreferences: false,
       activity: 'practice',
       practiceMode,
       skills: [getPracticeModeSkill(practiceMode)],
-      interaction: resolvePracticeInteraction(practiceMode, practiceInteraction),
+      interaction: getPracticeModeInteraction(practiceMode),
     })
-  }, [effectivePreferences, initialActivity, practiceInteraction, startSession])
+  }, [effectivePreferences, initialActivity.kind, practiceMode, startSession])
 
   const restart = useCallback(() => {
     if (!activeRunActivity) return
     if (activeRunActivity === 'practice') {
       if (!activePracticeMode) return
-      if (initialActivity.kind !== 'practice' || initialActivity.mode !== activePracticeMode) return
+      if (initialActivity.kind !== 'practice') return
       startPractice()
     } else startDrill()
   }, [activePracticeMode, activeRunActivity, initialActivity, startDrill, startPractice])
@@ -385,6 +389,10 @@ export function WorldCountriesDrill({ answerMode, onExit, returnLabel = 'Back to
   }, [])
   const handleModeChange = useCallback((mode: WorldCountriesDrillMode) => updatePreferences({ ...preferences, mode }), [preferences, updatePreferences])
   const handleOrderChange = useCallback((order: WorldCountriesDrillOrder) => updatePreferences({ ...preferences, order }), [preferences, updatePreferences])
+  const handlePracticeModeChange = useCallback((nextMode: WorldCountriesPracticeMode) => {
+    launchGeneration.current += 1
+    setPracticeMode(nextMode)
+  }, [])
   if ((phase === 'recall' || phase === 'practice') && activeRun && activeRunRef.current?.runId === activeRun.runId && launchGeneration.current === activeRun.runId && activeRunMatchesPopulation) {
     if (activeRun.activity === 'practice') {
       return <PracticeSession answerMode={answerMode} fuzzyMatching={settings.worldCountriesFuzzyAnswerMatching} state={activeRun.session} interaction={activeRun.interaction} learningStates={learningStates} proficiencySelection={effectiveProficiencySelection} selection={activeRun.selection} scopeLabel={activeRun.scopeLabel} entries={sessionEntries} activeCountries={activeCountries} onAnswer={record => answerPractice(record, activeRun.runId)} onContinue={correct => continuePractice(correct, activeRun.runId)} onExit={() => exitActiveRun(activeRun.runId)} />
@@ -404,9 +412,8 @@ export function WorldCountriesDrill({ answerMode, onExit, returnLabel = 'Back to
     selection={effectivePreferences}
     mode={effectivePreferences.mode}
     order={effectivePreferences.order}
-    activity={initialActivity}
-    practiceInteraction={practiceInteraction}
-    onPracticeInteractionChange={setPracticeInteraction}
+    activity={currentActivity}
+    onPracticeModeChange={handlePracticeModeChange}
     scopeSource={scopeSource}
     onScopeSourceChange={handleScopeSourceChange}
     proficiencySelection={proficiencySelection}
@@ -417,7 +424,7 @@ export function WorldCountriesDrill({ answerMode, onExit, returnLabel = 'Back to
     onProficiencySelectionChange={handleProficiencySelectionChange}
     onModeChange={handleModeChange}
     onOrderChange={handleOrderChange}
-    onStart={initialActivity.kind === 'drill' ? startDrill : startPractice}
+    onStart={isDrill ? startDrill : startPractice}
     onWorld={goToWorld}
     onExit={onExit ? () => navigateExternally(onExit) : undefined}
     returnLabel={returnLabel}

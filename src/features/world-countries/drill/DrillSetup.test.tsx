@@ -285,23 +285,19 @@ describe('DrillSetup activity boundary', () => {
     expect(dockDescription(mount)).toContain('2 Subregions · 3 Countries')
   })
 
-  it('shows a fixed Practice activity without alternate setup choices', () => {
+  it('shows Country Shapes as a fixed non-recording Practice activity', () => {
     const onStart = vi.fn()
-    const mount = renderSetup({ activity: { kind: 'practice', mode: 'capitals' }, onStart })
+    const mount = renderSetup({ activity: { kind: 'practice', mode: 'country-from-shape' }, onStart })
     const start = startButton(mount)
-    expect(start?.textContent).toBe('Start Capital Practice')
+    expect(start?.textContent).toBe('Start Country Shapes')
     act(() => start?.click())
     expect(onStart).toHaveBeenCalledTimes(1)
 
     renderLatestRight()
-    expect(mount.textContent).toContain('Capital Practice')
+    expect(mount.textContent).toContain('Country Shapes')
     expect(mount.textContent).toContain('non-recording')
     expect(mount.textContent).not.toContain('Drill order')
-    expect(mount.textContent).not.toContain('Learn Countries')
-    expect(mount.textContent).not.toContain('Learn Capitals')
-    expect(mount.textContent).not.toContain('Locate Countries')
-    expect(mount.textContent).not.toContain('Locate Capitals')
-    // The Country scope choice is the only radio group a fixed Practice offers.
+    expect(mount.textContent).not.toContain('Identify countries by:')
     expect([...mount.querySelectorAll<HTMLInputElement>('input[type="radio"]')].every(input => input.dataset.scopeSource)).toBe(true)
   })
 
@@ -312,7 +308,7 @@ describe('DrillSetup activity boundary', () => {
     await act(async () => { await Promise.resolve() })
 
     const start = startButton(mount)
-    expect(start?.textContent).toBe('Start Locate Countries')
+    expect(start?.textContent).toBe('Start Map Challenge')
     expect(start?.disabled).toBe(false)
     act(() => start?.click())
     expect(onStart).toHaveBeenCalledTimes(1)
@@ -336,19 +332,16 @@ describe('DrillSetup activity boundary', () => {
     expect(mount.textContent).not.toContain('Drill mode')
   })
 
-  it('offers the typed and map answer options only for Countries from Capitals Practice', () => {
-    const onPracticeInteractionChange = vi.fn()
-    const mount = renderSetup({ activity: { kind: 'practice', mode: 'countries-from-capitals' }, practiceInteraction: 'location-click', onPracticeInteractionChange })
+  it('offers Map Challenge cue selection without an answer-mode selector', () => {
+    const onPracticeModeChange = vi.fn()
+    const mount = renderSetup({ activity: { kind: 'practice', mode: 'countries-from-capitals' }, onPracticeModeChange })
     renderLatestRight()
 
-    const options = mount.querySelector('[role="radiogroup"][aria-label="Answer with"]')
+    const options = mount.querySelector('[role="radiogroup"][aria-label="Identify countries by"]')
     expect(options).not.toBeNull()
-    expect([...options!.querySelectorAll('button')].map(button => button.textContent)).toEqual(['Click the map', 'Type the answer'])
-    act(() => [...options!.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Type the answer')?.click())
-    expect(onPracticeInteractionChange).toHaveBeenCalledWith('recall')
-
-    act(() => root?.render(createElement(DrillSetup, createSetupProps({ activity: { kind: 'practice', mode: 'locate-countries' }, onPracticeInteractionChange }))))
-    renderLatestRight()
+    expect([...options!.querySelectorAll('button')].map(button => button.textContent)).toEqual(['Country name', 'Capital'])
+    act(() => [...options!.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Country name')?.click())
+    expect(onPracticeModeChange).toHaveBeenCalledWith('locate-countries')
     expect(mount.querySelector('[role="radiogroup"][aria-label="Answer with"]')).toBeNull()
   })
 

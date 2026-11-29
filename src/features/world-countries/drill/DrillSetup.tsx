@@ -20,7 +20,7 @@ import { getDrillModeDefinition, type WorldCountriesDrillMode } from './drillMod
 import type { WorldCountriesDrillOrder } from './drillOrder'
 import { DrillSetupRails } from './DrillSetupRails'
 import type { WorldCountriesSetupActivity } from './setupActivity'
-import { getPracticeModeDefinition, type WorldCountriesPracticeInteraction } from '@/features/world-countries/practice/practiceModes'
+import type { WorldCountriesPracticeMode } from '@/features/world-countries/practice/practiceModes'
 import { deriveDrillSetupLaunchState, describeDrillSetupRun } from './drillSetupScope'
 import { resolveDrillProficiencyScope, type WorldCountriesDrillScopeSource, type WorldCountriesProficiencyActivity, type WorldCountriesProficiencyScope, type WorldCountriesProficiencySelection } from './drillProficiencyScope'
 
@@ -31,7 +31,7 @@ const EMPTY_PROFICIENCY_SCOPE: WorldCountriesProficiencyScope = {
 }
 
 export function DrillSetup({
-  level, setupContinent, selection, selectionMetadata, mode, order, activity, practiceInteraction, onPracticeInteractionChange, scopeSource = 'geography', onScopeSourceChange = () => undefined, proficiencySelection = [], learningStates, hoveredGroupId, onHoverGroup, onSelectionChange, onProficiencySelectionChange = () => undefined, onModeChange, onOrderChange, onStart, onWorld, onSelectContinent, onToggleWorld, onExit, returnLabel = 'Back to guided home', entries = countries,
+  level, setupContinent, selection, selectionMetadata, mode, order, activity, onPracticeModeChange, scopeSource = 'geography', onScopeSourceChange = () => undefined, proficiencySelection = [], learningStates, hoveredGroupId, onHoverGroup, onSelectionChange, onProficiencySelectionChange = () => undefined, onModeChange, onOrderChange, onStart, onWorld, onSelectContinent, onToggleWorld, onExit, returnLabel = 'Back to guided home', entries = countries,
 }: {
   level: 'world' | 'continent'
   setupContinent: Continent | null
@@ -40,8 +40,7 @@ export function DrillSetup({
   mode: WorldCountriesDrillMode
   order: WorldCountriesDrillOrder
   activity: WorldCountriesSetupActivity
-  practiceInteraction?: WorldCountriesPracticeInteraction
-  onPracticeInteractionChange?: (interaction: WorldCountriesPracticeInteraction) => void
+  onPracticeModeChange?: (mode: WorldCountriesPracticeMode) => void
   scopeSource?: WorldCountriesDrillScopeSource
   onScopeSourceChange?: (source: WorldCountriesDrillScopeSource) => void
   proficiencySelection: WorldCountriesProficiencySelection
@@ -164,9 +163,9 @@ export function DrillSetup({
   })
   const activityLabel = isDrill
     ? `Drill · ${getDrillModeDefinition(mode).label}`
-    : `Practice · ${getPracticeModeDefinition(activity.mode).label}`
-  const startLabel = isDrill ? 'Start Drill' : `Start ${getPracticeModeDefinition(activity.mode).label}`
-  const runDescription = describeDrillSetupRun({ activity, mode, order, practiceInteraction })
+    : activity.mode === 'country-from-shape' ? 'Country Shapes' : 'Map Challenge'
+  const startLabel = isDrill ? 'Start Drill' : activity.mode === 'country-from-shape' ? 'Start Country Shapes' : 'Start Map Challenge'
+  const runDescription = describeDrillSetupRun({ activity, mode, order })
   const selectGeography = (nextSelection: WorldCountriesDrillSelection) => onSelectionChange(nextSelection)
   const toggleEntireContinent = () => {
     if (!setupContinent) return
@@ -176,7 +175,7 @@ export function DrillSetup({
   const toggleSubregion = (subregionId: Parameters<typeof toggleDrillSubregion>[1]) => selectGeography(toggleDrillSubregion(selection, subregionId, entries, selectionMetadata))
   const selectProficiency = (nextSelection: WorldCountriesProficiencySelection) => onProficiencySelectionChange(nextSelection)
   return <>
-    <DrillSetupRails level={level} setupContinent={setupContinent} selection={selection} selectionMetadata={selectionMetadata} mode={mode} order={order} activity={activity} practiceInteraction={practiceInteraction} onPracticeInteractionChange={onPracticeInteractionChange} scopeSource={scopeSource} onScopeSourceChange={onScopeSourceChange} proficiencySelection={proficiencySelection} proficiencyScope={proficiencyScope} proficiencyLoading={currentRecallProgress === null} hoveredGroupId={hoveredGroupId} onHoverGroup={onHoverGroup} onWorld={onWorld} onSelectContinent={onSelectContinent} onToggleContinent={continent => toggleWorldContinent(continent)} onToggleWorld={onToggleWorld} onToggleSubregion={toggleSubregion} onSelectEntireContinent={toggleEntireContinent} onProficiencySelectionChange={selectProficiency} onModeChange={onModeChange} onOrderChange={onOrderChange} onExit={onExit} returnLabel={returnLabel} entries={entries} worldOrder={worldOrder} subregionOrder={subregionOrder} editingOrder={editingOrder} onBeginOrderEdit={beginOrderEdit} onCancelOrderEdit={cancelOrderEdit} onDraftWorldOrder={setDraftWorldOrder} onDraftSubregionOrder={setDraftSubregionOrder} onSaveWorldOrder={saveWorldOrder} onSaveSubregionOrder={saveSubregionOrder} />
+    <DrillSetupRails level={level} setupContinent={setupContinent} selection={selection} selectionMetadata={selectionMetadata} mode={mode} order={order} activity={activity} onPracticeModeChange={onPracticeModeChange} scopeSource={scopeSource} onScopeSourceChange={onScopeSourceChange} proficiencySelection={proficiencySelection} proficiencyScope={proficiencyScope} proficiencyLoading={currentRecallProgress === null} hoveredGroupId={hoveredGroupId} onHoverGroup={onHoverGroup} onWorld={onWorld} onSelectContinent={onSelectContinent} onToggleContinent={continent => toggleWorldContinent(continent)} onToggleWorld={onToggleWorld} onToggleSubregion={toggleSubregion} onSelectEntireContinent={toggleEntireContinent} onProficiencySelectionChange={selectProficiency} onModeChange={onModeChange} onOrderChange={onOrderChange} onExit={onExit} returnLabel={returnLabel} entries={entries} worldOrder={worldOrder} subregionOrder={subregionOrder} editingOrder={editingOrder} onBeginOrderEdit={beginOrderEdit} onCancelOrderEdit={cancelOrderEdit} onDraftWorldOrder={setDraftWorldOrder} onDraftSubregionOrder={setDraftSubregionOrder} onSaveWorldOrder={saveWorldOrder} onSaveSubregionOrder={saveSubregionOrder} />
     <MapSurface
       className="animate-fade-in"
       context={(

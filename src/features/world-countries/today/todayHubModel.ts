@@ -90,7 +90,7 @@ export function deriveTodayHubActions({
     : {
         id: 'drill',
         title: 'Custom Drill',
-        detail: plan.curriculumComplete ? 'Learning complete · You\'re caught up for now' : 'Choose what to train',
+        detail: 'Choose what to train',
         tone: 'drill',
       }
   const journeyAction: TodayHubActionDescriptor | null = hubJourneyRecommendation && journeyActionLabel

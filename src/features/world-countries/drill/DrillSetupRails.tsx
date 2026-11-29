@@ -12,7 +12,7 @@ import { WORLD_COUNTRIES_MAIN_DRILL_MODE, WORLD_COUNTRIES_SUB_DRILL_MODES, type 
 import { getDrillSelectionCounts, type DrillSelectionMetadata, type WorldCountriesDrillSelection } from './drillSelection'
 import type { WorldCountriesDrillOrder } from './drillOrder'
 import { formatCountryCount } from './drillSetupScope'
-import { getPracticeInteractionLabel, getPracticeModeDefinition, resolvePracticeInteraction, type WorldCountriesPracticeInteraction, type WorldCountriesPracticeMode } from '@/features/world-countries/practice/practiceModes'
+import { getPracticeModeDefinition, type WorldCountriesPracticeMode } from '@/features/world-countries/practice/practiceModes'
 import { WORLD_COUNTRIES_PROFICIENCY_FILTERS, type WorldCountriesDrillScopeSource, type WorldCountriesProficiencyScope, type WorldCountriesProficiencySelection, type WorldCountriesProficiencyFilter } from './drillProficiencyScope'
 import type { WorldCountriesSetupActivity } from './setupActivity'
 
@@ -24,8 +24,7 @@ export function DrillSetupRails({
   mode,
   order,
   activity,
-  practiceInteraction,
-  onPracticeInteractionChange,
+  onPracticeModeChange,
   scopeSource,
   onScopeSourceChange,
   proficiencySelection,
@@ -62,8 +61,7 @@ export function DrillSetupRails({
   mode: WorldCountriesDrillMode
   order: WorldCountriesDrillOrder
   activity: WorldCountriesSetupActivity
-  practiceInteraction?: WorldCountriesPracticeInteraction
-  onPracticeInteractionChange?: (interaction: WorldCountriesPracticeInteraction) => void
+  onPracticeModeChange?: (mode: WorldCountriesPracticeMode) => void
   scopeSource: WorldCountriesDrillScopeSource
   onScopeSourceChange: (source: WorldCountriesDrillScopeSource) => void
   proficiencySelection: WorldCountriesProficiencySelection
@@ -136,10 +134,10 @@ export function DrillSetupRails({
         />
       </section>
     ),
-    right: <div className="space-y-3"><WorldCountriesPanel className="space-y-3">{activity.kind === 'drill' ? <CurrentDrillPanel mode={mode} order={order} groupName={modeGroupName} onModeChange={onModeChange} onOrderChange={onOrderChange} countryScope={countryScope} /> : <FixedPracticePanel mode={activity.mode} interaction={practiceInteraction} onInteractionChange={onPracticeInteractionChange} countryScope={countryScope} />}</WorldCountriesPanel>{onExit && <button type="button" onClick={onExit} className="w-full rounded-lg border border-zinc-700 px-3 py-2 text-sm font-semibold text-zinc-300 hover:border-cyan-500 hover:text-zinc-100">{returnLabel}</button>}</div>,
+    right: <div className="space-y-3"><WorldCountriesPanel className="space-y-3">{activity.kind === 'drill' ? <CurrentDrillPanel mode={mode} order={order} groupName={modeGroupName} onModeChange={onModeChange} onOrderChange={onOrderChange} countryScope={countryScope} /> : <FixedPracticePanel mode={activity.mode} onModeChange={onPracticeModeChange} countryScope={countryScope} />}</WorldCountriesPanel>{onExit && <button type="button" onClick={onExit} className="w-full rounded-lg border border-zinc-700 px-3 py-2 text-sm font-semibold text-zinc-300 hover:border-cyan-500 hover:text-zinc-100">{returnLabel}</button>}</div>,
     leftLabel: 'Geography',
     rightLabel: activity.kind === 'drill' ? 'Drill' : 'Practice',
-  }), [activity, continent, countryScope, returnLabel, onPracticeInteractionChange, practiceInteraction, editingOrder, entries, hoveredGroupId, level, mode, modeGroupName, onBeginOrderEdit, onCancelOrderEdit, onDraftSubregionOrder, onDraftWorldOrder, onExit, onHoverGroup, onModeChange, onOrderChange, onSaveSubregionOrder, onSaveWorldOrder, onSelectContinent, onSelectEntireContinent, onToggleContinent, onToggleSubregion, onToggleWorld, onWorld, order, proficiencySelected, selection, selectionMetadata, subregions, worldOrder])
+  }), [activity, continent, countryScope, returnLabel, onPracticeModeChange, editingOrder, entries, hoveredGroupId, level, mode, modeGroupName, onBeginOrderEdit, onCancelOrderEdit, onDraftSubregionOrder, onDraftWorldOrder, onExit, onHoverGroup, onModeChange, onOrderChange, onSaveSubregionOrder, onSaveWorldOrder, onSelectContinent, onSelectEntireContinent, onToggleContinent, onToggleSubregion, onToggleWorld, onWorld, order, proficiencySelected, selection, selectionMetadata, subregions, worldOrder])
   useRails(rails)
   return null
 }
@@ -151,11 +149,13 @@ function CurrentDrillPanel({ mode, order, groupName, onModeChange, onOrderChange
 
 
 
-function FixedPracticePanel({ mode, interaction, onInteractionChange, countryScope }: { mode: WorldCountriesPracticeMode; interaction?: WorldCountriesPracticeInteraction; onInteractionChange?: (interaction: WorldCountriesPracticeInteraction) => void; countryScope: CountryScopeSectionProps }) {
+function FixedPracticePanel({ mode, onModeChange, countryScope }: { mode: WorldCountriesPracticeMode; onModeChange?: (mode: WorldCountriesPracticeMode) => void; countryScope: CountryScopeSectionProps }) {
   const definition = getPracticeModeDefinition(mode)
-  const label = definition.label
-  const selectedInteraction = resolvePracticeInteraction(mode, interaction)
-  return <section className="space-y-3" aria-labelledby="world-countries-practice-heading"><div><p className="text-xs font-semibold uppercase tracking-wider text-violet-400">Practice</p><h2 id="world-countries-practice-heading" className="mt-1 text-lg font-bold text-zinc-100">{label}</h2><p className="mt-1 text-sm leading-relaxed text-zinc-400">{definition.description}</p></div>{definition.interactions.length > 1 && onInteractionChange && <div className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-3"><div className="flex items-center justify-between gap-3"><h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Answer with</h3><div className="inline-flex rounded-md border border-zinc-800 bg-zinc-950/60 p-0.5" role="radiogroup" aria-label="Answer with">{definition.interactions.map(candidate => <button key={candidate} type="button" role="radio" aria-checked={candidate === selectedInteraction} onClick={() => onInteractionChange(candidate)} className={`min-w-[4.25rem] rounded px-2 py-1 text-xs font-semibold ${candidate === selectedInteraction ? 'bg-cyan-600/40 text-cyan-100' : 'text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200'}`}>{getPracticeInteractionLabel(candidate)}</button>)}</div></div></div>}<p className="text-xs leading-relaxed text-zinc-500">Practice is non-recording and does not affect Learning, recall status, or evidence.</p><CountryScopeSection {...countryScope} /></section>
+  const isMapChallenge = mode === 'locate-countries' || mode === 'countries-from-capitals'
+  const label = isMapChallenge ? 'Map Challenge' : definition.label
+  const description = isMapChallenge ? 'Locate countries using their names or capitals.' : definition.description
+  const cueLabel = mode === 'countries-from-capitals' ? 'Capital' : 'Country name'
+  return <section className="space-y-3" aria-labelledby="world-countries-practice-heading"><div><p className="text-xs font-semibold uppercase tracking-wider text-violet-400">Practice</p><h2 id="world-countries-practice-heading" className="mt-1 text-lg font-bold text-zinc-100">{label}</h2><p className="mt-1 text-sm leading-relaxed text-zinc-400">{description}</p></div>{isMapChallenge && onModeChange && <fieldset className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-3"><legend className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Identify countries by:</legend><div className="mt-2 inline-flex max-w-full rounded-md border border-zinc-800 bg-zinc-950/60 p-0.5" role="radiogroup" aria-label="Identify countries by"><button type="button" role="radio" aria-checked={mode === 'locate-countries'} onClick={() => onModeChange('locate-countries')} className={`rounded px-2 py-1 text-xs font-semibold ${mode === 'locate-countries' ? 'bg-cyan-600/40 text-cyan-100' : 'text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200'}`}>Country name</button><button type="button" role="radio" aria-checked={mode === 'countries-from-capitals'} onClick={() => onModeChange('countries-from-capitals')} className={`rounded px-2 py-1 text-xs font-semibold ${mode === 'countries-from-capitals' ? 'bg-cyan-600/40 text-cyan-100' : 'text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200'}`}>Capital</button></div><p className="mt-2 text-xs leading-relaxed text-zinc-500">Current cue: {cueLabel}. Answers are always selected on the map.</p></fieldset>}<p className="text-xs leading-relaxed text-zinc-500">Practice is non-recording and does not affect Learning, recall status, or evidence.</p><CountryScopeSection {...countryScope} /></section>
 }
 
 interface CountryScopeSectionProps {

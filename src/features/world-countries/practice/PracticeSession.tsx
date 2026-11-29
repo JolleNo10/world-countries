@@ -79,14 +79,14 @@ export function PracticeSession({ answerMode, fuzzyMatching, state, selection, s
   const capitalCandidates = useMemo(() => scopeCountries.map(entry => entry.capital), [scopeCountries])
   const answerOptions = useMemo(() => {
     if (!step || !country) return []
-    const expected = step.skill === 'country-to-capital' ? country.capital : country.country
-    const values = entries.map(entry => step.skill === 'country-to-capital' ? entry.capital : entry.country)
+    const expected = country.country
+    const values = entries.map(entry => entry.country)
     return shuffle([expected, ...shuffle([...new Set(values.filter(value => value !== expected))]).slice(0, 3)])
   }, [country, entries, step])
 
   if (!step || !country) return null
 
-  const expectedAnswer = step.skill === 'country-to-capital' ? country.capital : country.country
+  const expectedAnswer = country.country
   const task = deriveRecallTaskPresentation(step.skill, country)
   const isLocationQuestion = step.skill === 'location-to-country'
   const isCapitalQuestion = step.skill === 'capital-to-country'
@@ -115,8 +115,10 @@ export function PracticeSession({ answerMode, fuzzyMatching, state, selection, s
   }
 
   const activityTask: WorldCountriesActivityTask = {
-    direction: task.direction,
-    cue: task.cue,
+    direction: isMapClickPractice ? 'Map Challenge' : task.direction,
+    cue: isMapClickPractice
+      ? isCapitalQuestion ? `Find the Country whose Capital is ${country.capital}` : `Find the Country: ${country.country}`
+      : task.cue,
     sessionContext: <><span className="text-zinc-300">{resolvedScopeLabel}</span> · Practice</>,
     answerKind: task.answerKind,
     progress: { label: 'Country', current: Math.min(state.countryIndex + 1, state.countryOrder.length), total: state.countryOrder.length, percent: state.countryOrder.length ? Math.round((state.countryIndex / state.countryOrder.length) * 100) : 0 },

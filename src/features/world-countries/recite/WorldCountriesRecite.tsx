@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { AnswerMode } from '@/core/types'
 import { useSettings } from '@/app/settings/SettingsContext'
 import type { Continent } from '@/features/world-countries/data/countries'
@@ -32,7 +32,7 @@ import type { ReciteMapAssistance } from './recitePresentation'
 
 type RecitePhase = 'setup' | 'session' | 'complete'
 
-export function WorldCountriesRecite({ answerMode: _answerMode, onExit, returnLabel = 'Back to guided home', navigation }: { answerMode: AnswerMode; onExit?: () => void; returnLabel?: string; navigation?: ReactNode }) {
+export function WorldCountriesRecite({ answerMode: _answerMode, onExit, returnLabel = 'Back to guided home' }: { answerMode: AnswerMode; onExit?: () => void; returnLabel?: string }) {
   const { settings } = useSettings()
   const activeCountries = useCountryPopulation()
   const geographyRevision = useWorldCountriesGeographyRevision()
@@ -198,7 +198,6 @@ export function WorldCountriesRecite({ answerMode: _answerMode, onExit, returnLa
         progress={progress}
         onExit={onExit}
         returnLabel={returnLabel}
-        navigation={navigation}
       />
     )
   }

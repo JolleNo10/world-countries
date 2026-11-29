@@ -86,7 +86,8 @@ describe('World Countries product navigation', () => {
 
     expect(mount.querySelector('#world-countries-play-heading')).not.toBeNull()
     expect(mount.querySelector('[data-play-activity="recite"]')).not.toBeNull()
-    expect(mount.querySelector('[data-play-activity="custom-drill"]')).toBeNull()
+    expect(mount.querySelector('[data-play-activity="map-challenge"]')).not.toBeNull()
+    expect(mount.querySelector('[data-play-activity="country-shapes"]')).not.toBeNull()
     expect(mount.querySelector('[data-play-activity="quiz"]')).toBeNull()
     expect(productButton(mount, 'Playground')?.getAttribute('aria-current')).toBe('page')
   })
@@ -117,7 +118,7 @@ describe('World Countries product navigation', () => {
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-play-activity="recite"]')?.click())
     expect(mount.querySelector('nav[aria-label="World Countries product navigation"]')).toBeNull()
 
-    await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Back to World')?.click())
+    await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Back to Playground')?.click())
     await act(async () => productButton(mount, 'Quiz')?.click())
     expect(mount.querySelector('nav[aria-label="World Countries product navigation"]')).not.toBeNull()
     await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Mutate Quiz')?.click())
@@ -132,10 +133,19 @@ describe('World Countries product navigation', () => {
     expect(mount.querySelector('nav[aria-label="World Countries product navigation"]')).toBeNull()
   })
 
+  it('returns non-recording Practice to Playground with its local context', async () => {
+    const mount = await renderShell()
+    await act(async () => productButton(mount, 'Playground')?.click())
+    await act(async () => mount.querySelector<HTMLButtonElement>('[data-play-activity="map-challenge"]')?.click())
+    expect(mount.querySelector('[data-testid="drill-workflow"]')?.textContent).toContain('Back to Playground')
+    await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Back to Playground')?.click())
+    expect(mount.querySelector('#world-countries-play-heading')).not.toBeNull()
+  })
+
   it('keeps the existing Playground Practice cards routed to their workflow owner', async () => {
     const mount = await renderShell()
     await act(async () => productButton(mount, 'Playground')?.click())
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-play-activity="locate-countries"]')?.click())
+    await act(async () => mount.querySelector<HTMLButtonElement>('[data-play-activity="map-challenge"]')?.click())
 
     expect(mount.querySelector('[data-testid="drill-workflow"]')?.textContent).toContain('practice locate-countries')
   })

@@ -63,15 +63,32 @@ establishment. Setup and launch use the same membership-aware eligibility
 rules; the primary Country-and-Capital status map is omitted from Flags-only
 results because it does not represent Flag performance.
 
-Fixed non-recording Practice offers Locate Countries, Countries from
-Capitals, Capital Practice and Country from Shape, including the map-backed
-Learn & Practise path. Countries from Capitals supports typed and map-click
-answers to the same prompt. A separate Locate Capitals mode would duplicate
-the skill. Country from Shape fits isolated source geometry, then incorrect
-feedback reveals the active Subregion and highlights the target on the same map.
+Playground Practice is non-recording and offers three product activities:
+Recite, Map Challenge and Country Shapes. Map Challenge is the product-facing
+grouping of the existing `locate-countries` and `countries-from-capitals`
+concrete modes. Both use the shared geography/proficiency setup, always answer
+by clicking the map, and retain their existing atomic skills:
+`location-to-country` for a Country-name cue and `capital-to-country` for a
+Capital cue. The selected concrete mode is transient coordinator state; it
+controls setup copy, proficiency membership, launch, interaction and restart.
+The cue is not saved and Map Challenge does not create a `map-challenge`
+identity. This rejects adding a third execution engine or persisting a
+product-level preference merely to represent the grouping.
+
+Country Shapes uses the fixed `shape-to-country` mode and preserves the global
+answer-mode behavior, including typed and multiple-choice recall. It fits
+isolated source geometry, then incorrect feedback reveals the active Subregion
+and highlights the target on the same map. Capital Practice and typed reverse-
+Capital Practice are no longer Playground activities: country-to-capital and
+capital-to-country recall remain available through recorded Home Drill and
+Quiz respectively. The earlier choice to keep typed and map-click interactions
+under Countries from Capitals is retired because Map Challenge is now
+map-click only; the two map cues remain separate concrete modes.
+
 Practice and Quiz keep answers, progress, accuracy, retries and results
-transient. They write no evidence, milestones, Drill progress or activity
-history.
+transient. Recite retains its existing progress storage and persistence. Practice
+and Quiz write no evidence, milestones, Drill progress or activity history. Recorded Drill remains Home-owned and writes its accepted evidence
+before external navigation.
 
 ## Quiz
 

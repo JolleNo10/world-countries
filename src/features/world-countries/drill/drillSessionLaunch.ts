@@ -6,7 +6,7 @@ import { loadRecallProgress } from '@/features/world-countries/learning/recallPr
 import { CORE_RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
 import { createWorldCountriesEstablishedLearningReadinessByCountry, getWorldCountriesLearningStateList, type WorldCountriesLearningStates } from '@/features/world-countries/learning/learningReadiness'
 import type { RecallSkill } from '@/features/world-countries/learning/recallTargets'
-import type { WorldCountriesPracticeMode } from '@/features/world-countries/practice/practiceModes'
+import { getPracticeModeInteraction, getPracticeModeSkill, type WorldCountriesPracticeMode } from '@/features/world-countries/practice/practiceModes'
 import { createDrillCountryOrder, getWorldCountriesSessionOrder } from './drillOrder'
 import { getSkillsForDrillMode } from './drillModes'
 import { getCountriesForDrillSelectionInEffectiveOrder, getDrillSelectionScopeLabel, normalizeDrillSelection, type DrillSelectionMetadata, type WorldCountriesDrillSelection } from './drillSelection'
@@ -61,7 +61,10 @@ export function resolveDrillSessionLaunch({
   },
   learningStates = [],
 }: ResolveDrillSessionLaunchOptions): WorldCountriesDrillSessionLaunch | null | Promise<WorldCountriesDrillSessionLaunch | null> {
-  if (activity === 'practice' && !practiceMode) return null
+  const selectedPracticeMode = practiceMode
+  if (activity === 'practice' && !selectedPracticeMode) return null
+  const resolvedInteraction = activity === 'practice' ? getPracticeModeInteraction(selectedPracticeMode!) : interaction
+  const resolvedSkills = activity === 'practice' ? [getPracticeModeSkill(selectedPracticeMode!)] : skills
 
   const normalizedStartSelection = normalizeDrillSelection(startPreferences, activeCountries, selectionMetadata)
   const selection: WorldCountriesDrillSelection = normalizedStartSelection
@@ -91,15 +94,15 @@ export function resolveDrillSessionLaunch({
         resolvedCountryIds,
         getWorldCountriesSessionOrder(activity, startPreferences.order),
       ),
-      ...(skills ? { skills: [...skills] } : {}),
-      interaction,
+      ...(resolvedSkills ? { skills: [...resolvedSkills] } : {}),
+      interaction: resolvedInteraction,
       activity,
       ...(practiceMode ? { practiceMode } : {}),
     }
   }
 
   if (!countryIds && proficiencySelection.length > 0) {
-    const proficiencySkills: RecallSkill[] = [...new Set<RecallSkill>([...CORE_RECALL_SKILLS, ...(skills ?? getSkillsForDrillMode(startPreferences.mode)), 'flag-to-country'])]
+    const proficiencySkills: RecallSkill[] = [...new Set<RecallSkill>([...CORE_RECALL_SKILLS, ...(resolvedSkills ?? getSkillsForDrillMode(startPreferences.mode)), 'flag-to-country'])]
     return loadRecallProgress({
       countryIds: activeCountries.map(country => country.id),
       skills: proficiencySkills,
@@ -114,7 +117,7 @@ export function resolveDrillSessionLaunch({
         selection: proficiencySelection,
         recallProgress: progress,
         activity: activity === 'practice'
-          ? { kind: 'practice', mode: practiceMode ?? (interaction === 'location-click' ? 'locate-countries' : 'capitals') }
+          ? { kind: 'practice', mode: selectedPracticeMode! }
           : { kind: 'drill', mode: startPreferences.mode },
         entries: activeCountries,
         selectionMetadata,

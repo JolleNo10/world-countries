@@ -59,10 +59,7 @@ export function WorldCountries({ answerMode }: { answerMode: AnswerMode }) {
     setQuizEntry(continent ? { kind: 'continent', continent } : { kind: 'world' })
     setArea('quiz')
   }, [continent])
-  const openWorkflow = useCallback((workflow: Extract<WorldCountriesArea, 'drill' | 'recite'>) => {
-    if (workflow === 'drill') setDrillEntry(null)
-    setArea(workflow)
-  }, [])
+
   const openDrillEntry = useCallback((entry: DrillEntry) => {
     setDrillEntry(entry)
     setArea('drill')
@@ -71,15 +68,16 @@ export function WorldCountries({ answerMode }: { answerMode: AnswerMode }) {
     openDrillEntry({ activity: { kind: 'practice', mode } })
   }, [openDrillEntry])
   const openTodayNavigation = useCallback((navigation: WorldCountriesTodayNavigation) => {
-    if (navigation.area === 'drill') {
-      openDrillEntry({ activity: { kind: 'drill' }, initialScope: navigation.scope })
-      return
-    }
-    openWorkflow(navigation.area)
-  }, [openDrillEntry, openWorkflow])
+    openDrillEntry({ activity: { kind: 'drill' }, initialScope: navigation.scope })
+  }, [openDrillEntry])
   const homeNavigation = useMemo(() => <WorldCountriesNavigation destination="home" onHome={() => undefined} onPlayground={openPlayground} onQuiz={openQuiz} />, [openPlayground, openQuiz])
   const playgroundNavigation = useMemo(() => <WorldCountriesNavigation destination="playground" onHome={goToScope} onPlayground={() => undefined} onQuiz={openQuiz} />, [goToScope, openQuiz])
   const quizNavigation = useMemo(() => <WorldCountriesNavigation destination="quiz" onHome={goToScope} onPlayground={openPlayground} onQuiz={() => undefined} />, [goToScope, openPlayground])
+  const exitDrillEntry = useCallback(() => {
+    const parent = drillEntry?.activity.kind === 'practice' ? 'playground' : continent ? 'continent' : 'home'
+    setDrillEntry(null)
+    setArea(parent)
+  }, [continent, drillEntry?.activity.kind])
   const returnLabel = `Back to ${continent ?? 'World'}`
 
   return (
@@ -87,8 +85,8 @@ export function WorldCountries({ answerMode }: { answerMode: AnswerMode }) {
       {area === 'home' && <WorldCountriesToday answerMode={answerMode} navigation={homeNavigation} onNavigate={openTodayNavigation} onSelectContinent={goToContinent} />}
       {area === 'continent' && continent && <WorldCountriesToday answerMode={answerMode} continent={continent} worldJourneyContinent={worldJourneyContinent} navigation={homeNavigation} onNavigate={openTodayNavigation} onSelectContinent={goToContinent} onWorld={goHome} />}
       {area === 'playground' && <Playground navigation={playgroundNavigation} scopeLabel={continent ?? 'World'} scopeContinent={continent ?? undefined} onBack={goToScope} onOpenRecite={openRecite} onOpenPractice={openPractice} />}
-      {area === 'drill' && <WorldCountriesDrill answerMode={answerMode} onExit={goToScope} returnLabel={returnLabel} initialActivity={drillEntry?.activity} initialScope={drillEntry?.initialScope} />}
-      {area === 'recite' && <WorldCountriesRecite answerMode={answerMode} onExit={goToScope} returnLabel={returnLabel} />}
+      {area === 'drill' && <WorldCountriesDrill answerMode={answerMode} onExit={exitDrillEntry} returnLabel={drillEntry?.activity.kind === 'practice' ? 'Back to Playground' : returnLabel} initialActivity={drillEntry?.activity} initialScope={drillEntry?.initialScope} />}
+      {area === 'recite' && <WorldCountriesRecite answerMode={answerMode} onExit={() => setArea('playground')} returnLabel="Back to Playground" />}
       {area === 'quiz' && <WorldCountriesQuiz answerMode={answerMode} onExit={goToScope} returnLabel={returnLabel} initialScope={quizEntry} navigation={quizNavigation} />}
     </CountryPopulationProvider>
   )

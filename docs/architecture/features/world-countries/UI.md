@@ -36,9 +36,11 @@ workflow companion.
 The dock provides navigation, checkpoints, forms, hints and completion
 actions. Checkpoint and completion status and actions stay together. Typed
 Practice, Final recall and typed Drill keep answer entry below the map to
-avoid obscuring labels. Review traversal can overlay the map, and location
-click or multiple choice can attach below it. Desktop overlays fall back to
-normal flow on smaller screens. Activity owners decide which state and
+avoid obscuring labels. Map Challenge is the exception: both of its concrete
+cues use map clicks and keep the expected Country out of labels and target
+highlights until submission. Review traversal can overlay the map, and
+location click or multiple choice can attach below it. Desktop overlays fall
+back to normal flow on smaller screens. Activity owners decide which state and
 controls to supply.
 
 Map-backed Learning keeps the context rail registered across walkthrough,

@@ -3,7 +3,6 @@ import type { RecallSkill } from '@/features/world-countries/learning/recallTarg
 export type WorldCountriesPracticeMode =
   | 'locate-countries'
   | 'countries-from-capitals'
-  | 'capitals'
   | 'country-from-shape'
 
 /** How the learner answers: typing / choosing, or clicking the map. */
@@ -14,45 +13,37 @@ export interface WorldCountriesPracticeModeDefinition {
   label: string
   description: string
   skill: RecallSkill
-  /** Supported answer interactions, most natural first. */
-  interactions: readonly WorldCountriesPracticeInteraction[]
+  /** The one answer interaction supported by this concrete mode. */
+  interaction: WorldCountriesPracticeInteraction
 }
 
 /**
  * Non-recording Playground activities.
  *
- * Capital → Country is one mode with two answer interactions rather than two
- * modes: a separate "Locate Capitals" card described the same prompt and the
- * same skill, and only differed in how the answer was given.
+ * Map Challenge groups the two existing location-click modes at the product
+ * level; their concrete mode IDs and recall skills remain distinct.
  */
 export const WORLD_COUNTRIES_PRACTICE_MODES: readonly WorldCountriesPracticeModeDefinition[] = [
   {
     id: 'locate-countries',
     label: 'Locate Countries',
-    description: 'Practise clicking each target Country on the map.',
+    description: 'Identify countries from their names on the map.',
     skill: 'location-to-country',
-    interactions: ['location-click'],
+    interaction: 'location-click',
   },
   {
     id: 'countries-from-capitals',
     label: 'Countries from Capitals',
-    description: 'Given a Capital, name its Country by typing it or by clicking the map.',
+    description: 'Identify countries from their Capitals on the map.',
     skill: 'capital-to-country',
-    interactions: ['location-click', 'recall'],
-  },
-  {
-    id: 'capitals',
-    label: 'Capital Practice',
-    description: 'Practise Country-to-Capital recall without recording progress.',
-    skill: 'country-to-capital',
-    interactions: ['recall'],
+    interaction: 'location-click',
   },
   {
     id: 'country-from-shape',
-    label: 'Country from Shape',
-    description: 'Identify a Country from its isolated geographic shape.',
+    label: 'Country Shapes',
+    description: 'Recognise countries by their geographic outlines.',
     skill: 'shape-to-country',
-    interactions: ['recall'],
+    interaction: 'recall',
   },
 ]
 
@@ -72,19 +63,6 @@ export function getPracticeModeSkill(mode: WorldCountriesPracticeMode): RecallSk
   return getPracticeModeDefinition(mode).skill
 }
 
-export function getDefaultPracticeInteraction(mode: WorldCountriesPracticeMode): WorldCountriesPracticeInteraction {
-  return getPracticeModeDefinition(mode).interactions[0]!
-}
-
-/** Resolve a requested interaction against what the mode actually supports. */
-export function resolvePracticeInteraction(
-  mode: WorldCountriesPracticeMode,
-  requested: WorldCountriesPracticeInteraction | undefined,
-): WorldCountriesPracticeInteraction {
-  const { interactions } = getPracticeModeDefinition(mode)
-  return requested && interactions.includes(requested) ? requested : interactions[0]!
-}
-
-export function getPracticeInteractionLabel(interaction: WorldCountriesPracticeInteraction): string {
-  return interaction === 'location-click' ? 'Click the map' : 'Type the answer'
+export function getPracticeModeInteraction(mode: WorldCountriesPracticeMode): WorldCountriesPracticeInteraction {
+  return getPracticeModeDefinition(mode).interaction
 }

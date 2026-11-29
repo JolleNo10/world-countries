@@ -53,28 +53,6 @@ describe('World Countries Drill proficiency scope', () => {
     expect(scope.countryIds).toEqual(['SE', 'NO'])
   })
 
-  it('uses Country to Capital proficiency for Capitals Practice', () => {
-    const progress = deriveRecallProgress({
-      countryIds: ['NO', 'SE'],
-      skills: ['location-to-country', 'country-to-capital'],
-    }, [
-      progressFor('NO', 'location-to-country', false),
-      progressFor('SE', 'location-to-country', false),
-      progressFor('NO', 'country-to-capital', true),
-      progressFor('SE', 'country-to-capital', false),
-    ])
-
-    const scope = resolveDrillProficiencyScope({
-      continent: 'Europe',
-      selection: ['weak'],
-      recallProgress: progress,
-      activity: { kind: 'practice', mode: 'capitals' },
-      entries: [norway, sweden],
-    })
-
-    expect(scope.countryIds).toEqual(['SE'])
-    expect(scope.counts).toEqual({ weak: 1, developing: 1 })
-  })
 
   it('uses Capital to Country proficiency for Countries from Capitals Practice', () => {
     const progress = deriveRecallProgress({

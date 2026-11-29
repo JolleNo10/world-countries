@@ -12,17 +12,10 @@ describe('Drill setup run description', () => {
       .toBe('Country → Capital · In order')
   })
 
-  it('omits order for Practice, which always randomises', () => {
+  it('describes the selected Map Challenge cue without an order setting', () => {
     expect(describeDrillSetupRun({ activity: { kind: 'practice', mode: 'locate-countries' }, mode: 'countries', order: 'ordered' }))
-      .toBe('Location → Country')
-  })
-
-  it('names the answer interaction only where Practice actually offers the choice', () => {
-    expect(describeDrillSetupRun({
-      activity: { kind: 'practice', mode: 'countries-from-capitals' },
-      mode: 'countries',
-      order: 'random',
-      practiceInteraction: 'recall',
-    })).toBe('Capital → Country · Type the answer')
+      .toBe('Map Challenge · Country name')
+    expect(describeDrillSetupRun({ activity: { kind: 'practice', mode: 'countries-from-capitals' }, mode: 'countries', order: 'random' }))
+      .toBe('Map Challenge · Capital')
   })
 })

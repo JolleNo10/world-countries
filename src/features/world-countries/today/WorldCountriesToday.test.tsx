@@ -543,6 +543,8 @@ describe('World Countries Today', () => {
     expect(railMount.textContent).not.toContain('Next in journey')
     expect(hub?.querySelector('[data-today-action="review"]')?.textContent).toContain('Review 2 now')
     expect(hub?.querySelector('[data-today-action="review"]')?.getAttribute('data-recommended')).toBe('true')
+    expect(hub?.querySelector('[data-today-action="drill"]')?.textContent).toContain('Choose what to train')
+    expect(hub?.querySelector('[data-today-action="drill"]')?.textContent).not.toContain('caught up')
     expect(hub?.querySelector('[data-today-action="journey"]')?.textContent).toContain('Learn 5 countries · Northern Europe')
     expect(hub?.querySelector('[data-today-action="drill"]')).not.toBeNull()
   })
@@ -1395,7 +1397,7 @@ describe('World Countries Today', () => {
     expect(mount.querySelector('[data-today-action="drill"]')).not.toBeNull()
     expect(mount.querySelector('[data-today-action="drill"]')?.textContent).toContain('Custom Drill')
     await act(async () => mount.querySelector<HTMLButtonElement>('[data-today-action="drill"]')?.click())
-    expect(onNavigate).toHaveBeenCalledWith({ area: 'drill', scope: { kind: 'continent', continent: 'Europe' } })
+    expect(onNavigate).toHaveBeenCalledWith({ area: 'drill', scope: { kind: 'subregion', subregionId: 'southern-europe' } })
   })
 
   it('falls back to the planner focus when the selected Subregion leaves the active population', async () => {
