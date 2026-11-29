@@ -131,6 +131,32 @@ describe('World Countries progress hierarchy', () => {
     expect(mount.querySelector('[data-testid="world-mastery-summary"]')?.textContent).toContain('0 / 2 Countries fully mastered')
   })
 
+  it('uses the same Mastered+ derivation for World, Continent and Subregion summaries', () => {
+    const active = countries.filter(country => country.id === 'NO' || country.id === 'SE')
+    const attempts = active.flatMap((country, countryIndex) =>
+      (['location-to-country', 'country-to-capital', ...(country.id === 'NO' ? ['flag-to-country'] : [])] as const)
+        .flatMap((skill, skillIndex) => [0, 1, 2].map(day => ({
+          itemId: `world-countries:${skill}:${country.id}`,
+          at: countryIndex * 100 + skillIndex * 10 + day,
+          ok: true,
+          ms: 100,
+          evidenceKind: 'recall' as const,
+          localDate: `2026-08-${10 + day}`,
+        }))),
+    )
+
+    const world = renderProgress('World', active, [], attempts)
+    expect(world.querySelector('[data-testid="world-mastery-summary"]')?.textContent).toContain('Mastered+ 50%')
+    expect(world.querySelector('article')?.textContent).toContain('Mastered+ 50%')
+
+    const europe = renderProgress('Europe', active, [], attempts)
+    expect(europe.querySelector('[data-testid="world-mastery-summary"]')?.textContent).toContain('Mastered+ 50%')
+    const region = [...europe.querySelectorAll('article')].find(row => row.querySelector('h2')?.textContent === 'Northern Europe')
+    expect(region?.textContent).toContain('Mastered+ 50%')
+    expect(region?.textContent).toContain('1 / 2 Countries Mastered+')
+    expect(region?.textContent).toContain('Countries and Capitals mastery · Mastered')
+  })
+
   it('keeps in-progress Country recall wording in Progress', () => {
     const northern = countries.find(country => country.subregionId === 'northern-europe')!
     const attempts = [{ itemId: `world-countries:location-to-country:${northern.id}`, at: 1, ok: false, ms: 100, evidenceKind: 'recall' as const, localDate: '2026-08-10' }]

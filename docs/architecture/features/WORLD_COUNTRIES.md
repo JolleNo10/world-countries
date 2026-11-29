@@ -37,8 +37,9 @@ and Flags in mixed blocks. Guided Flag Learning records acquisition
 evidence. Learning flows own their milestones. The geographical Journey
 recommends Countries, Capitals and Flags in order within a Subregion. Its focused
 Journey rail also supports independent Flag Learning. Progress shows all
-three curriculum dimensions alongside the primary Countries and Capitals
-mastery summary.
+three curriculum dimensions alongside one combined status that promotes to
+Mastered+ only after all active Countries reach primary Countries-and-Capitals
+mastery.
 Geography and mnemonic editing live in existing workflow context.
 
 `WorldCountries.tsx` owns feature navigation and resolves the active Country

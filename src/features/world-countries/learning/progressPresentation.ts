@@ -77,7 +77,7 @@ export function getWorldCountriesSkillStatusColor(status: WorldCountriesSkillSta
   return status === 'NOT_LEARNED' ? WORLD_COUNTRIES_LEARNING_BASE : getCountryProgressColor(status)
 }
 
-export const WORLD_COUNTRIES_CORE_FINISH_LINE_EXPLANATION = 'Mastered requires both Location → Country and Country → Capital to be Mastered.'
+export const WORLD_COUNTRIES_CORE_FINISH_LINE_EXPLANATION = 'Mastered: Countries and Capitals. Mastered+: Countries, Capitals and Flags.'
 
 export const WORLD_COUNTRIES_PROGRESS_COLORS: Readonly<Record<WorldCountriesProgressState, string>> = {
   learned: '#90796F',

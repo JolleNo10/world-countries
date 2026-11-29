@@ -70,12 +70,13 @@ function renderRails(overrides: Partial<Parameters<typeof GuidedHomeRails>[0]> =
 function makeStatus(
   partial: Partial<Record<WorldCountriesStatus, number>>,
   totalCountries: number,
+  flagMasteredCountries?: number,
 ): WorldCountriesScopeStatus {
   const tierCounts = {
     ...Object.fromEntries(WORLD_COUNTRIES_STATUSES.map(tier => [tier, 0])),
     ...partial,
   } as Record<WorldCountriesStatus, number>
-  return deriveWorldCountriesScopeStatusFromCounts(tierCounts, totalCountries)
+  return deriveWorldCountriesScopeStatusFromCounts(tierCounts, totalCountries, flagMasteredCountries)
 }
 
 function makeProgress(overrides: Partial<WorldCountriesScopeProgress> = {}): WorldCountriesScopeProgress {
@@ -267,7 +268,7 @@ describe('Guided World Countries home rails', () => {
 
     expect(mount.textContent).toContain('Countries')
     expect(mount.textContent).toContain('Capitals')
-    expect(mount.textContent).toContain('Countries and Capitals mastery')
+    expect(mount.textContent).toContain('Combined mastery')
     expect(mount.textContent).toContain('Learned')
     expect(mount.textContent).toContain('Recommended')
     expect(mount.textContent).toContain('Incomplete')
@@ -340,7 +341,7 @@ describe('Guided World Countries home rails', () => {
     const mount = renderRails({ journey, onLaunchLearning })
 
     expect(mount.textContent).toContain('All curriculum dimensions learned')
-    expect(mount.textContent).toContain('Countries and Capitals mastery')
+    expect(mount.textContent).toContain('Combined mastery')
     expect(mount.textContent).toContain('Building through Review')
     expect(mount.textContent).toContain('Your journey · Northern Europe')
     expect(mount.textContent).not.toContain('Journey focus')
@@ -450,7 +451,7 @@ describe('Guided World Countries home rails', () => {
       .find(button => button.textContent?.includes('Northern Europe'))
     expect(row?.textContent).toContain('Strong 4%')
     expect(row?.textContent).toContain('2 / 50 Countries strong')
-    expect(row?.textContent).not.toContain('Countries and Capitals mastery')
+    expect(row?.textContent).not.toContain('Combined mastery')
   })
 
   it('renders the Learning rungs without a percentage', () => {
@@ -511,6 +512,15 @@ describe('Guided World Countries home rails', () => {
     expect(geographyRow?.querySelectorAll('[data-recall-track]')).toHaveLength(3)
     expect(geographyRow?.querySelector('[data-recall-track="country"]')).not.toBeNull()
     expect(geographyRow?.querySelector('[data-recall-track="capital"]')).not.toBeNull()
+  })
+
+  it('shows the promoted combined status and Mastered+ count in scope summaries', () => {
+    const mount = renderRails({
+      scopeProgress: makeProgress({ totalCountries: 2, completeCountries: 2 }),
+      scopeStatus: makeStatus({ complete: 2 }, 2, 1),
+    })
+    expect(mount.querySelector('[data-progress-entry]')?.textContent).toContain('Mastered+ 50%')
+    expect(mount.querySelector('[data-progress-entry]')?.textContent).toContain('1 / 2 Countries Mastered+')
   })
 
   it('promotes a footer sitting at a full rung to the next rung at zero', () => {

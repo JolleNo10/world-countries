@@ -108,8 +108,11 @@ exhausted only when that Continent has no remaining curriculum work.
 Journey focus, recommendations and all-curriculum completion are derived.
 Region learned still means Countries and Capitals established. Completing
 all curriculum dimensions also requires independent Flag establishment.
-Current core mastery remains a separate projection. Combining the three
-dimensions into readiness would change existing map and mastery semantics.
+Current core mastery remains a separate projection. The Journey combined mastery
+presentation reuses Learning's derived scope status, including Mastered+ after
+exact primary completion, without feeding it into recommendations, learning
+eligibility or completion. Combining the three dimensions into primary
+readiness would change existing map and mastery semantics.
 
 Durable Learning completion writes first, then Today observes the Learning
 revision and reads the latest recommendation for an optional same-focus
@@ -149,8 +152,9 @@ World Progress summarizes Continents and Continent Progress summarizes
 Subregions. It combines strict complete-Country counts, separate atomic
 distributions for Countries, Capitals and Flags, Subregion Journey and
 Continent core-recall completion rollups. Progress shows established and
-currently mastered Country counts per dimension and keeps the primary
-Countries and Capitals mastery summary distinct.
+currently mastered Country counts per dimension. Its one combined scope
+headline follows the primary rung until all active Countries are primary
+mastered, then shows Mastered+ progress from current Flag proficiency.
 Progress reads [Learning's projections](LEARNING.md#readiness-established-layers-and-progress)
 and has no evidence or scheduling authority. Progress rails explain scope and
 state without choosing Hub actions. Checkpoint docks narrate completion and

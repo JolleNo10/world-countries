@@ -201,7 +201,8 @@ function ProgressStateDistribution({ label, counts, established, mastered }: {
 }
 
 function getJourneyProgressLabel(journey: WorldCountriesJourneyPresentation): ProgressRowData['journeyPosition'] {
-  const mastery = journey.regionLearned ? (journey.masteryStatus === 'mastered' ? 'Mastered' : 'Building') : undefined
+  // This indicator is explicitly primary Countries-and-Capitals mastery; preserve its meaning under Mastered+.
+  const mastery = journey.regionLearned ? (journey.coreRecallComplete ? 'Mastered' : 'Building') : undefined
   switch (journey.currentStageId) {
     case 'countries': return { journey: journey.hasCountryPractice ? 'Recall the countries' : 'Meet the countries' }
     case 'capitals': return { journey: 'Add the capitals' }

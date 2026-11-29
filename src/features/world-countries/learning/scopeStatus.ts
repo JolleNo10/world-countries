@@ -4,7 +4,7 @@ import { deriveWorldCountriesPrimaryStatus, WORLD_COUNTRIES_PROGRESS_LABELS } fr
 import type { CountryProgress } from './recallProgress'
 
 /**
- * The seven statuses a Country or scope can hold, lowest first.
+ * The seven primary statuses a Country or scope can hold, lowest first. Mastered+ is a separate promoted scope status and does not alter primary status counts.
  *
  * The first three are Learning milestones and the last four are recall
  * health. `learned` is the join: both Learning layers are complete and no
@@ -23,10 +23,11 @@ export const WORLD_COUNTRIES_STATUSES = [
 ] as const
 
 export type WorldCountriesStatus = typeof WORLD_COUNTRIES_STATUSES[number]
+export type WorldCountriesScopeStatusName = WorldCountriesStatus | 'mastered_plus'
 
 const LEARNING_STATUSES = ['NOT_LEARNED', 'COUNTRIES_LEARNED', 'learned'] as const satisfies readonly WorldCountriesStatus[]
 
-const STATUS_LABELS: Readonly<Record<WorldCountriesStatus, string>> = {
+const STATUS_LABELS: Readonly<Record<WorldCountriesScopeStatusName, string>> = {
   NOT_LEARNED: 'Not learned',
   COUNTRIES_LEARNED: 'Countries learned',
   learned: WORLD_COUNTRIES_PROGRESS_LABELS.learned,
@@ -34,10 +35,11 @@ const STATUS_LABELS: Readonly<Record<WorldCountriesStatus, string>> = {
   developing: WORLD_COUNTRIES_PROGRESS_LABELS.developing,
   strong: WORLD_COUNTRIES_PROGRESS_LABELS.strong,
   complete: WORLD_COUNTRIES_PROGRESS_LABELS.complete,
+  mastered_plus: 'Mastered+',
 }
 
 /** Trailing noun for the "<n> / <total> Countries …" count beneath a headline. */
-const STATUS_COUNT_NOUNS: Readonly<Record<WorldCountriesStatus, string>> = {
+const STATUS_COUNT_NOUNS: Readonly<Record<WorldCountriesScopeStatusName, string>> = {
   NOT_LEARNED: 'learned',
   COUNTRIES_LEARNED: 'learned',
   learned: 'learned',
@@ -45,10 +47,11 @@ const STATUS_COUNT_NOUNS: Readonly<Record<WorldCountriesStatus, string>> = {
   developing: 'developing',
   strong: 'strong',
   complete: 'fully mastered',
+  mastered_plus: 'Mastered+',
 }
 
 export interface WorldCountriesScopeStatus {
-  status: WorldCountriesStatus
+  status: WorldCountriesScopeStatusName
   label: string
   /** Null on the Learning statuses, which are milestones rather than a health share. */
   percent: number | null
@@ -63,8 +66,31 @@ export function formatWorldCountriesScopeStatus(status: WorldCountriesScopeStatu
   return status.percent === null ? status.label : `${status.label} ${status.percent}%`
 }
 
-export function isWorldCountriesLearningStatus(status: WorldCountriesStatus): boolean {
-  return (LEARNING_STATUSES as readonly WorldCountriesStatus[]).includes(status)
+export function isWorldCountriesLearningStatus(status: WorldCountriesScopeStatusName): boolean {
+  return (LEARNING_STATUSES as readonly WorldCountriesScopeStatusName[]).includes(status)
+}
+
+/** Current derived eligibility for the combined Countries, Capitals and Flags finish line. */
+export function isWorldCountriesCountryMasteredPlus(progress: CountryProgress): boolean {
+  return progress.complete && progress.skills.get('flag-to-country')?.proficiency === 'mastered'
+}
+
+/** Create the promoted scope status only after exact primary mastery completion. */
+export function deriveWorldCountriesMasteredPlusScopeStatus(
+  totalCountries: number,
+  primaryMasteredCountries: number,
+  flagMasteredCountries: number,
+): WorldCountriesScopeStatus | null {
+  if (totalCountries === 0 || primaryMasteredCountries !== totalCountries) return null
+  const countAtStatus = Math.min(flagMasteredCountries, totalCountries)
+  return {
+    status: 'mastered_plus',
+    label: STATUS_LABELS.mastered_plus,
+    percent: toPercent(countAtStatus, totalCountries),
+    countAtStatus,
+    totalCountries,
+    countLabel: `${countAtStatus} / ${totalCountries} Countries Mastered+`,
+  }
 }
 
 /** Place one Country on the status list; recall health is gated behind Learning. */
@@ -120,6 +146,7 @@ export function countWorldCountriesStatuses(
 export function deriveWorldCountriesScopeStatusFromCounts(
   counts: Readonly<Record<WorldCountriesStatus, number>>,
   totalCountries: number,
+  flagMasteredCountries?: number,
 ): WorldCountriesScopeStatus {
   const reached = [...WORLD_COUNTRIES_STATUSES]
     .reverse()
@@ -139,7 +166,7 @@ export function deriveWorldCountriesScopeStatusFromCounts(
     ? totalCountries - counts.NOT_LEARNED
     : counts[status]
 
-  return {
+  const primaryStatus: WorldCountriesScopeStatus = {
     status,
     label: STATUS_LABELS[status],
     percent: isWorldCountriesLearningStatus(status) ? null : toPercent(countAtStatus, totalCountries),
@@ -147,6 +174,13 @@ export function deriveWorldCountriesScopeStatusFromCounts(
     totalCountries,
     countLabel: `${countAtStatus} / ${totalCountries} Countries ${STATUS_COUNT_NOUNS[status]}`,
   }
+  return flagMasteredCountries === undefined
+    ? primaryStatus
+    : deriveWorldCountriesMasteredPlusScopeStatus(
+      totalCountries,
+      counts.complete,
+      flagMasteredCountries,
+    ) ?? primaryStatus
 }
 
 export function deriveWorldCountriesScopeStatus(
@@ -155,9 +189,15 @@ export function deriveWorldCountriesScopeStatus(
   progressByCountry: ReadonlyMap<CountryId, CountryProgress>,
 ): WorldCountriesScopeStatus {
   const uniqueCountryIds = [...new Set(countryIds)]
+  const primaryCounts = countWorldCountriesStatuses(uniqueCountryIds, readinessByCountry, progressByCountry)
+  const flagMasteredCountries = uniqueCountryIds.filter(countryId => {
+    const progress = progressByCountry.get(countryId)
+    return progress !== undefined && isWorldCountriesCountryMasteredPlus(progress)
+  }).length
   return deriveWorldCountriesScopeStatusFromCounts(
-    countWorldCountriesStatuses(uniqueCountryIds, readinessByCountry, progressByCountry),
+    primaryCounts,
     uniqueCountryIds.length,
+    flagMasteredCountries,
   )
 }
 

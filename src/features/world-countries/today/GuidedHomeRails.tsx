@@ -213,8 +213,8 @@ function CompactJourneyPath({ journey, onLaunchLearning, disabled }: {
       {journey.regionLearned && <p className="text-xs text-green-300">Countries and capitals learned</p>}
       {journey.curriculumComplete && <p className="text-xs text-green-300">All curriculum dimensions learned</p>}
       <div className="border-t border-zinc-800 pt-3" aria-label="Mastery status">
-        <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Countries and Capitals mastery</p>
-        <p className="mt-1 text-xs text-zinc-400">{journey.masteryStatus === 'mastered' ? '✓ Mastered' : journey.regionLearned ? 'Building through Review' : 'Builds through Review'}</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Combined mastery</p>
+        <p className="mt-1 text-xs text-zinc-400">{journey.masteryStatus === 'mastered_plus' ? '✓ Mastered+' : journey.masteryStatus === 'mastered' ? '✓ Mastered' : journey.regionLearned ? 'Building through Review' : 'Builds through Review'}</p>
       </div>
     </section>
   )

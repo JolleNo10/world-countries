@@ -1,9 +1,10 @@
 import type { Country } from '@/features/world-countries/data/countries'
 import type { SubregionId } from '@/features/world-countries/data/subregions'
-import type { WorldCountriesEstablishedCountryIds } from '@/features/world-countries/learning/learningReadiness'
+import { deriveWorldCountriesReadinessByCountryFromEstablishment, type WorldCountriesEstablishedCountryIds } from '@/features/world-countries/learning/learningReadiness'
 import { isSubregionCapitalsLearned, isSubregionCountriesLearned, type SubregionLearningState } from '@/features/world-countries/learning/subregionLearningState'
 import { deriveCountryProgress, type RecallProgress } from '@/features/world-countries/learning/recallProgress'
 import { deriveWorldCountriesScopeProgress } from '@/features/world-countries/learning/scopeProgress'
+import { deriveWorldCountriesScopeStatus } from '@/features/world-countries/learning/scopeStatus'
 import type { LearningPresentationTrack } from '@/features/world-countries/learning/stagedLearningPlan'
 
 export const WORLD_COUNTRIES_JOURNEY_STAGES = [
@@ -14,7 +15,7 @@ export const WORLD_COUNTRIES_JOURNEY_STAGES = [
 
 export type WorldCountriesJourneyStageId = typeof WORLD_COUNTRIES_JOURNEY_STAGES[number]['id']
 export type WorldCountriesJourneyStageStatus = 'complete' | 'current' | 'upcoming'
-export type WorldCountriesJourneyMasteryStatus = 'building' | 'mastered'
+export type WorldCountriesJourneyMasteryStatus = 'building' | 'mastered' | 'mastered_plus'
 
 export interface WorldCountriesJourneyStage {
   id: WorldCountriesJourneyStageId
@@ -76,7 +77,18 @@ export function deriveWorldCountriesJourneyPresentation({
   const hasCountryPractice = countryProgress.some(progress => (progress.skills.get('location-to-country')?.attempts ?? 0) > 0)
   const hasCapitalPractice = countryProgress.some(progress => (progress.skills.get('country-to-capital')?.attempts ?? 0) > 0)
   const regionLearned = countriesEstablished && capitalsEstablished
-  const masteryStatus: WorldCountriesJourneyMasteryStatus = coreRecallComplete ? 'mastered' : 'building'
+  const readinessByCountry = deriveWorldCountriesReadinessByCountryFromEstablishment(
+    entries.filter(country => country.subregionId === subregionId),
+    establishedCountryIds,
+  )
+  const combinedStatus = deriveWorldCountriesScopeStatus(
+    countryIds,
+    readinessByCountry,
+    new Map(countryProgress.map(progress => [progress.countryId, progress])),
+  )
+  const masteryStatus: WorldCountriesJourneyMasteryStatus = combinedStatus.status === 'mastered_plus'
+    ? 'mastered_plus'
+    : coreRecallComplete ? 'mastered' : 'building'
 
   const flagsEstablished = establishedFor(establishedCountryIds.flags)
   const curriculumComplete = regionLearned && flagsEstablished

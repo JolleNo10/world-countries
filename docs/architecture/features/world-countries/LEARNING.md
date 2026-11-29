@@ -144,7 +144,14 @@ hid intermediate progress, while using the weaker of the atomic tracks for
 this rung described no actual set of Countries.
 
 The primary mastery percentage, where shown, is the strict minimum of the
-current Country and Capital mastered ratios over the active population.
+current Country and Capital mastered ratios over the active population. The
+scope headline preserves its existing rung and count behavior until every
+active Country is currently primary mastered; it then derives Mastered+ and
+its percentage from the current Flag-mastered Country count. This promotion is
+a current projection over CountryProgress and atomic Flag proficiency, not a
+persisted status or additional proficiency level. Replacing primary mastery
+with three-skill mastery was rejected because it would change existing
+geographical achievement and completion semantics.
 The fully mastered Country count is the strict overlap of the two mastered
 sets, which can be smaller. Separate atomic distributions may show Mastered
 segments even when no Country is Mastered on both tracks. A progress surface

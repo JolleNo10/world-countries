@@ -207,7 +207,7 @@ describe('World Countries learner journey presentation', () => {
     expect(journey.capitalsEstablished).toBe(true)
     expect(journey.currentStageId).toBe('flags')
     expect(journey.regionLearned).toBe(true)
-    expect(journey.masteryStatus).toBe('mastered')
+    expect(journey.masteryStatus).toBe('mastered_plus')
     expect(journey.coreRecallComplete).toBe(true)
   })
 
@@ -232,7 +232,7 @@ describe('World Countries learner journey presentation', () => {
     expect(journey.curriculumComplete).toBe(false)
   })
 
-  it('reaches Mastered only after both core recall skills are complete', () => {
+  it('promotes the combined status after primary mastery is complete', () => {
     const journey = deriveWorldCountriesJourneyPresentation({
       subregionId: 'northern-europe',
       entries: norway,
@@ -243,7 +243,7 @@ describe('World Countries learner journey presentation', () => {
 
     expect(journey.currentStageId).toBe('flags')
     expect(journey.regionLearned).toBe(true)
-    expect(journey.masteryStatus).toBe('mastered')
+    expect(journey.masteryStatus).toBe('mastered_plus')
     expect(journey.coreRecallComplete).toBe(true)
     expect(journey.stages.slice(0, 2).every(stage => stage.established)).toBe(true)
     expect(journey.curriculumComplete).toBe(false)
@@ -268,6 +268,22 @@ describe('World Countries learner journey presentation', () => {
     expect(detailText).not.toMatch(/milestone|gate|derived|scheduler|spaced|targeted/i)
   })
 
+  it('derives Mastered+ from the shared scope status when all three skills are mastered', () => {
+    const journey = deriveWorldCountriesJourneyPresentation({
+      subregionId: 'northern-europe',
+      entries: norway,
+      recommendedTrack: null,
+      recallProgress: progressFor([
+        ...completeRecallAttempts(),
+        ...[7, 8, 9].map(at => ({ itemId: 'world-countries:flag-to-country:NO', at, ok: true })),
+      ]),
+    })
+
+    expect(journey.coreRecallComplete).toBe(true)
+    expect(journey.masteryStatus).toBe('mastered_plus')
+    expect(journey.curriculumComplete).toBe(true)
+  })
+
   it('preserves complete core recall with Flags still recommended even without milestone metadata', () => {
     const journey = deriveWorldCountriesJourneyPresentation({
       subregionId: 'northern-europe',
@@ -279,7 +295,7 @@ describe('World Countries learner journey presentation', () => {
     expect(journey.coreRecallComplete).toBe(true)
     expect(journey.currentStageId).toBe('flags')
     expect(journey.regionLearned).toBe(true)
-    expect(journey.masteryStatus).toBe('mastered')
+    expect(journey.masteryStatus).toBe('mastered_plus')
     expect(journey.stages.slice(0, 2).every(stage => stage.established)).toBe(true)
     expect(journey.curriculumComplete).toBe(false)
   })

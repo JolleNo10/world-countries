@@ -379,7 +379,7 @@ export function WorldCountriesToday({
       })
     : undefined
   const regionCompletion: LearningRegionCompletion | undefined = coreLearningRun && completedLearningJourney?.regionLearned
-    ? { masteryStatus: completedLearningJourney.masteryStatus }
+    ? { masteryStatus: completedLearningJourney.coreRecallComplete ? 'mastered' : 'building' }
     : undefined
   const completionCelebration: LearningCompletionCelebration | undefined = regionCompletion
     ? completedRunContinentFullyLearned ? 'continent' : 'subregion'

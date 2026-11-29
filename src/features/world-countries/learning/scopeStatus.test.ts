@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { CountryId } from '@/features/world-countries/data/countries'
 import { deriveCountryProgress, deriveRecallProgress } from './recallProgress'
-import { CORE_RECALL_SKILLS, recallTargetIdFor } from './recallTargets'
+import { CORE_RECALL_SKILLS, recallTargetIdFor, type RecallSkill } from './recallTargets'
 import type { WorldCountriesLearningReadiness } from './learningReadiness'
 import {
   WORLD_COUNTRIES_STATUSES,
   deriveWorldCountriesScopeStatus,
   deriveWorldCountriesScopeStatusFromCounts,
+  countWorldCountriesStatuses,
   type WorldCountriesStatus,
 } from './scopeStatus'
 
@@ -124,8 +125,8 @@ describe('deriveWorldCountriesScopeStatus', () => {
 })
 
 describe('deriveWorldCountriesScopeStatus over Country evidence', () => {
-  function masteredAttempts(countryId: CountryId) {
-    return (['location-to-country', 'country-to-capital'] as const).flatMap((skill, skillIndex) =>
+  function masteredAttempts(countryId: CountryId, skills: readonly RecallSkill[] = CORE_RECALL_SKILLS) {
+    return skills.flatMap((skill, skillIndex) =>
       [0, 1, 2, 3].map(day => ({
         itemId: recallTargetIdFor(countryId, skill),
         at: skillIndex * 100 + day + 1,
@@ -186,5 +187,72 @@ describe('deriveWorldCountriesScopeStatus over Country evidence', () => {
 
     expect(status.totalCountries).toBe(1)
     expect(status.countLabel).toBe('1 / 1 Countries learned')
+  })
+
+  it('keeps Flags out of the headline until every active Country is primary mastered', () => {
+    const ids = ['NO', 'SE'] as CountryId[]
+    const attempts = [
+      ...masteredAttempts('NO'),
+      ...ids.flatMap(id => masteredAttempts(id, ['flag-to-country'])),
+    ]
+    const progress = deriveRecallProgress({ countryIds: ids, skills: [...CORE_RECALL_SKILLS, 'flag-to-country'] }, attempts)
+    const byCountry = new Map(ids.map(id => [id, deriveCountryProgress(id, progress)]))
+    const readiness = new Map<CountryId, WorldCountriesLearningReadiness>(ids.map(id => [id, 'COUNTRIES_AND_CAPITALS_LEARNED']))
+    const status = deriveWorldCountriesScopeStatus(ids, readiness, byCountry)
+
+    expect(countWorldCountriesStatuses(ids, readiness, byCountry).complete).toBe(1)
+    expect(status).toMatchObject({ status: 'complete', label: 'Mastered', percent: 50, countLabel: '1 / 2 Countries fully mastered' })
+  })
+
+  it('promotes exact full primary mastery to Mastered+ and counts current Flag mastery', () => {
+    const ids = ['NO', 'SE', 'DK', 'FI'] as CountryId[]
+    const attempts = [
+      ...ids.flatMap(id => masteredAttempts(id)),
+      ...ids.slice(0, 1).flatMap(id => masteredAttempts(id, ['flag-to-country'])),
+    ]
+    const progress = deriveRecallProgress({ countryIds: ids, skills: [...CORE_RECALL_SKILLS, 'flag-to-country'] }, attempts)
+    const byCountry = new Map(ids.map(id => [id, deriveCountryProgress(id, progress)]))
+    const readiness = new Map<CountryId, WorldCountriesLearningReadiness>(ids.map(id => [id, 'COUNTRIES_AND_CAPITALS_LEARNED']))
+    const status = deriveWorldCountriesScopeStatus(ids, readiness, byCountry)
+
+    expect(countWorldCountriesStatuses(ids, readiness, byCountry).complete).toBe(4)
+    expect(status).toMatchObject({ status: 'mastered_plus', label: 'Mastered+', percent: 25, countAtStatus: 1, countLabel: '1 / 4 Countries Mastered+' })
+  })
+
+  it('shows Mastered+ at zero after primary completion even when Flags are missing', () => {
+    const ids = ['NO', 'SE'] as CountryId[]
+    const progress = deriveRecallProgress({ countryIds: ids, skills: CORE_RECALL_SKILLS }, ids.flatMap(id => masteredAttempts(id)))
+    const byCountry = new Map(ids.map(id => [id, deriveCountryProgress(id, progress)]))
+    const readiness = new Map<CountryId, WorldCountriesLearningReadiness>(ids.map(id => [id, 'COUNTRIES_AND_CAPITALS_LEARNED']))
+
+    expect(deriveWorldCountriesScopeStatus(ids, readiness, byCountry)).toMatchObject({
+      status: 'mastered_plus', label: 'Mastered+', percent: 0, countAtStatus: 0, countLabel: '0 / 2 Countries Mastered+',
+    })
+  })
+
+  it('uses exact counts for promotion when the primary mastery share rounds to 100%', () => {
+    const status = deriveWorldCountriesScopeStatusFromCounts(counts({ complete: 399, strong: 1 }), 400, 400)
+
+    expect(status).toMatchObject({ status: 'complete', label: 'Mastered', percent: 100 })
+  })
+
+  it('returns a primary status after a primary lapse and restores Mastered+ after Flag recovery', () => {
+    const ids = ['NO'] as CountryId[]
+    const core = masteredAttempts('NO')
+    const flag = masteredAttempts('NO', ['flag-to-country'])
+    const readiness = new Map<CountryId, WorldCountriesLearningReadiness>([['NO', 'COUNTRIES_AND_CAPITALS_LEARNED']])
+    const project = (attempts: ReturnType<typeof masteredAttempts>) => {
+      const progress = deriveRecallProgress({ countryIds: ids, skills: [...CORE_RECALL_SKILLS, 'flag-to-country'] }, attempts)
+      return deriveWorldCountriesScopeStatus(ids, readiness, new Map([['NO', deriveCountryProgress('NO', progress)]]))
+    }
+    const flagFailure = { ...flag[0], at: 20, ok: false, localDate: '2026-08-14' }
+    const primaryFailure = { ...core[0], at: 21, ok: false, localDate: '2026-08-14' }
+    const capitalFailure = { ...core[4], at: 105, ok: false, localDate: '2026-08-14' }
+
+    expect(project([...core, ...flag])).toMatchObject({ status: 'mastered_plus', percent: 100 })
+    expect(project([...core, ...flag, primaryFailure]).status).toBe('complete')
+    expect(project([...core, ...flag, capitalFailure]).status).toBe('complete')
+    expect(project([...core, ...flag, flagFailure])).toMatchObject({ status: 'mastered_plus', percent: 0 })
+    expect(project([...core, ...flag, flagFailure, { ...flag[0], at: 22, localDate: '2026-08-15' }])).toMatchObject({ status: 'mastered_plus', percent: 100 })
   })
 })

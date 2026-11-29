@@ -2662,7 +2662,7 @@ describe('World Countries Today', () => {
     expect(mount.textContent).not.toContain('Drill Northern Europe')
     const railMount = renderLatestRails()
     expect(railMount.textContent).toContain('All curriculum dimensions learned')
-    expect(railMount.textContent).toContain('Countries and Capitals mastery')
+    expect(railMount.textContent).toContain('Combined mastery')
     expect(railMount.textContent).toContain('Building through Review')
     expect(railMount.textContent).not.toContain('Journey focus')
     expect([...railMount.querySelectorAll('[data-journey-milestone]')].every(node => node.getAttribute('data-journey-status') === 'complete')).toBe(true)
