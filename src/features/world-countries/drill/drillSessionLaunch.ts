@@ -3,6 +3,8 @@ import { getAllSubregionMetadata } from '@/features/world-countries/geography/su
 import { getAllContinentMetadata } from '@/features/world-countries/geography/continentMetadataStore'
 import { getWorldMetadata } from '@/features/world-countries/geography/worldMetadataStore'
 import { loadRecallProgress } from '@/features/world-countries/learning/recallProgress'
+import { CORE_RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
+import { createWorldCountriesEstablishedLearningReadinessByCountry, getWorldCountriesLearningStateList, type WorldCountriesLearningStates } from '@/features/world-countries/learning/learningReadiness'
 import type { RecallSkill } from '@/features/world-countries/learning/recallTargets'
 import type { WorldCountriesPracticeMode } from '@/features/world-countries/practice/practiceModes'
 import { createDrillCountryOrder, getWorldCountriesSessionOrder } from './drillOrder'
@@ -26,6 +28,7 @@ export interface ResolveDrillSessionLaunchOptions {
   proficiencyContinent?: Continent | null
   /** Effective geography metadata captured by the setup coordinator. */
   selectionMetadata?: DrillSelectionMetadata
+  learningStates?: WorldCountriesLearningStates
 }
 
 export interface WorldCountriesDrillSessionLaunch {
@@ -56,6 +59,7 @@ export function resolveDrillSessionLaunch({
     continents: getAllContinentMetadata(),
     subregions: getAllSubregionMetadata(),
   },
+  learningStates = [],
 }: ResolveDrillSessionLaunchOptions): WorldCountriesDrillSessionLaunch | null | Promise<WorldCountriesDrillSessionLaunch | null> {
   if (activity === 'practice' && !practiceMode) return null
 
@@ -95,11 +99,16 @@ export function resolveDrillSessionLaunch({
   }
 
   if (!countryIds && proficiencySelection.length > 0) {
-    const proficiencySkills = skills ?? [...getSkillsForDrillMode(startPreferences.mode)]
+    const proficiencySkills: RecallSkill[] = [...new Set<RecallSkill>([...CORE_RECALL_SKILLS, ...(skills ?? getSkillsForDrillMode(startPreferences.mode)), 'flag-to-country'])]
     return loadRecallProgress({
       countryIds: activeCountries.map(country => country.id),
       skills: proficiencySkills,
     }).then(progress => {
+      const readinessByCountry = createWorldCountriesEstablishedLearningReadinessByCountry(
+        activeCountries,
+        getWorldCountriesLearningStateList(learningStates),
+        progress,
+      )
       const proficiencyScope = resolveDrillProficiencyScope({
         continent: proficiencyContinent,
         selection: proficiencySelection,
@@ -109,6 +118,8 @@ export function resolveDrillSessionLaunch({
           : { kind: 'drill', mode: startPreferences.mode },
         entries: activeCountries,
         selectionMetadata,
+        readinessByCountry,
+        learningStates,
       })
       return finish(proficiencyScope.countries)
     })

@@ -1,10 +1,11 @@
-import type { RecallSkill } from '@/features/world-countries/learning/recallTargets'
+import type { CurriculumRecallSkill, RecallSkill } from '@/features/world-countries/learning/recallTargets'
 import { getRecallSkillLabel } from '@/features/world-countries/learning/recallLabels'
 
 export type WorldCountriesDrillMode =
   | 'countries-capitals'
   | 'countries'
   | 'capitals'
+  | 'flags'
 
 /** The Drill mode that carries the primary learning goal; the rest narrow it. */
 export type WorldCountriesDrillModeTier = 'main' | 'sub'
@@ -14,11 +15,11 @@ export interface DrillModeDefinition {
   label: string
   description: string
   tier: WorldCountriesDrillModeTier
-  skills: readonly RecallSkill[]
+  skills: readonly CurriculumRecallSkill[]
 }
 
 /**
- * Recorded Drill covers the two core recall skills and nothing else.
+ * Recorded Drill covers the curriculum recall skills.
  *
  * Shape → Country and Capital → Country left Drill for Playground Practice:
  * they are useful Country knowledge that does not move the primary finish
@@ -46,6 +47,13 @@ export const WORLD_COUNTRIES_DRILL_MODES: readonly DrillModeDefinition[] = [
     description: 'Recall each Country’s Capital on its own.',
     tier: 'sub',
     skills: ['country-to-capital'],
+  },
+  {
+    id: 'flags',
+    label: 'Flags',
+    description: 'Identify each Country from its flag.',
+    tier: 'sub',
+    skills: ['flag-to-country'],
   },
 ]
 

@@ -8,6 +8,8 @@ import {
 import { getWorldCountriesWorstRecallHealth } from '@/features/world-countries/learning/countryStatusMap'
 import type { WorldCountriesLearningReadiness } from '@/features/world-countries/learning/learningReadiness'
 import type { RecallProgress } from '@/features/world-countries/learning/recallProgress'
+import { recallTargetIdFor } from '@/features/world-countries/learning/recallTargets'
+import { getWorldCountriesEstablishedCountryIds, type WorldCountriesLearningStates } from '@/features/world-countries/learning/learningReadiness'
 import type { RecallProficiency } from '@/features/world-countries/learning/recallMastery'
 import type { RecallSkill } from '@/features/world-countries/learning/recallTargets'
 import { getSkillsForDrillMode, type WorldCountriesDrillMode } from './drillModes'
@@ -39,6 +41,7 @@ export interface WorldCountriesProficiencyScopeInput {
   entries: readonly Country[]
   selectionMetadata?: DrillSelectionMetadata
   readinessByCountry?: ReadonlyMap<CountryId, WorldCountriesLearningReadiness>
+  learningStates?: WorldCountriesLearningStates
 }
 
 export const WORLD_COUNTRIES_PROFICIENCY_FILTERS: readonly WorldCountriesProficiencyFilter[] = ['weak', 'developing']
@@ -63,6 +66,7 @@ export function resolveDrillProficiencyScope({
   entries,
   selectionMetadata = {},
   readinessByCountry = new Map(),
+  learningStates = [],
 }: WorldCountriesProficiencyScopeInput): WorldCountriesProficiencyScope {
   const selected = new Set(selection)
   const searchSelection = continent
@@ -70,15 +74,22 @@ export function resolveDrillProficiencyScope({
     : selectAllDrillSubregions(entries, selectionMetadata)
   const countriesInOrder = getCountriesForDrillSelectionInEffectiveOrder(searchSelection, entries, selectionMetadata)
   const skills = getActivitySkills(activity)
-  const stateByCountry = new Map<CountryId, RecallProficiency | null>(countriesInOrder.map(country => [
-    country.id,
-    getWorldCountriesWorstRecallHealth(
+  const isFlagMode = activity.kind === 'drill' && activity.mode === 'flags'
+  const establishedFlags = isFlagMode
+    ? getWorldCountriesEstablishedCountryIds(entries, learningStates, recallProgress).flags
+    : null
+  const stateByCountry = new Map<CountryId, RecallProficiency | null>(countriesInOrder.map(country => {
+    if (isFlagMode) {
+      if (!establishedFlags?.has(country.id)) return [country.id, null]
+      return [country.id, recallProgress.get(recallTargetIdFor(country.id, 'flag-to-country'))?.proficiency ?? null]
+    }
+    return [country.id, getWorldCountriesWorstRecallHealth(
       country.id,
       skills,
       readinessByCountry.get(country.id) ?? 'COUNTRIES_AND_CAPITALS_LEARNED',
       recallProgress,
-    ),
-  ]))
+    )]
+  }))
   const counts = { weak: 0, developing: 0 }
   for (const filter of WORLD_COUNTRIES_PROFICIENCY_FILTERS) {
     counts[filter] = countriesInOrder.filter(country => stateByCountry.get(country.id) === filter).length

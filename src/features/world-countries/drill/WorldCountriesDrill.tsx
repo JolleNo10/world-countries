@@ -20,6 +20,7 @@ import { getCountriesForDrillSelectionInEffectiveOrder, normalizeDrillSelection,
 import { toggleWorldScope } from '@/features/world-countries/geography/subregionScope'
 import {
   createDrillSession,
+  getCurrentDrillStep,
   isDrillSessionCompatible,
   submitDrillStep,
   type DrillAnswerRecord,
@@ -43,6 +44,7 @@ type StartSessionOptions = {
 }
 
 type ActiveDrillRun = {
+  runId: number
   session: DrillSessionState
   selection: WorldCountriesDrillSelection
   scopeLabel: string
@@ -92,6 +94,25 @@ export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { ki
   const [hoveredGroupId, setHoveredGroupId] = useState<string | null>(null)
   const [activeRun, setActiveRun] = useState<ActiveDrillRun | null>(null)
   const launchGeneration = useRef(0)
+  const activeRunRef = useRef<ActiveDrillRun | null>(null)
+  const pendingWritesRef = useRef(new Set<Promise<void>>())
+  const acceptedStepKeysRef = useRef(new Set<string>())
+  const advancedStepKeysRef = useRef(new Set<string>())
+  const mountedRef = useRef(true)
+  activeRunRef.current = activeRun
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      activeRunRef.current = null
+      launchGeneration.current += 1
+    }
+  }, [])
+  const settleAcceptedWrites = useCallback(async () => {
+    while (pendingWritesRef.current.size > 0) {
+      await Promise.allSettled([...pendingWritesRef.current])
+    }
+  }, [])
   const effectivePreferences = useMemo(
     () => ({ ...normalizeDrillSelection(preferences, activeCountries, selectionMetadata), mode: preferences.mode, order: preferences.order }),
     [activeCountries, preferences, selectionMetadata],
@@ -114,7 +135,6 @@ export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { ki
   const activeRunMatchesPopulation = activeRun ? isDrillSessionCompatible(activeRun.session, activeCountries) : false
   const activeSession = activeRun?.session
   const activeRunActivity = activeRun?.activity
-  const activeRunInteraction = activeRun?.interaction
   const activeRunMode = activeRun?.session.mode
   const activePracticeMode = activeRun?.practiceMode
   const learningStates = useMemo(() => {
@@ -123,6 +143,8 @@ export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { ki
   }, [activeCountries, learningRevision])
   useEffect(() => {
     if (phase !== 'recall' && phase !== 'practice' || !activeRun || activeRunMatchesPopulation) return
+    activeRunRef.current = null
+    launchGeneration.current += 1
     setActiveRun(null)
     setPhase('setup')
   }, [activeRun, activeRunMatchesPopulation, phase])
@@ -144,7 +166,8 @@ export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { ki
       if (launchGeneration.current !== generation) return
       if (!launch || launch.activity === 'practice' && !launch.practiceMode) return
       if (persistPreferences) saveDrillPreferences(startPreferences)
-      setActiveRun({
+      const run: ActiveDrillRun = {
+        runId: generation,
         session: createDrillSession({
           mode: startPreferences.mode,
           ...(launch.skills ? { skills: launch.skills } : {}),
@@ -157,25 +180,33 @@ export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { ki
         interaction: launch.interaction,
         ...(launch.practiceMode ? { practiceMode: launch.practiceMode } : {}),
         answers: [],
-      })
+      }
+      activeRunRef.current = run
+      acceptedStepKeysRef.current.clear()
+      advancedStepKeysRef.current.clear()
+      setActiveRun(run)
       setPhase(launch.activity === 'practice' ? 'practice' : 'recall')
     }
-
-    const launch = resolveDrillSessionLaunch({
-      startPreferences,
-      activeCountries,
-      proficiencySelection: effectiveProficiencySelection,
-      interaction,
-      activity,
-      skills,
-      practiceMode,
-      countryIds,
-      proficiencyContinent: setupContinent,
-      selectionMetadata,
-    })
-    if (launch instanceof Promise) void launch.then(applyLaunch)
-    else applyLaunch(launch)
-  }, [activeCountries, effectiveProficiencySelection, selectionMetadata, setupContinent])
+    void (async () => {
+      if (pendingWritesRef.current.size > 0) await settleAcceptedWrites()
+      if (launchGeneration.current !== generation || !mountedRef.current) return
+      const launch = resolveDrillSessionLaunch({
+        startPreferences,
+        activeCountries,
+        proficiencySelection: effectiveProficiencySelection,
+        interaction,
+        activity,
+        skills,
+        practiceMode,
+        countryIds,
+        proficiencyContinent: setupContinent,
+        selectionMetadata,
+        learningStates,
+      })
+      if (launch instanceof Promise) void launch.then(applyLaunch)
+      else applyLaunch(launch)
+    })()
+  }, [activeCountries, effectiveProficiencySelection, learningStates, selectionMetadata, setupContinent, settleAcceptedWrites])
 
   const startDrill = useCallback(() => startSession(effectivePreferences), [effectivePreferences, startSession])
 
@@ -213,39 +244,87 @@ export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { ki
     )
   }, [activeRunMode, effectivePreferences, retryFailedCountryIds, startSession])
 
-  const answer = useCallback((record: DrillAnswerRecord) => {
-    setActiveRun(previous => previous ? { ...previous, answers: [...previous.answers, record] } : previous)
-    if (!activeRunActivity || activeRunActivity === 'practice' || record.assisted) return
-    void recordCountryRecallAttempt(record.countryId, record.skill, { at: record.at, ok: record.correct, ms: record.ms, evidenceKind: record.evidenceKind, attemptType: 'drill' })
-  }, [activeRunActivity])
+  const answer = useCallback((record: DrillAnswerRecord, runId: number) => {
+    const run = activeRunRef.current
+    if (!run || run.runId !== runId || run.activity !== 'drill') return
+    const step = getCurrentDrillStep(run.session)
+    const stepKey = step ? `${step.countryId}-${step.skill}` : null
+    if (!stepKey || stepKey !== `${record.countryId}-${record.skill}`) return
+    const acceptedKey = `${runId}:${stepKey}`
+    if (acceptedStepKeysRef.current.has(acceptedKey)) return
+    acceptedStepKeysRef.current.add(acceptedKey)
+    const updatedRun = { ...run, answers: [...run.answers, record] }
+    activeRunRef.current = updatedRun
+    setActiveRun(updatedRun)
+    if (record.assisted) return
+    const write = recordCountryRecallAttempt(record.countryId, record.skill, {
+      at: record.at,
+      ok: record.correct,
+      ms: record.ms,
+      evidenceKind: record.evidenceKind ?? 'recall',
+      attemptType: 'drill',
+    }).catch(() => undefined).then(() => undefined).finally(() => {
+      pendingWritesRef.current.delete(write)
+    })
+    pendingWritesRef.current.add(write)
+  }, [])
 
   const answerPractice = useCallback((record: PracticeSessionAnswer) => {
-    answer({
+    const run = activeRunRef.current
+    if (!run || run.activity !== 'practice') return
+    const practiceRecord: DrillAnswerRecord = {
       ...record,
       at: Date.now(),
       ms: 0,
-      evidenceKind: activeRunInteraction === 'location-click' ? 'recognition' : 'recall',
-    })
-  }, [activeRunInteraction, answer])
+      evidenceKind: run.interaction === 'location-click' ? 'recognition' : 'recall',
+    }
+    const updatedRun = { ...run, answers: [...run.answers, practiceRecord] }
+    activeRunRef.current = updatedRun
+    setActiveRun(updatedRun)
+  }, [])
 
-  const continueSession = useCallback((correct: boolean) => {
+  const continuePractice = useCallback((correct: boolean) => {
     if (!activeSession) return
     const result = submitDrillStep(activeSession, correct)
     setActiveRun(previous => previous ? { ...previous, session: result.state } : previous)
     if (result.completedNow) setPhase('results')
   }, [activeSession])
 
+  const continueSession = useCallback((correct: boolean, runId: number, stepKey: string) => {
+    const run = activeRunRef.current
+    if (!run || run.runId !== runId || run.activity !== 'drill') return
+    const step = getCurrentDrillStep(run.session)
+    if (!step || `${step.countryId}-${step.skill}` !== stepKey) return
+    const acceptedKey = `${runId}:${stepKey}`
+    if (!acceptedStepKeysRef.current.has(acceptedKey) || advancedStepKeysRef.current.has(acceptedKey)) return
+    advancedStepKeysRef.current.add(acceptedKey)
+    const result = submitDrillStep(run.session, correct)
+    const updatedRun = { ...run, session: result.state }
+    activeRunRef.current = updatedRun
+    setActiveRun(updatedRun)
+    if (result.completedNow) {
+      void settleAcceptedWrites().then(() => {
+        if (!mountedRef.current || launchGeneration.current !== runId || activeRunRef.current?.runId !== runId) return
+        setPhase('results')
+      })
+    }
+  }, [settleAcceptedWrites])
+
   const exitToSetup = useCallback(() => {
     launchGeneration.current += 1
-    if (onExit) {
-      onExit()
-      return
-    }
-    setActiveRun(null)
-    setPhase('setup')
-    setSetupContinent(null)
-    setHoveredGroupId(null)
-  }, [onExit])
+    activeRunRef.current = null
+    void settleAcceptedWrites().then(() => {
+      if (!mountedRef.current) return
+      if (onExit) {
+        onExit()
+        return
+      }
+      setActiveRun(null)
+      setPhase('setup')
+      setSetupContinent(null)
+      setHoveredGroupId(null)
+    })
+  }, [onExit, settleAcceptedWrites])
 
   const selectContinent = useCallback((continent: Continent) => {
     launchGeneration.current += 1
@@ -276,9 +355,9 @@ export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { ki
   const handleOrderChange = useCallback((order: WorldCountriesDrillOrder) => updatePreferences({ ...preferences, order }), [preferences, updatePreferences])
   if ((phase === 'recall' || phase === 'practice') && activeRun && activeRunMatchesPopulation) {
     if (activeRun.activity === 'practice') {
-      return <PracticeSession answerMode={answerMode} fuzzyMatching={settings.worldCountriesFuzzyAnswerMatching} state={activeRun.session} interaction={activeRun.interaction} learningStates={learningStates} proficiencySelection={effectiveProficiencySelection} selection={activeRun.selection} scopeLabel={activeRun.scopeLabel} entries={sessionEntries} activeCountries={activeCountries} onAnswer={answerPractice} onContinue={continueSession} onExit={exitToSetup} />
+      return <PracticeSession answerMode={answerMode} fuzzyMatching={settings.worldCountriesFuzzyAnswerMatching} state={activeRun.session} interaction={activeRun.interaction} learningStates={learningStates} proficiencySelection={effectiveProficiencySelection} selection={activeRun.selection} scopeLabel={activeRun.scopeLabel} entries={sessionEntries} activeCountries={activeCountries} onAnswer={answerPractice} onContinue={continuePractice} onExit={exitToSetup} />
     }
-    return <DrillSession answerMode={answerMode} fuzzyMatching={settings.worldCountriesFuzzyAnswerMatching} state={activeRun.session} selection={activeRun.selection} scopeLabel={activeRun.scopeLabel} entries={sessionEntries} proficiencySelection={effectiveProficiencySelection} onAnswer={answer} onContinue={continueSession} onExit={exitToSetup} />
+    return <DrillSession answerMode={answerMode} fuzzyMatching={settings.worldCountriesFuzzyAnswerMatching} state={activeRun.session} selection={activeRun.selection} scopeLabel={activeRun.scopeLabel} entries={sessionEntries} proficiencySelection={effectiveProficiencySelection} onAnswer={record => answer(record, activeRun.runId)} onContinueStep={(correct, stepKey) => continueSession(correct, activeRun.runId, stepKey)} onExit={exitToSetup} />
   }
 
   if (phase === 'results' && activeRun) {

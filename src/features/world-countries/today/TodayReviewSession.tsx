@@ -4,9 +4,9 @@ import { evaluateRecallAnswer } from '@/features/world-countries/learning/recall
 import { recordCountryRecallAttempt } from '@/features/world-countries/learning/recallProgress'
 import { deriveRecallTaskPresentation } from '@/features/world-countries/learning/recallTaskPresentation'
 import { CountryLearningMap } from '@/features/world-countries/learning/CountryLearningMap'
-import { CountryFlag } from '@/features/world-countries/ui/CountryFlag'
 import { TaskDock } from '@/features/world-countries/ui/MapSurface'
 import { WorldCountriesMapActivitySurface, WorldCountriesTaskContext, type WorldCountriesActivityTask } from '@/features/world-countries/ui/WorldCountriesActivity'
+import { WorldCountriesFlagActivitySurface } from '@/features/world-countries/ui/WorldCountriesFlagActivitySurface'
 import { getWorldCountriesTaskHighlightFill } from '@/features/world-countries/ui/WorldCountriesAnswerSemantics'
 import {
   WorldCountriesTypedAnswer,
@@ -197,16 +197,7 @@ export function TodayReviewSession({
           )
           if (isFlagQuestion) {
             return (
-              <div className="space-y-3 animate-fade-in">
-                <WorldCountriesTaskContext task={activityTask} />
-                <div className="relative">
-                  <CountryFlag countryId={country.id} alt="Flag to identify" className="mx-auto h-48 w-full max-w-sm sm:h-64" />
-                  {typed.feedbackOverlay && (
-                    <div className="pointer-events-none absolute inset-0 grid place-items-center p-2">{typed.feedbackOverlay}</div>
-                  )}
-                </div>
-                {dock}
-              </div>
+              <WorldCountriesFlagActivitySurface task={activityTask} countryId={country.id} feedbackOverlay={typed.feedbackOverlay} answerDock={dock} />
             )
           }
 

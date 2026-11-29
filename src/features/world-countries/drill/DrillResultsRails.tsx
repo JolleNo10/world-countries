@@ -5,6 +5,7 @@ import { DrillResultStats } from './DrillResultStats'
 import { getDrillSkillLabel, getDrillModeDefinition, type WorldCountriesDrillMode } from './drillModes'
 import type { DrillAnswerRecord } from './drillSessionState'
 import { summarizeDrillAnswers } from './drillResultSummary'
+import { CountryFlag } from '@/features/world-countries/ui/CountryFlag'
 
 export function DrillResultsRails({
   mode,
@@ -39,11 +40,13 @@ export function DrillResultsRails({
               <li key={`${answer.countryId}-${answer.skill}-${index}`} className={`rounded-lg border px-3 py-2 ${answer.correct ? 'border-green-500/30 bg-green-500/10' : 'border-red-500/30 bg-red-500/10'}`}>
                 <div className="flex items-center gap-2 text-sm">
                   <span className="w-5 shrink-0 text-xs tabular-nums text-zinc-600">{index + 1}</span>
+                  {mode === 'flags' && <CountryFlag countryId={answer.countryId} alt="" className="h-8 w-12 shrink-0" />}
                   <span className="min-w-0 flex-1 truncate text-zinc-200">{countryById.get(answer.countryId)?.country ?? answer.countryId}</span>
                   <span className={answer.correct ? 'text-green-400' : 'text-red-400'}>{answer.correct ? '✓' : '✗'}</span>
                 </div>
                 <p className="mt-1 pl-7 text-xs text-zinc-500">{getDrillSkillLabel(answer.skill)}</p>
                 {!answer.correct && <p className="mt-1 pl-7 text-xs text-red-300">You answered: {answer.answer || '—'}</p>}
+                {mode === 'flags' && !answer.correct && <p className="mt-1 pl-7 text-xs text-zinc-400">Correct answer: {countryById.get(answer.countryId)?.country ?? answer.countryId}</p>}
               </li>
             ))}
           </ol>

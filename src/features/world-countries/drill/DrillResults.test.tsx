@@ -46,4 +46,23 @@ describe('World Countries Drill results', () => {
     act(() => runAgain?.click())
     expect(onAgain).toHaveBeenCalledOnce()
   })
+
+  it('shows Flag performance and omits the primary status map for Flags-only results', () => {
+    const mount = document.createElement('div')
+    document.body.append(mount)
+    act(() => {
+      root = createRoot(mount)
+      root.render(createElement(DrillResults, {
+        mode: 'flags',
+        scopeCountries: [{ id: 'NO', country: 'Norway', capital: 'Oslo', continent: 'Europe', subregionId: 'northern-europe', subregion: 'Northern Europe' }],
+        answers: [{ countryId: 'NO', skill: 'flag-to-country', answer: 'Sweden', correct: false, at: 1, ms: 325 }],
+        onAgain: vi.fn(),
+        onChangeSetup: vi.fn(),
+      }))
+    })
+
+    expect(mount.querySelector('h1')?.textContent).toBe('Flags')
+    expect(mount.textContent).toContain('Flag recall performance')
+    expect(mount.querySelector('[aria-label^="Map legend"]')).toBeNull()
+  })
 })

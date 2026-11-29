@@ -36,7 +36,7 @@ types would misstate their provenance.
   evidence is excluded when calculating performance proficiency and lapses.
 - `review`, `strengthen` and `drill` are performance evidence and can
   advance a target independently of guided Learning. Flag → Country
-  receives recorded performance evidence from Review and Strengthen.
+  receives recorded performance evidence from Review, Strengthen and Drill.
   Its atomic proficiency uses the same evaluator as the two primary
   skills. Primary mastery still counts Countries and Capitals.
 - Without explicit Learning provenance, the first legacy effective-local-day

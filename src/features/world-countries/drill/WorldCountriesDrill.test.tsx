@@ -144,9 +144,69 @@ describe('WorldCountriesDrill activity integration', () => {
     act(() => onAnswer({ countryId: 'NO', skill: 'location-to-country', answer: 'Norway', correct: true, at: 1, ms: 100, assisted: true }))
     expect(recordCountryRecallAttemptMock).not.toHaveBeenCalled()
 
-    act(() => onAnswer({ countryId: 'NO', skill: 'location-to-country', answer: 'Norway', correct: true, at: 2, ms: 100 }))
-    expect(recordCountryRecallAttemptMock).toHaveBeenCalledTimes(1)
-    expect(recordCountryRecallAttemptMock).toHaveBeenCalledWith('NO', 'location-to-country', expect.objectContaining({ attemptType: 'drill' }))
+    expect(recordCountryRecallAttemptMock).not.toHaveBeenCalled()
+  })
+
+  it('waits for an accepted recorded Flag answer before publishing results and tolerates write failure', async () => {
+    const deferred = createDeferred<void>()
+    recordCountryRecallAttemptMock.mockReturnValueOnce(deferred.promise)
+    localStorage.setItem('world-countries-drill-preferences', JSON.stringify({
+      subregionIds: ['northern-europe'], mode: 'flags', order: 'ordered',
+    }))
+    renderActivity([retryCountries[0]])
+    act(() => document.querySelector<HTMLButtonElement>('[data-testid="start-drill"]')!.click())
+
+    const props = drillSessionProps.current as {
+      state: DrillSessionState
+      onAnswer: (record: DrillAnswerRecord) => void
+      onContinueStep: (correct: boolean, stepKey: string) => void
+    }
+    const step = getCurrentDrillStep(props.state)!
+    act(() => {
+      props.onAnswer({ countryId: step.countryId, skill: step.skill, answer: 'Norway', correct: true, at: 10, ms: 240 })
+      props.onAnswer({ countryId: step.countryId, skill: step.skill, answer: 'Norway', correct: true, at: 11, ms: 241 })
+      props.onContinueStep(true, `${step.countryId}-${step.skill}`)
+    })
+    expect(drillResultsProps.current).toBeNull()
+    expect(recordCountryRecallAttemptMock).toHaveBeenCalledWith('NO', 'flag-to-country', expect.objectContaining({ ok: true, ms: 240, attemptType: 'drill', evidenceKind: 'recall' }))
+
+    await act(async () => {
+      deferred.resolve()
+      await deferred.promise
+    })
+    expect(drillResultsProps.current?.mode).toBe('flags')
+
+    recordCountryRecallAttemptMock.mockRejectedValueOnce(new Error('storage unavailable'))
+    act(() => (drillResultsProps.current?.onAgain as () => void)())
+    const retryProps = drillSessionProps.current as typeof props
+    const retryStep = getCurrentDrillStep(retryProps.state)!
+    act(() => props.onAnswer({ countryId: step.countryId, skill: step.skill, answer: 'stale', correct: false, at: 12, ms: 1 }))
+    act(() => {
+      retryProps.onAnswer({ countryId: retryStep.countryId, skill: retryStep.skill, answer: 'wrong', correct: false, at: 20, ms: 400 })
+      retryProps.onContinueStep(false, `${retryStep.countryId}-${retryStep.skill}`)
+    })
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(drillResultsProps.current?.mode).toBe('flags')
+    expect(recordCountryRecallAttemptMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('waits for recorded evidence before returning from an active run', async () => {
+    const deferred = createDeferred<void>()
+    const onExit = vi.fn()
+    recordCountryRecallAttemptMock.mockReturnValueOnce(deferred.promise)
+    localStorage.setItem('world-countries-drill-preferences', JSON.stringify({ subregionIds: ['northern-europe'], mode: 'flags', order: 'ordered' }))
+    renderActivity([retryCountries[0]], { kind: 'drill' }, onExit)
+    act(() => document.querySelector<HTMLButtonElement>('[data-testid="start-drill"]')!.click())
+    const props = drillSessionProps.current as { state: DrillSessionState; onAnswer: (record: DrillAnswerRecord) => void; onExit: () => void }
+    const step = getCurrentDrillStep(props.state)!
+    act(() => props.onAnswer({ countryId: step.countryId, skill: step.skill, answer: 'Norway', correct: true, at: 1, ms: 100 }))
+    act(() => props.onExit())
+    expect(onExit).not.toHaveBeenCalled()
+    await act(async () => {
+      deferred.resolve()
+      await deferred.promise
+    })
+    expect(onExit).toHaveBeenCalledOnce()
   })
 
   it('opens the first setup view in Drill with the Countries + Capitals perspective', () => {
@@ -439,7 +499,7 @@ const multiContinentRetryCountries = [
   { id: 'IN', country: 'India', capital: 'New Delhi', continent: 'Asia', subregionId: 'south-asia', subregion: 'South Asia' },
 ] satisfies readonly Country[]
 
-function renderActivity(runCountries: readonly Country[] = retryCountries, initialActivity: WorldCountriesSetupActivity = { kind: 'drill' }) {
+function renderActivity(runCountries: readonly Country[] = retryCountries, initialActivity: WorldCountriesSetupActivity = { kind: 'drill' }, onExit?: () => void) {
   const mount = document.createElement('div')
   document.body.append(mount)
   act(() => {
@@ -447,30 +507,31 @@ function renderActivity(runCountries: readonly Country[] = retryCountries, initi
     root.render(createElement(SettingsProvider, null,
       createElement(CountryPopulationProvider, {
         countries: runCountries,
-        children: createElement(WorldCountriesDrill, { answerMode: 'typing', initialActivity }),
+        children: createElement(WorldCountriesDrill, { answerMode: 'typing', initialActivity, onExit }),
       }),
     ))
   })
   return mount
 }
 
-function completeDrillRun(shouldFail: (step: NonNullable<ReturnType<typeof getCurrentDrillStep>>) => boolean) {
+async function completeDrillRun(shouldFail: (step: NonNullable<ReturnType<typeof getCurrentDrillStep>>) => boolean) {
   const initialState = drillSessionProps.current?.state as DrillSessionState
   const totalSteps = initialState.countryOrder.length * getDrillSessionSkills(initialState).length
   for (let index = 0; index < totalSteps; index += 1) {
     const props = drillSessionProps.current as {
       state: DrillSessionState
       onAnswer: (record: DrillAnswerRecord) => void
-      onContinue: (correct: boolean) => void
+      onContinueStep: (correct: boolean, stepKey: string) => void
     }
     const step = getCurrentDrillStep(props.state)
     if (!step) throw new Error('Expected an active Drill step')
     const correct = !shouldFail(step)
     act(() => {
       props.onAnswer({ countryId: step.countryId, skill: step.skill, answer: correct ? 'correct' : 'incorrect', correct, at: index + 1, ms: 100 })
-      props.onContinue(correct)
+      props.onContinueStep(correct, `${step.countryId}-${step.skill}`)
     })
   }
+  await act(async () => { await Promise.resolve(); await Promise.resolve() })
 }
 
 function completePracticeRun() {
@@ -517,7 +578,7 @@ describe('WorldCountriesDrill Practice lifecycle', () => {
 })
 
 describe('WorldCountriesDrill failed-Country retry', () => {
-  it('uses a transient Country subset, retries all mode skills, narrows repeatedly, and keeps Run again configured', () => {
+  it('uses a transient Country subset, retries all mode skills, narrows repeatedly, and keeps Run again configured', async () => {
     const storedPreferences = {
       subregionIds: ['northern-europe'], mode: 'countries-capitals', order: 'ordered',
     }
@@ -529,7 +590,7 @@ describe('WorldCountriesDrill failed-Country retry', () => {
     const configuredCountryIds = [...initialState.countryIds]
     expect(configuredCountryIds).toEqual(['NO', 'SE', 'FI'])
 
-    completeDrillRun(step => step.countryId === 'NO' && step.skill === 'country-to-capital' || step.countryId === 'SE' && step.skill === 'location-to-country')
+    await completeDrillRun(step => step.countryId === 'NO' && step.skill === 'country-to-capital' || step.countryId === 'SE' && step.skill === 'location-to-country')
     expect(drillResultsProps.current?.retryFailedCountryCount).toBe(2)
     expect((drillResultsProps.current?.answers as readonly DrillAnswerRecord[])).toHaveLength(6)
 
@@ -540,7 +601,7 @@ describe('WorldCountriesDrill failed-Country retry', () => {
     expect((drillSessionProps.current?.selection as { subregionIds: readonly string[] }).subregionIds).toEqual(['northern-europe'])
     expect(JSON.parse(localStorage.getItem('world-countries-drill-preferences')!)).toEqual(storedPreferences)
 
-    completeDrillRun(step => step.countryId === 'NO' && step.skill === 'country-to-capital')
+    await completeDrillRun(step => step.countryId === 'NO' && step.skill === 'country-to-capital')
     expect(drillResultsProps.current?.retryFailedCountryCount).toBe(1)
     expect((drillResultsProps.current?.answers as readonly DrillAnswerRecord[])).toHaveLength(4)
 
@@ -549,14 +610,14 @@ describe('WorldCountriesDrill failed-Country retry', () => {
     expect(secondRetryState.countryIds).toEqual(['NO'])
     expect(getDrillSessionSkills(secondRetryState)).toEqual(['location-to-country', 'country-to-capital'])
 
-    completeDrillRun(() => false)
+    await completeDrillRun(() => false)
     expect(drillResultsProps.current?.retryFailedCountryCount).toBe(0)
 
     act(() => (drillResultsProps.current?.onAgain as () => void)())
     expect((drillSessionProps.current?.state as DrillSessionState).countryIds).toEqual(configuredCountryIds)
   })
 
-  it('retries failed Countries from a multi-Continent session without changing its selection snapshot', () => {
+  it('retries failed Countries from a multi-Continent session without changing its selection snapshot', async () => {
     const storedPreferences = {
       subregionIds: ['northern-europe', 'south-asia'], mode: 'countries-capitals', order: 'ordered',
     }
@@ -566,7 +627,7 @@ describe('WorldCountriesDrill failed-Country retry', () => {
     act(() => document.querySelector<HTMLButtonElement>('[data-testid="start-drill"]')!.click())
     expect((drillSessionProps.current?.state as DrillSessionState).countryIds).toEqual(['NO', 'SE', 'FI', 'IN'])
 
-    completeDrillRun(step => step.countryId === 'IN')
+    await completeDrillRun(step => step.countryId === 'IN')
     expect(drillResultsProps.current?.retryFailedCountryCount).toBe(1)
     act(() => (drillResultsProps.current?.onRetryFailedCountries as () => void)())
 
@@ -575,14 +636,14 @@ describe('WorldCountriesDrill failed-Country retry', () => {
     expect(JSON.parse(localStorage.getItem('world-countries-drill-preferences')!)).toEqual(storedPreferences)
   })
 
-  it('retries failed Countries with the Capitals sub mode through the generic workflow', () => {
+  it('retries failed Countries with the Capitals sub mode through the generic workflow', async () => {
     localStorage.setItem('world-countries-drill-preferences', JSON.stringify({
       continent: 'Europe', subregionIds: ['northern-europe'], mode: 'capitals', order: 'ordered',
     }))
     renderActivity()
 
     act(() => document.querySelector<HTMLButtonElement>('[data-testid="start-drill"]')!.click())
-    completeDrillRun(step => step.countryId === 'NO')
+    await completeDrillRun(step => step.countryId === 'NO')
 
     expect(drillResultsProps.current?.retryFailedCountryCount).toBe(1)
     act(() => (drillResultsProps.current?.onRetryFailedCountries as () => void)())

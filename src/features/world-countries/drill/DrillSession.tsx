@@ -11,6 +11,7 @@ import { CountryLearningMap } from '@/features/world-countries/learning/CountryL
 import type { WorldCountriesMapCameraIntent } from '@/features/world-countries/maps/cameraIntent'
 import { TaskDock } from '@/features/world-countries/ui/MapSurface'
 import { WorldCountriesMapActivitySurface, type WorldCountriesActivityTask } from '@/features/world-countries/ui/WorldCountriesActivity'
+import { WorldCountriesFlagActivitySurface } from '@/features/world-countries/ui/WorldCountriesFlagActivitySurface'
 import { getWorldCountriesTaskHighlightFill, type WorldCountriesAnswerKind } from '@/features/world-countries/ui/WorldCountriesAnswerSemantics'
 import { isWorldCountriesTypedAnswerResolved, WorldCountriesTypedAnswer } from '@/features/world-countries/ui/WorldCountriesTypedAnswer'
 import { getDrillSelectionScopeLabel, type WorldCountriesDrillSelection } from './drillSelection'
@@ -54,6 +55,7 @@ export function DrillSession({
   entries,
   onAnswer,
   onContinue,
+  onContinueStep,
   onExit,
   proficiencySelection = [],
 }: {
@@ -64,7 +66,8 @@ export function DrillSession({
   scopeLabel?: string
   entries: readonly Country[]
   onAnswer: (record: DrillAnswerRecord) => void
-  onContinue: (correct: boolean) => void
+  onContinue?: (correct: boolean) => void
+  onContinueStep?: (correct: boolean, stepKey: string) => void
   onExit: () => void
   proficiencySelection?: WorldCountriesProficiencySelection
 }) {
@@ -88,10 +91,11 @@ export function DrillSession({
     if (!feedback || feedback.match === 'fuzzy' || mnemonicOpen) return
     const timer = window.setTimeout(() => {
       setFeedback(null)
-      onContinue(feedback.correct)
+      if (onContinueStep) onContinueStep(feedback.correct, stepKey ?? '')
+      else onContinue?.(feedback.correct)
     }, feedback.correct ? SUCCESS_FEEDBACK_DURATION_MS : CORRECTION_FEEDBACK_DURATION_MS)
     return () => window.clearTimeout(timer)
-  }, [feedback, mnemonicOpen, onContinue, step?.countryId, step?.skill])
+  }, [feedback, mnemonicOpen, onContinue, onContinueStep, step?.countryId, step?.skill])
 
   const country = step ? entries.find(entry => entry.id === step.countryId) : undefined
   const countryById = useMemo(() => new Map(entries.map(entry => [entry.id, entry])), [entries])
@@ -121,7 +125,8 @@ export function DrillSession({
   const task: WorldCountriesRecallTaskPresentation = deriveRecallTaskPresentation(step.skill, country)
   const answerKind = task.answerKind
   const isLocationQuestion = step.skill === 'location-to-country'
-  const isTypedRecall = answerMode === 'typing'
+  const isFlagRecall = step.skill === 'flag-to-country'
+  const isTypedRecall = isFlagRecall || answerMode === 'typing'
   const mapCameraIntent: WorldCountriesMapCameraIntent = { kind: 'subregion-learning', subregionId: country.subregionId }
 
   const submit = (answer: string) => {
@@ -220,12 +225,23 @@ export function DrillSession({
             ...(assisted ? { assisted: true } : {}),
           })
         }}
-        onTransition={result => onContinue(result.outcome !== 'incorrect')}
+        onTransition={result => onContinueStep
+          ? onContinueStep(result.outcome !== 'incorrect', stepKey ?? '')
+          : onContinue?.(result.outcome !== 'incorrect')}
       >
         {typed => (
           <>
             {rails}
-            <WorldCountriesMapActivitySurface
+            {isFlagRecall ? <WorldCountriesFlagActivitySurface
+              task={activityTask}
+              countryId={country.id}
+              feedbackOverlay={typed.feedbackOverlay}
+              answerDock={(
+                <TaskDock variant="form" answerKind={typed.feedbackActive ? undefined : answerKind}>
+                  <section className="space-y-3">{typed.input}</section>
+                </TaskDock>
+              )}
+            /> : <WorldCountriesMapActivitySurface
               task={activityTask}
               map={(
                 <CountryLearningMap
@@ -251,7 +267,7 @@ export function DrillSession({
                   </section>
                 </TaskDock>
               )}
-            />
+            />}
           </>
         )}
       </WorldCountriesTypedAnswer>

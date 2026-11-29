@@ -174,7 +174,7 @@ describe('DrillSetup activity boundary', () => {
     expect(loadRecallProgressMock).toHaveBeenCalledTimes(initialLoadCount)
   })
 
-  it('offers Countries + Capitals as the main Drill mode with two single-skill sub modes', () => {
+  it('offers Countries + Capitals as the main Drill mode with single-skill sub modes', () => {
     const mount = renderSetup()
     const config = useRailsMock.mock.calls[0][0] as { left: ReactNode; right: ReactNode }
     act(() => root?.render(createElement('div', null, config.left, config.right)))
@@ -183,8 +183,8 @@ describe('DrillSetup activity boundary', () => {
     expect(mount.textContent).not.toContain('Countries from Capitals')
     expect(mount.textContent).not.toContain('Country for Shape')
     const modeInputs = [...mount.querySelectorAll<HTMLInputElement>('input[type="radio"]')].filter(input => !input.dataset.scopeSource)
-    expect(modeInputs).toHaveLength(3)
-    expect(modeInputs.map(input => input.value)).toEqual(['countries-capitals', 'countries', 'capitals'])
+    expect(modeInputs).toHaveLength(4)
+    expect(modeInputs.map(input => input.value)).toEqual(['countries-capitals', 'countries', 'capitals', 'flags'])
     expect(mount.textContent).toContain('Edit order')
     // The action lives in the centre dock, not the settings rail.
     expect(mount.textContent).not.toContain('Start Drill')

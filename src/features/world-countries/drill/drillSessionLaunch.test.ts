@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { countries } from '@/features/world-countries/data/countries'
 import { resolveDrillSessionLaunch } from './drillSessionLaunch'
+import { createDrillSession, getCurrentDrillStep } from './drillSessionState'
 
 const preferences = {
   subregionIds: ['northern-europe'] as const,
@@ -74,6 +75,22 @@ describe('World Countries Drill session launch resolution', () => {
 
     if (!ordered || ordered instanceof Promise || !random || random instanceof Promise) throw new Error('Expected synchronous launches')
     expect(new Set(ordered.entries.map(country => country.id))).toEqual(new Set(random.entries.map(country => country.id)))
+  })
+
+  it('launches geographic Flags before Learning with one ordered recall step per Country', () => {
+    const launch = resolveDrillSessionLaunch({
+      startPreferences: { ...preferences, mode: 'flags', order: 'ordered' },
+      activeCountries: countries,
+      proficiencySelection: [],
+    })
+
+    if (!launch || launch instanceof Promise) throw new Error('Expected a synchronous launch')
+    expect(launch.countryIds.length).toBeGreaterThan(0)
+    expect(launch.countryOrder).toEqual(launch.countryIds)
+    const session = createDrillSession({ mode: 'flags', countryIds: launch.countryOrder })
+    expect(session.skills).toEqual(['flag-to-country'])
+    expect(session.countryOrder).toEqual(launch.countryOrder)
+    expect(getCurrentDrillStep(session)?.skill).toBe('flag-to-country')
   })
 
   it('carries the explicit Practice mode through the launch snapshot', () => {

@@ -63,7 +63,7 @@ export function DrillSessionRails({
             <WorldCountriesSessionProgressBar progressPercent={progressPercent} label="Drill progress" />
             <p className="mt-2 text-xs tabular-nums text-zinc-500">Country {countryPosition} / {totalCountries}</p>
           </div>
-          {step && country && (
+          {step && country && mode !== 'flags' && (
             <>
               <button type="button" onClick={mnemonicOpen ? onCloseMnemonic : onOpenMnemonic} className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2.5 text-sm font-medium text-cyan-300 hover:border-cyan-500 hover:text-cyan-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
                 {mnemonicOpen ? 'Hide mnemonics' : 'Show mnemonics'}

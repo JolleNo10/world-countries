@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { countries } from '@/features/world-countries/data/countries'
 import type { Country } from '@/features/world-countries/data/countries'
 import { deriveRecallProgress } from '@/features/world-countries/learning/recallProgress'
 import { recallTargetIdFor, type RecallSkill } from '@/features/world-countries/learning/recallTargets'
@@ -172,5 +173,25 @@ describe('World Countries Drill proficiency scope', () => {
     })
 
     expect(scope.countryIds).toEqual(['NO'])
+  })
+
+  it('uses independently established Flag proficiency without Country or Capital readiness', () => {
+    const progress = deriveRecallProgress({ countryIds: ['NO', 'SE'], skills: ['flag-to-country'] }, [
+      progressFor('NO', 'flag-to-country', false),
+      progressFor('SE', 'flag-to-country', true),
+    ])
+    const input = {
+      continent: 'Europe' as const,
+      selection: ['weak', 'developing'] as const,
+      recallProgress: progress,
+      activity: { kind: 'drill' as const, mode: 'flags' as const },
+      entries: countries.filter(country => country.subregionId === 'northern-europe'),
+      learningStates: [{ subregionId: 'northern-europe' as const, flagsLearnedAt: 1 }],
+    }
+
+    expect(resolveDrillProficiencyScope(input).countryIds).toEqual(['NO', 'SE'])
+    expect(resolveDrillProficiencyScope({ ...input, selection: ['weak'] }).countryIds).toEqual(['NO'])
+    expect(resolveDrillProficiencyScope({ ...input, selection: ['developing'] }).countryIds).toEqual(['SE'])
+    expect(resolveDrillProficiencyScope({ ...input, learningStates: [] }).countryIds).toEqual([])
   })
 })

@@ -4,6 +4,7 @@ import { act, createElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Country } from '@/features/world-countries/data/countries'
+import { countries } from '@/features/world-countries/data/countries'
 import { createDrillSelection } from './drillSelection'
 import { createDrillSession } from './drillSessionState'
 
@@ -241,6 +242,77 @@ describe('DrillSession map presentation', () => {
 
     expect(mount.querySelector('[data-task-dock]')?.textContent).not.toContain('DRILL')
     expect(mount.querySelector('[data-task-dock]')?.textContent).not.toContain('Location → Country')
+  })
+
+  it('uses typed Flag recall with neutral artwork regardless of the global answer mode', async () => {
+    const mount = document.createElement('div')
+    const railMount = document.createElement('div')
+    document.body.append(mount, railMount)
+    await act(async () => {
+      root = createRoot(mount)
+      root.render(createElement(DrillSession, {
+        answerMode: 'multiple-choice',
+        fuzzyMatching: false,
+        state: createDrillSession({ mode: 'flags', countryIds: ['NO'] }),
+        selection: createDrillSelection(['northern-europe']),
+        entries: [norway],
+        onAnswer: vi.fn(),
+        onContinue: vi.fn(),
+        onExit: vi.fn(),
+      }))
+    })
+
+    expect(mount.querySelector('[data-world-countries-flag-activity]')).not.toBeNull()
+    expect(mount.querySelector('[data-world-countries-task-cue]')?.textContent).toContain('Which country does this flag belong to?')
+    expect(mount.querySelector('input')).not.toBeNull()
+    expect(mount.querySelector('[data-task-dock] button')?.textContent).toContain('Check')
+    expect(mount.querySelector('img')?.getAttribute('alt')).toBe('Flag to identify')
+    expect(learningMapMock).not.toHaveBeenCalled()
+    renderRightRail(railMount)
+    expect(railMount.textContent).not.toContain('Show mnemonics')
+    expect(railMount.textContent).not.toContain('Norway')
+    expect(railMount.textContent).not.toContain('Oslo')
+  })
+
+  it('accepts Country aliases as recorded Flag recall', async () => {
+    const unitedKingdom = countries.find(country => country.id === 'GB')!
+    const onAnswer = vi.fn()
+    const mount = document.createElement('div')
+    document.body.append(mount)
+    await act(async () => {
+      root = createRoot(mount)
+      root.render(createElement(DrillSession, {
+        answerMode: 'multiple-choice', fuzzyMatching: false,
+        state: createDrillSession({ mode: 'flags', countryIds: ['GB'] }),
+        selection: createDrillSelection(['northern-europe']), entries: [unitedKingdom],
+        onAnswer, onContinue: vi.fn(), onExit: vi.fn(),
+      }))
+    })
+    act(() => typeInto(mount.querySelector<HTMLInputElement>('input')!, 'Britain'))
+    await act(async () => mount.querySelector<HTMLButtonElement>('button[type="submit"]')?.click())
+
+    expect(onAnswer).toHaveBeenCalledWith(expect.objectContaining({ countryId: 'GB', skill: 'flag-to-country', answer: 'Britain', correct: true, evidenceKind: 'recall' }))
+  })
+
+  it('shows wrong-kind feedback without resolving or recording a Flag step', async () => {
+    const unitedKingdom = countries.find(country => country.id === 'GB')!
+    const onAnswer = vi.fn()
+    const mount = document.createElement('div')
+    document.body.append(mount)
+    await act(async () => {
+      root = createRoot(mount)
+      root.render(createElement(DrillSession, {
+        answerMode: 'typing', fuzzyMatching: false,
+        state: createDrillSession({ mode: 'flags', countryIds: ['GB'] }),
+        selection: createDrillSelection(['northern-europe']), entries: [unitedKingdom],
+        onAnswer, onContinue: vi.fn(), onExit: vi.fn(),
+      }))
+    })
+    act(() => typeInto(mount.querySelector<HTMLInputElement>('input')!, 'London'))
+    await act(async () => mount.querySelector<HTMLButtonElement>('button[type="submit"]')?.click())
+
+    expect(mount.textContent).toContain("That's the Capital — enter the Country.")
+    expect(onAnswer).not.toHaveBeenCalled()
   })
 
   it('changes only the semantic map tone when Countries + Capitals changes answer domain', async () => {

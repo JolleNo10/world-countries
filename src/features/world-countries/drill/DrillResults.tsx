@@ -66,12 +66,12 @@ export function DrillResults({
         <section className="space-y-1 text-center">
           <p className="text-xs font-semibold uppercase tracking-wider text-cyan-400">Drill complete</p>
           <h1 className="text-2xl font-bold text-zinc-100">{definition.label}</h1>
-          <p className="text-sm text-zinc-500">The map keeps the selected Countries in their geographic context while you review the run.</p>
+          <p className="text-sm text-zinc-500">{mode === 'flags' ? 'Review your Flag recall and the Countries that need another pass.' : 'The map keeps the selected Countries in their geographic context while you review the run.'}</p>
         </section>
 
         <button type="button" autoFocus onClick={onAgain} className="w-full rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 xl:hidden">Run again</button>
 
-        {continentGroups.map(group => <CountryLearningMap
+        {mode !== 'flags' && continentGroups.map(group => <CountryLearningMap
           key={group.continent}
           continent={group.continent}
           scopeCountries={group.countries}
@@ -82,13 +82,13 @@ export function DrillResults({
           countryAccessibleDescriptionsById={statusMap?.countryDescriptionsById}
           ariaLabel={`Results map for ${scopeLabel} Drill Countries`}
         />)}
-        <WorldCountriesMapLegend />
+        {mode !== 'flags' && <WorldCountriesMapLegend />}
 
         <DrillResultStats summary={summary} answerCount={answers.length} showCountryCount />
 
-        {summary.bySkill.size > 1 && (
+        {(mode === 'flags' || summary.bySkill.size > 1) && (
           <WorldCountriesPanel aria-label="Results by recall skill">
-            <h2 className="text-sm font-semibold text-zinc-200">Results by skill</h2>
+            <h2 className="text-sm font-semibold text-zinc-200">{mode === 'flags' ? 'Flag recall performance' : 'Results by skill'}</h2>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
               {[...summary.bySkill.entries()].map(([skill, result]) => (
                 <SkillResultCard key={skill} skillLabel={getDrillSkillLabel(skill)} result={result} />

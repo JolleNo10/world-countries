@@ -75,4 +75,26 @@ describe('World Countries Drill result actions', () => {
 
     expect(document.activeElement).toBe(runAgain)
   })
+
+  it('reviews missed Flag Countries with their artwork and correct answers', () => {
+    const mount = document.createElement('div')
+    document.body.append(mount)
+    act(() => {
+      root = createRoot(mount)
+      root.render(createElement(DrillResultsRails, {
+        mode: 'flags',
+        scopeCountries: [{ id: 'NO', country: 'Norway', capital: 'Oslo', continent: 'Europe', subregionId: 'northern-europe', subregion: 'Northern Europe' }],
+        answers: [{ countryId: 'NO', skill: 'flag-to-country', answer: 'Sweden', correct: false, at: 1, ms: 325 }],
+        onAgain: vi.fn(),
+        onChangeSetup: vi.fn(),
+      }))
+    })
+    const config = useRailsMock.mock.calls[0]?.[0] as { left: ReactNode }
+    act(() => root?.render(createElement('div', null, config.left)))
+
+    expect(mount.textContent).toContain('Flag → Country')
+    expect(mount.textContent).toContain('Sweden')
+    expect(mount.textContent).toContain('Correct answer: Norway')
+    expect(mount.querySelector('img')).not.toBeNull()
+  })
 })

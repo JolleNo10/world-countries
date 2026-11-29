@@ -141,6 +141,10 @@ Today Review and Strengthen use the same typed-answer lifecycle for map
 and Flag cues in one block. Flag prompts show neutral artwork and keep
 geographic scope in the Today rails. Feedback overlays the flag. The map
 surface and its layout registration unmount when the next cue is a flag.
+Today and Flag Drill share the non-map Flag activity surface, which owns only
+neutral artwork, task context, feedback overlay and answer dock. Flag Drill
+keeps geographic scope and session progress in the rails and hides
+Country/Capital mnemonic assistance so it cannot disclose the expected answer.
 
 ## Source anchors
 

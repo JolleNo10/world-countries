@@ -43,13 +43,20 @@ Random versus ordered Drill scheduling is separate from authored order.
 
 ## Drill and Practice
 
-Recorded Drill has exactly Countries + Capitals, Countries and Capitals.
-Only Location → Country and Country → Capital write Drill evidence.
-Recorded Flag performance is available through guided Review and Strengthen.
+Recorded Drill has four modes: Countries + Capitals, Countries, Capitals,
+and Flags. It covers the three curriculum recall skills, with Countries +
+Capitals remaining the primary mode. Flags is typed Flag → Country recall and
+is independently learnable. Each answered step writes its atomic skill record.
 In Countries + Capitals, each answered step writes its own atomic skill record.
 Recording Shape → Country or Capital → Country as peer Drill modes would
 misrepresent progress toward the core finish line. Active Drill hides progress
 treatments during recall and restores them in feedback.
+
+Flag proficiency uses the independent established Flag layer and atomic
+`flag-to-country` proficiency. It does not require Country or Capital
+establishment. Setup and launch use the same membership-aware eligibility
+rules; the primary Country-and-Capital status map is omitted from Flags-only
+results because it does not represent Flag performance.
 
 Fixed non-recording Practice offers Locate Countries, Countries from
 Capitals, Capital Practice and Country from Shape, including the map-backed

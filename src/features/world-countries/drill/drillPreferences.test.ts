@@ -48,6 +48,11 @@ describe('World Countries Drill preferences', () => {
     })
   })
 
+  it('persists the additive Flags mode under the existing preference contract', () => {
+    saveDrillPreferences({ subregionIds: ['northern-europe'], mode: 'flags', order: 'ordered' })
+    expect(loadDrillPreferences()).toEqual({ subregionIds: ['northern-europe'], mode: 'flags', order: 'ordered' })
+  })
+
   it.each(['countries-from-capitals', 'countries-from-shape'])(
     'falls %s back to the main Drill mode now that it is Playground Practice',
     mode => {

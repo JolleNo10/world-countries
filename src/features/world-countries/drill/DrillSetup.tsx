@@ -91,8 +91,9 @@ export function DrillSetup({
       entries,
       selectionMetadata,
       readinessByCountry,
+      learningStates: allLearningStates,
     })
-    : EMPTY_PROFICIENCY_SCOPE, [currentRecallProgress, entries, proficiencyActivity, proficiencySelection, readinessByCountry, selectionMetadata, setupContinent, usesProficiencyScope])
+    : EMPTY_PROFICIENCY_SCOPE, [allLearningStates, currentRecallProgress, entries, proficiencyActivity, proficiencySelection, readinessByCountry, selectionMetadata, setupContinent, usesProficiencyScope])
   const hasProficiencyScope = usesProficiencyScope && proficiencySelection.length > 0
   const [editingOrder, setEditingOrder] = useState<'world' | 'continent' | null>(null)
   const [draftWorldOrder, setDraftWorldOrder] = useState<readonly Continent[] | null>(null)

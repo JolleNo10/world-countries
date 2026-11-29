@@ -29,8 +29,9 @@ the geography rail. **Playground** selects a freeform activity before setup
 and uses breadcrumb/back context to return to the originating guided hub.
 
 The product uses the Drill, Learning and Practice activity semantics. The
-Playground offers recorded Drill, fixed non-recording Practice, Quiz as
-non-recording Practice, and ordered Recite with its own outcome contract.
+Playground offers recorded Drill, including typed Flag recall, fixed
+non-recording Practice, Quiz as non-recording Practice, and ordered Recite
+with its own outcome contract.
 Guided Review and Strengthen record typed recall for Countries, Capitals
 and Flags in mixed blocks. Guided Flag Learning records acquisition
 evidence. Learning flows own their milestones. The geographical Journey
