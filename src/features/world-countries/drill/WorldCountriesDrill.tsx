@@ -94,6 +94,8 @@ export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { ki
   const [hoveredGroupId, setHoveredGroupId] = useState<string | null>(null)
   const [activeRun, setActiveRun] = useState<ActiveDrillRun | null>(null)
   const launchGeneration = useRef(0)
+  const navigationGenerationRef = useRef<number | null>(null)
+  const navigationTargetRef = useRef<(() => void) | null>(null)
   const activeRunRef = useRef<ActiveDrillRun | null>(null)
   const activeCountriesRef = useRef(activeCountries)
   activeCountriesRef.current = activeCountries
@@ -114,6 +116,23 @@ export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { ki
       await Promise.allSettled([...pendingWritesRef.current])
     }
   }, [])
+  const navigateExternally = useCallback((navigate: (() => void) | undefined) => {
+    if (!navigate) return
+    if (navigationGenerationRef.current === launchGeneration.current && navigationTargetRef.current === navigate) return
+    const generation = ++launchGeneration.current
+    navigationGenerationRef.current = generation
+    navigationTargetRef.current = navigate
+    activeRunRef.current = null
+    const publishNavigation = () => {
+      if (!mountedRef.current || launchGeneration.current !== generation) return
+      navigate()
+    }
+    if (pendingWritesRef.current.size === 0) {
+      publishNavigation()
+      return
+    }
+    void settleAcceptedWrites().then(publishNavigation)
+  }, [settleAcceptedWrites])
   const effectivePreferences = useMemo(
     () => ({ ...normalizeDrillSelection(preferences, activeCountries, selectionMetadata), mode: preferences.mode, order: preferences.order }),
     [activeCountries, preferences, selectionMetadata],
@@ -322,7 +341,7 @@ export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { ki
     void settleAcceptedWrites().then(() => {
       if (!mountedRef.current || launchGeneration.current !== exitGeneration) return
       if (onExit) {
-        onExit()
+        navigateExternally(onExit)
         return
       }
       setActiveRun(null)
@@ -330,7 +349,7 @@ export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { ki
       setSetupContinent(null)
       setHoveredGroupId(null)
     })
-  }, [onExit, settleAcceptedWrites])
+  }, [navigateExternally, onExit, settleAcceptedWrites])
 
   const selectContinent = useCallback((continent: Continent) => {
     launchGeneration.current += 1
@@ -393,8 +412,8 @@ export function WorldCountriesDrill({ answerMode, onExit, initialActivity = { ki
     onOrderChange={handleOrderChange}
     onStart={initialActivity.kind === 'drill' ? startDrill : startPractice}
     onWorld={goToWorld}
-    onExit={onExit}
-    onOpenPlayground={onOpenPlayground}
+    onExit={onExit ? () => navigateExternally(onExit) : undefined}
+    onOpenPlayground={onOpenPlayground ? () => navigateExternally(onOpenPlayground) : undefined}
     onSelectContinent={selectContinent}
     onToggleWorld={toggleWorld}
     selectionMetadata={selectionMetadata}

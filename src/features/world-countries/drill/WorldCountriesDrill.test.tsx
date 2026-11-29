@@ -30,6 +30,8 @@ vi.mock('./DrillSetup', () => ({
         ;(props.onProficiencySelectionChange as (selection: readonly string[]) => void)(['weak'])
       } }, 'Select weak'),
       createElement('button', { type: 'button', 'data-testid': 'start-practice', onClick: () => (props.onStart as () => void)() }, 'Start Practice'),
+      createElement('button', { type: 'button', 'data-testid': 'setup-exit', onClick: () => (props.onExit as (() => void) | undefined)?.() }, 'Exit setup'),
+      createElement('button', { type: 'button', 'data-testid': 'setup-playground', onClick: () => (props.onOpenPlayground as (() => void) | undefined)?.() }, 'Open Playground'),
     )
   },
 }))
@@ -326,6 +328,114 @@ describe('WorldCountriesDrill activity integration', () => {
       props.onExit()
     })
     await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(onExit).toHaveBeenCalledOnce()
+  })
+
+  it('waits for setup Playground navigation requested during a pending exit', async () => {
+    const deferred = createDeferred<void>()
+    const onExit = vi.fn()
+    const onOpenPlayground = vi.fn()
+    recordCountryRecallAttemptMock.mockReturnValueOnce(deferred.promise)
+    localStorage.setItem('world-countries-drill-preferences', JSON.stringify({ subregionIds: ['northern-europe'], mode: 'flags', order: 'ordered' }))
+    const mount = renderActivity([retryCountries[0]], { kind: 'drill' }, onExit)
+    act(() => mount.querySelector<HTMLButtonElement>('[data-testid="start-drill"]')!.click())
+    const props = drillSessionProps.current as { state: DrillSessionState; onAnswer: (record: DrillAnswerRecord) => void; onExit: () => void }
+    const step = getCurrentDrillStep(props.state)!
+    act(() => props.onAnswer({ countryId: step.countryId, skill: step.skill, answer: 'Norway', correct: true, at: 1, ms: 100 }))
+    act(() => props.onExit())
+    act(() => root!.render(createElement(SettingsProvider, null,
+      createElement(CountryPopulationProvider, {
+        countries: [retryCountries[0]],
+        children: createElement(WorldCountriesDrill, { answerMode: 'typing', onExit, onOpenPlayground }),
+      }),
+    )))
+
+    act(() => mount.querySelector<HTMLButtonElement>('[data-testid="setup-playground"]')!.click())
+    expect(onExit).not.toHaveBeenCalled()
+    expect(onOpenPlayground).not.toHaveBeenCalled()
+    await act(async () => { deferred.resolve(); await deferred.promise })
+    expect(onExit).not.toHaveBeenCalled()
+    expect(onOpenPlayground).toHaveBeenCalledOnce()
+  })
+
+  it('waits for setup navigation after incompatible population invalidation', async () => {
+    const deferred = createDeferred<void>()
+    const onExit = vi.fn()
+    recordCountryRecallAttemptMock.mockReturnValueOnce(deferred.promise)
+    localStorage.setItem('world-countries-drill-preferences', JSON.stringify({ subregionIds: ['northern-europe'], mode: 'flags', order: 'ordered' }))
+    const mount = renderActivity()
+    act(() => mount.querySelector<HTMLButtonElement>('[data-testid="start-drill"]')!.click())
+    const props = drillSessionProps.current as { state: DrillSessionState; onAnswer: (record: DrillAnswerRecord) => void }
+    const step = getCurrentDrillStep(props.state)!
+    act(() => props.onAnswer({ countryId: step.countryId, skill: step.skill, answer: 'Norway', correct: true, at: 1, ms: 100 }))
+    act(() => root!.render(createElement(SettingsProvider, null,
+      createElement(CountryPopulationProvider, {
+        countries: retryCountries.slice(0, 2),
+        children: createElement(WorldCountriesDrill, { answerMode: 'typing', onExit }),
+      }),
+    )))
+
+    act(() => mount.querySelector<HTMLButtonElement>('[data-testid="setup-exit"]')!.click())
+    expect(onExit).not.toHaveBeenCalled()
+    await act(async () => { deferred.resolve(); await deferred.promise })
+    expect(onExit).toHaveBeenCalledOnce()
+  })
+
+  it('lets a newer setup launch supersede pending external navigation', async () => {
+    const deferred = createDeferred<void>()
+    const onExit = vi.fn()
+    recordCountryRecallAttemptMock.mockReturnValueOnce(deferred.promise)
+    localStorage.setItem('world-countries-drill-preferences', JSON.stringify({ subregionIds: ['northern-europe'], mode: 'flags', order: 'ordered' }))
+    const mount = renderActivity()
+    act(() => mount.querySelector<HTMLButtonElement>('[data-testid="start-drill"]')!.click())
+    const props = drillSessionProps.current as { state: DrillSessionState; onAnswer: (record: DrillAnswerRecord) => void }
+    const step = getCurrentDrillStep(props.state)!
+    act(() => props.onAnswer({ countryId: step.countryId, skill: step.skill, answer: 'Norway', correct: true, at: 1, ms: 100 }))
+    act(() => root!.render(createElement(SettingsProvider, null,
+      createElement(CountryPopulationProvider, {
+        countries: retryCountries.slice(0, 2),
+        children: createElement(WorldCountriesDrill, { answerMode: 'typing', onExit }),
+      }),
+    )))
+    act(() => mount.querySelector<HTMLButtonElement>('[data-testid="setup-exit"]')!.click())
+    act(() => mount.querySelector<HTMLButtonElement>('[data-testid="start-drill"]')!.click())
+
+    await act(async () => { deferred.resolve(); await deferred.promise })
+    expect(onExit).not.toHaveBeenCalled()
+    expect(mount.querySelector('[data-testid="practice-session"]')).not.toBeNull()
+    expect(drillSessionProps.current?.state).not.toBe(props.state)
+  })
+
+  it('publishes duplicate setup navigation requests only once', async () => {
+    const deferred = createDeferred<void>()
+    const onExit = vi.fn()
+    recordCountryRecallAttemptMock.mockReturnValueOnce(deferred.promise)
+    localStorage.setItem('world-countries-drill-preferences', JSON.stringify({ subregionIds: ['northern-europe'], mode: 'flags', order: 'ordered' }))
+    const mount = renderActivity()
+    act(() => mount.querySelector<HTMLButtonElement>('[data-testid="start-drill"]')!.click())
+    const props = drillSessionProps.current as { state: DrillSessionState; onAnswer: (record: DrillAnswerRecord) => void }
+    const step = getCurrentDrillStep(props.state)!
+    act(() => props.onAnswer({ countryId: step.countryId, skill: step.skill, answer: 'Norway', correct: true, at: 1, ms: 100 }))
+    act(() => root!.render(createElement(SettingsProvider, null,
+      createElement(CountryPopulationProvider, {
+        countries: retryCountries.slice(0, 2),
+        children: createElement(WorldCountriesDrill, { answerMode: 'typing', onExit }),
+      }),
+    )))
+    act(() => {
+      const exit = mount.querySelector<HTMLButtonElement>('[data-testid="setup-exit"]')!
+      exit.click()
+      exit.click()
+    })
+    expect(onExit).not.toHaveBeenCalled()
+    await act(async () => { deferred.resolve(); await deferred.promise })
+    expect(onExit).toHaveBeenCalledOnce()
+  })
+
+  it('publishes ordinary setup navigation immediately when no evidence is pending', () => {
+    const onExit = vi.fn()
+    const mount = renderDrill({ onExit })
+    act(() => mount.querySelector<HTMLButtonElement>('[data-testid="setup-exit"]')!.click())
     expect(onExit).toHaveBeenCalledOnce()
   })
 
