@@ -118,6 +118,13 @@ authorization. A bounded update may reload after its intended worker activates
 and, on a controlled page, takes control. Reloading on discovery or activation
 alone could interrupt learning or restoration.
 
+`main.tsx` invokes the coordinator's idempotent passive bootstrap before React
+mounts the startup compatibility gate. Bootstrap captures the initial controller
+(if any) and observes `controllerchange` so a replacement during restore or
+migration remains detectable. It does not register a worker, check for updates,
+activate a worker, authorize reload, or read learning data. Registration and
+update/restart authorization remain gated by the mounted coordinator policy.
+
 The same page-lifetime coordinator serves Settings and manual recovery from the
 newer-data startup state. Startup application recovery is manual-only; normal
 application composition derives automatic checking from the settings.offlineMode setting.

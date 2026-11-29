@@ -3,7 +3,7 @@
 import { act, createElement, StrictMode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { __resetPwaUpdateForTests, __setPwaReloadForTests, usePwaUpdate } from './usePwaUpdate'
+import { bootstrapPwaUpdateLifecycle, __resetPwaUpdateForTests, __setPwaReloadForTests, usePwaUpdate } from './usePwaUpdate'
 
 class MockWorker extends EventTarget {
   readonly scriptURL = 'https://countries.test/sw.js'
@@ -454,6 +454,65 @@ describe('PWA update lifecycle', () => {
     })
     expect(reload).toHaveBeenCalledOnce()
     expect(latest.tryBeginRestore()).toBe(false)
+  })
+
+  it('captures and observes the startup controller before any registration work', async () => {
+    const original = activeWorker()
+    container.controller = original.native
+    const addListener = vi.spyOn(container, 'addEventListener')
+
+    bootstrapPwaUpdateLifecycle()
+    bootstrapPwaUpdateLifecycle()
+
+    expect(addListener.mock.calls.filter(([type]) => type === 'controllerchange')).toHaveLength(1)
+    expect(container.getRegistration).not.toHaveBeenCalled()
+    expect(container.register).not.toHaveBeenCalled()
+    expect(registration.update).not.toHaveBeenCalled()
+    expect(reload).not.toHaveBeenCalled()
+
+    const replacement = activeWorker()
+    act(() => setController(replacement))
+    expect(reload).not.toHaveBeenCalled()
+
+    render()
+    await settle()
+    expect(status()).toBe('restart-required')
+  })
+
+  it('does not report a mismatch when bootstrap observes the first controller acquisition', async () => {
+    bootstrapPwaUpdateLifecycle()
+    expect(container.getRegistration).not.toHaveBeenCalled()
+
+    act(() => setController(activeWorker()))
+    expect(reload).not.toHaveBeenCalled()
+
+    render()
+    await settle()
+    expect(status()).toBe('not-checked')
+  })
+
+  it('manually restarts an already activated startup replacement without another update check', async () => {
+    const original = activeWorker()
+    const replacement = activeWorker()
+    registration.active = original.native
+    container.controller = original.native
+    bootstrapPwaUpdateLifecycle()
+
+    act(() => {
+      registration.active = replacement.native
+      setController(replacement)
+    })
+    expect(container.getRegistration).not.toHaveBeenCalled()
+    expect(registration.update).not.toHaveBeenCalled()
+    expect(reload).not.toHaveBeenCalled()
+
+    render()
+    await settle()
+    expect(status()).toBe('restart-required')
+
+    await act(async () => { await latest.checkForUpdate() })
+    expect(registration.update).not.toHaveBeenCalled()
+    expect(reload).toHaveBeenCalledOnce()
   })
 
   it('captures the running controller before registration resolves and treats same-URL replacements as distinct', async () => {

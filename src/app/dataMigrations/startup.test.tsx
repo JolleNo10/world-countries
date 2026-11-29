@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DataMigrationGate } from './DataMigrationGate'
 import { DATA_MODEL_VERSION_STORAGE_KEY } from './dataModelVersion'
-import { __resetPwaUpdateForTests, __setPwaReloadForTests } from '@/app/settings/usePwaUpdate'
+import { bootstrapPwaUpdateLifecycle, __resetPwaUpdateForTests, __setPwaReloadForTests } from '@/app/settings/usePwaUpdate'
 import { getAllAttemptsOrThrow } from '@/core/learning'
 import { getMnemonicsOrThrow } from '@/core/mnemonics'
 
@@ -106,5 +106,57 @@ describe('startup application recovery', () => {
     expect(await getAllAttemptsOrThrow()).toEqual(attemptsBefore)
     expect(await getMnemonicsOrThrow()).toEqual(mnemonicsBefore)
     expect(reload).not.toHaveBeenCalled()
+  })
+
+  it('retains a replacement observed during restore for manual newer-data recovery', async () => {
+    let finishRestore!: () => void
+    const resumeRestore = vi.fn(() => new Promise<void>(resolve => { finishRestore = resolve }))
+    localStorage.setItem(DATA_MODEL_VERSION_STORAGE_KEY, '4')
+
+    const original = Object.assign(new EventTarget(), { state: 'activated' }) as unknown as ServiceWorker
+    const replacement = Object.assign(new EventTarget(), { state: 'activated', postMessage: vi.fn() }) as unknown as ServiceWorker
+    registration.active = original
+    serviceWorker.controller = original
+
+    const reload = vi.fn()
+    __setPwaReloadForTests(reload)
+    bootstrapPwaUpdateLifecycle()
+    mount = document.createElement('div')
+    document.body.append(mount)
+
+    await act(async () => {
+      root = createRoot(mount)
+      root.render(createElement(StrictMode, null,
+        createElement(DataMigrationGate, {
+          resumeRestore,
+          children: createElement('div', { 'data-testid': 'application' }, 'Application'),
+        }),
+      ))
+      await Promise.resolve()
+    })
+
+    expect(resumeRestore).toHaveBeenCalledOnce()
+    expect(serviceWorker.getRegistration).not.toHaveBeenCalled()
+    expect(registration.update).not.toHaveBeenCalled()
+    expect(reload).not.toHaveBeenCalled()
+
+    act(() => {
+      registration.active = replacement
+      serviceWorker.controller = replacement
+      serviceWorker.dispatchEvent(new Event('controllerchange'))
+    })
+    expect(registration.update).not.toHaveBeenCalled()
+    expect(reload).not.toHaveBeenCalled()
+
+    await act(async () => { finishRestore(); await Promise.resolve(); await Promise.resolve() })
+    expect(mount.querySelector('h1')?.textContent).toBe('Update World Countries to continue')
+    expect(serviceWorker.getRegistration).toHaveBeenCalledOnce()
+    expect(mount.querySelector('[role="status"]')?.textContent).toContain('Restart required')
+
+    const check = [...mount.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Check for updates')!
+    await act(async () => { check.click(); await Promise.resolve() })
+    expect(registration.update).not.toHaveBeenCalled()
+    expect(reload).toHaveBeenCalledOnce()
+    expect(mount.querySelector('[data-testid="application"]')).toBeNull()
   })
 })

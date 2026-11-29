@@ -5,6 +5,7 @@ import App from '@/app/App'
 import { DataMigrationGate } from '@/app/dataMigrations/DataMigrationGate'
 import { SettingsProvider } from '@/app/settings/SettingsContext'
 import { PageLayoutProvider } from '@/app/layout/PageLayoutContext'
+import { bootstrapPwaUpdateLifecycle } from '@/app/settings/usePwaUpdate'
 import {
   applyWorldCountriesCapitalBackfill,
   planWorldCountriesCapitalBackfill,
@@ -18,6 +19,8 @@ if (import.meta.env.DEV) {
     applyWorldCountriesCapitalBackfill,
   })
 }
+
+bootstrapPwaUpdateLifecycle()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

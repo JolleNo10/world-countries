@@ -108,7 +108,13 @@ before it reads the logical version or offers a registered conversion. Normal
 providers mount after recovery and logical compatibility checks succeed. The
 same page-lifetime PWA coordinator serves Settings and manual-only recovery from
 the newer-data compatibility state; it cannot interrupt restore recovery or
-logical migrations, and restart always passes through this gate. The logical version marker advances only after its migration and strict storage
+logical migrations, and restart always passes through this gate. `main.tsx` first starts its
+passive lifecycle observation, which only captures the initial controller and
+observes replacements. It performs no registration, update check, activation,
+reload authorization, or learning-data access. Gated initialization later reuses
+that controller baseline, so a replacement activated while the gate is blocked
+survives into manual newer-data recovery without requiring another update check.
+The logical version marker advances only after its migration and strict storage
 write succeed. A failure leaves the
 last successfully persisted version in place, so retry resumes at that step;
 converters must be idempotent/resumable within an individual step. A stored
@@ -291,10 +297,12 @@ compatibility boundary before normal application composition.
   that serialization could strand an existing pending journal. Completion requires
   committing the journal deletion. Startup recovers remaining writes before
   normal application use. Live restore suspends current learning workflows and
-  requires a restart after completion. The app update coordinator is not
-  initialized during restore recovery or logical migration states; startup update
-  recovery is manual-only after the gate establishes that saved data is newer,
-  and a no-update result keeps the app gated without changing data or markers.
+  requires a restart after completion. Gated PWA registration and update/restart
+  authorization do not begin during restore recovery or logical migration states;
+  passive lifecycle observation may already be active, but it performs no update
+  operation and never authorizes a reload. Startup update recovery is manual-only
+  after the gate establishes that saved data is newer, and a no-update result
+  keeps the app gated without changing data or markers.
   Close other World Countries tabs before starting a restore.
 - Geography order backup/import/export/reset does not include or modify
   `world-countries-journey-preference`; the authored Continent order and the

@@ -72,6 +72,7 @@ class PwaUpdateCoordinator {
 
   initialize(policy: PwaUpdatePolicy): void {
     this.policy = policy
+    this.bootstrap()
     if (this.initialized || import.meta.env.MODE === 'development') return
     this.initialized = true
     // Capture control before getRegistration() or register() yields.
@@ -99,14 +100,9 @@ class PwaUpdateCoordinator {
     if (import.meta.env.MODE === 'development') {
       return Promise.reject(new UpdateFailure('Service worker updates are unavailable in development.'))
     }
-    const container = navigator.serviceWorker
+    this.bootstrap()
+    const container = this.container
     if (!container) return Promise.reject(new UpdateFailure('Service workers are not supported in this browser.'))
-    if (!this.container) {
-      this.container = container
-      this.runningWorker = container.controller
-      this.hasBeenControlled = Boolean(container.controller)
-      container.addEventListener('controllerchange', this.reconcileLifecycle)
-    }
     if (!this.registrationPromise) {
       const attempt = ++this.registrationAttempt
       const registration = container.getRegistration('/').then(existing => {
@@ -136,6 +132,17 @@ class PwaUpdateCoordinator {
       this.registrationPromise = sharedAttempt
     }
     return this.registrationPromise
+  }
+
+  bootstrap(): void {
+    if (this.container || import.meta.env.MODE === 'development') return
+    const container = navigator.serviceWorker
+    if (!container) return
+    this.container = container
+    this.runningWorker = container.controller
+    this.hasBeenControlled = Boolean(container.controller)
+    container.addEventListener('controllerchange', this.reconcileLifecycle)
+    this.reconcileLifecycle()
   }
 
   private reconcileLifecycle = (): void => {
@@ -367,6 +374,11 @@ class PwaUpdateCoordinator {
 
 class UpdateFailure extends Error {}
 let coordinator = new PwaUpdateCoordinator()
+
+/** Establishes passive service-worker lifecycle observation before app startup. */
+export function bootstrapPwaUpdateLifecycle(): void {
+  coordinator.bootstrap()
+}
 
 /** @internal Lifecycle-test reset; production code should use the hook. */
 export function __resetPwaUpdateForTests(): void {
