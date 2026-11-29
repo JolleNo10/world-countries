@@ -13,12 +13,14 @@ vi.mock('./settings/usePwaUpdate', () => ({
     buildTime: '2026-08-16T00:00:00.000Z',
     buildCommit: 'test',
     version: 'test',
-    needRefresh: false,
-    checking: false,
+    status: 'not-checked',
+    restartRequired: false,
+    busy: false,
     lastChecked: null,
     updateError: null,
     checkForUpdate: vi.fn(),
-    updateNow: vi.fn(),
+    tryBeginRestore: vi.fn(() => true),
+    endRestore: vi.fn(),
   }),
 }))
 

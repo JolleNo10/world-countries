@@ -11,11 +11,10 @@ import { SettingsProvider } from './SettingsContext'
 import { SettingsOverlay } from './SettingsOverlay'
 import { exportWorldCountriesData, exportWorldCountriesOrder } from '@/features/world-countries'
 import { CURRENT_DATA_MODEL_VERSION } from '@/app/dataMigrations/migrationRegistry'
-import { usePwaUpdate, type PwaUpdate } from './usePwaUpdate'
+import { __resetPwaUpdateForTests, usePwaUpdate, type PwaUpdate } from './usePwaUpdate'
 
 const workflowUnmounted = vi.hoisted(() => vi.fn())
 
-vi.mock('@/app/settings/usePwaUpdate', () => ({ usePwaUpdate: vi.fn(() => pwa) }))
 vi.mock('@/app/dataMigrations/fullDataRestore', async importOriginal => ({
   ...await importOriginal<typeof import('@/app/dataMigrations/fullDataRestore')>(),
   restoreFullData: vi.fn(),
@@ -38,13 +37,24 @@ const pwa: PwaUpdate = {
   version: 'test',
   buildCommit: 'test',
   status: 'not-checked',
+  restartRequired: false,
   busy: false,
   lastChecked: null,
   updateError: null,
   checkForUpdate: vi.fn(async () => undefined),
+  tryBeginRestore: vi.fn(() => true),
+  endRestore: vi.fn(),
 }
 
 describe('Settings app version', () => {
+  it('shows restart required alongside an update error and offers one check action', () => {
+    renderSettings({ status: 'restart-required', restartRequired: true, updateError: 'Activation timed out.' })
+    expect(mount.textContent).toContain('Restart required')
+    expect(mount.querySelector('[role="alert"]')?.textContent).toBe('Activation timed out.')
+    expect(mount.textContent).not.toContain('Up to date')
+    expect(getButtons('Check for updates')).toHaveLength(1)
+  })
+
   it('starts unchecked and consolidates update actions into one button', () => {
     renderSettings()
     expect(mount.textContent).toContain('Not checked')
@@ -82,7 +92,8 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.mocked(restoreFullData).mockReset()
   vi.mocked(resumeFullDataRestore).mockReset()
-  vi.mocked(usePwaUpdate).mockClear()
+  __resetPwaUpdateForTests()
+  Reflect.deleteProperty(navigator, 'serviceWorker')
   workflowUnmounted.mockClear()
 })
 
@@ -192,7 +203,7 @@ describe('Settings World Countries full-data transfer', () => {
     vi.mocked(restoreFullData).mockImplementationOnce(() => {
       expect(mount.querySelector('[data-active-workflow]')).toBeNull()
       expect(workflowUnmounted).toHaveBeenCalledOnce()
-      expect(usePwaUpdate).toHaveBeenLastCalledWith(false, true)
+      expect(appPwa.tryBeginRestore()).toBe(false)
       return new Promise((_, reject) => { failRestore = reject })
     })
     renderAppSettings()
@@ -215,19 +226,21 @@ describe('Settings World Countries full-data transfer', () => {
     expect(mount.querySelector('[role="alert"]')?.textContent).toContain('Your learning history and mnemonics were replaced')
     expect(mount.querySelector('[role="alert"]')?.textContent).toContain('Storage quota exceeded')
     expect(getButton('Restart application')).toBeDefined()
+    await expectRestoreOwnership()
     act(() => mount.querySelector('[role="dialog"]')!.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
     ))
     expect(mount.querySelector('[data-active-workflow]')).toBeNull()
     expect(mount.querySelector('[role="dialog"]')).not.toBeNull()
 
-    vi.mocked(resumeFullDataRestore).mockResolvedValueOnce(undefined)
+    vi.mocked(resumeFullDataRestore).mockImplementationOnce(expectRestoreOwnership)
     await act(async () => getButton('Retry recovery').click())
     expect(resumeFullDataRestore).toHaveBeenCalledOnce()
     expect(restoreFullData).toHaveBeenCalledOnce()
     expect(mount.querySelector('[data-active-workflow]')).toBeNull()
     expect(mount.querySelector('[aria-label="Close"]')).toBeNull()
     expect(mount.querySelector('[role="status"]')?.textContent).toContain('Restore complete')
+    await expectRestoreOwnership()
   })
 
   it('allows the application to be reopened after a failure before commit', async () => {
@@ -240,8 +253,29 @@ describe('Settings World Countries full-data transfer', () => {
     expect(mount.querySelector('[role="alert"]')?.textContent).toContain('IndexedDB write failed')
     expect(mount.querySelector('[data-active-workflow]')).not.toBeNull()
     expect(getButtons('Retry recovery')).toHaveLength(0)
+    await act(async () => { await appPwa.checkForUpdate() })
+    expect(appRegistration.update).toHaveBeenCalledOnce()
     act(() => mount.querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click())
     expect(mount.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it('rejects restore confirmation when an update acquired ownership before React renders busy', async () => {
+    renderAppSettings()
+    await chooseCompleteFile(JSON.stringify(memoTransfer), () => mount.querySelector('#full-restore-heading') !== null)
+    const confirm = getButton('Restore complete data')
+    let finishCheck!: () => void
+    const pending = new Promise<void>(resolve => { finishCheck = resolve })
+    appRegistration.update.mockReturnValueOnce(pending)
+    let check!: Promise<void>
+    act(() => {
+      check = appPwa.checkForUpdate()
+      expect(confirm.disabled).toBe(false)
+      confirm.click()
+    })
+    expect(restoreFullData).not.toHaveBeenCalled()
+    expect(confirm.disabled).toBe(true)
+    await act(async () => { finishCheck(); await check })
+    expect(confirm.disabled).toBe(false)
   })
 
   it('offers a non-dismissible restart after successful replacement', async () => {
@@ -389,13 +423,42 @@ async function chooseFile(contents: string, expectedState: 'confirmation' | 'err
 }
 
 
+let appPwa: PwaUpdate
+const appRegistration = Object.assign(new EventTarget(), {
+  installing: null,
+  waiting: null,
+  active: null,
+  update: vi.fn(async (): Promise<void> => undefined),
+})
+
+function PwaProbe() {
+  appPwa = usePwaUpdate(true)
+  return null
+}
+
+async function expectRestoreOwnership(): Promise<void> {
+  expect(appPwa.tryBeginRestore()).toBe(false)
+  await appPwa.checkForUpdate()
+  expect(appRegistration.update).not.toHaveBeenCalled()
+}
+
 function renderAppSettings(): void {
+  for (const name of ['__BUILD_TIME__', '__BUILD_COMMIT__', '__APP_VERSION__']) vi.stubGlobal(name, 'test')
+  localStorage.setItem('world-countries-settings', JSON.stringify({ offlineMode: true }))
+  appRegistration.update.mockReset()
+  Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    value: Object.assign(new EventTarget(), {
+      controller: null,
+      getRegistration: async () => appRegistration,
+    }),
+  })
   mount = document.createElement('div')
   document.body.append(mount)
   act(() => {
     root = createRoot(mount)
     root.render(createElement(SettingsProvider, null,
-      createElement(PageLayoutProvider, null, createElement(App)),
+      createElement(PageLayoutProvider, null, createElement(App), createElement(PwaProbe)),
     ))
   })
   act(() => mount.querySelector<HTMLButtonElement>('header button[aria-label="Settings"]')!.click())

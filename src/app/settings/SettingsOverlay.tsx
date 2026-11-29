@@ -47,6 +47,7 @@ export function SettingsOverlay({ onClose, pwa, answerMode, onRestoreSuspensionC
     applying: 'Applying update\u2026',
     'up-to-date': 'Up to date',
     'update-ready': 'Update ready',
+    'restart-required': 'Restart required',
     failed: 'Check/update failed',
   } as const)[pwa.status]
 
@@ -88,7 +89,8 @@ export function SettingsOverlay({ onClose, pwa, answerMode, onRestoreSuspensionC
   }
 
   const performRestore = async (data?: ParsedWorldCountriesData) => {
-    if (restoreInFlight.current || (data && (transferState === 'exporting' || pwa.busy))) return
+    if (restoreInFlight.current) return
+    if (data && (transferState === 'exporting' || !pwa.tryBeginRestore())) return
     restoreInFlight.current = true
     setRestoreState({ kind: 'restoring' })
     try {
@@ -105,6 +107,7 @@ export function SettingsOverlay({ onClose, pwa, answerMode, onRestoreSuspensionC
         setRestoreState({ kind: 'incomplete', message })
       } else {
         onRestoreSuspensionChange(false)
+        pwa.endRestore()
         setRestoreState({ kind: 'failed', message: 'The replacement could not be saved. ' + message })
       }
     } finally {
@@ -497,6 +500,9 @@ export function SettingsOverlay({ onClose, pwa, answerMode, onRestoreSuspensionC
               Built {buildLabel}
               {pwa.lastChecked != null && ` · Last checked ${new Date(pwa.lastChecked).toLocaleTimeString()}`}
             </p>
+            {pwa.restartRequired && pwa.status !== 'restart-required' && (
+              <p className="text-sm text-violet-300 mb-3">Restart required</p>
+            )}
             {pwa.updateError && (
               <p role="alert" className="text-sm text-rose-400 mb-3">{pwa.updateError}</p>
             )}
@@ -507,7 +513,7 @@ export function SettingsOverlay({ onClose, pwa, answerMode, onRestoreSuspensionC
                 disabled={pwa.busy}
                 className="px-3 min-h-[36px] rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-300 hover:text-zinc-100 hover:border-zinc-500 text-sm font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {pwa.status === 'checking' ? 'Checking\u2026' : pwa.status === 'installing' ? 'Installing update\u2026' : pwa.status === 'applying' ? 'Applying update\u2026' : 'Check for updates'}
+                {pwa.busy ? updateStatus : 'Check for updates'}
               </button>
             </div>
           </section>

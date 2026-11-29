@@ -335,3 +335,12 @@ The Flag lapse integration fixture initially expected one delayed retry after
 three consecutive misses. The queue counts already inserted retries as
 intervening prompts. Exercise the pending retries through the shared queue
 when checking completion after consecutive misses.
+
+# PWA worker replacement and restore ownership
+
+The first lifecycle fix discarded replacement information when a check ended
+and used rendered busy state to guard restoration. A worker can activate after
+authorization expires, and a second operation can start before React commits.
+Observe worker identity for the page lifetime and acquire update or restoration
+ownership synchronously. Model activation and controller changes separately in
+tests, including uncontrolled clients and delayed activation.

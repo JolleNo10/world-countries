@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 
 export type PwaUpdateStatus =
   | 'not-checked'
@@ -8,9 +8,11 @@ export type PwaUpdateStatus =
   | 'up-to-date'
   | 'update-ready'
   | 'failed'
+  | 'restart-required'
 
 interface PwaSnapshot {
   status: PwaUpdateStatus
+  restartRequired: boolean
   lastChecked: number | null
   updateError: string | null
 }
@@ -19,32 +21,31 @@ export interface PwaUpdate extends PwaSnapshot {
   /** True while a bounded check, installation, or activation is in progress. */
   busy: boolean
   checkForUpdate: () => Promise<void>
+  tryBeginRestore: () => boolean
+  endRestore: () => void
   buildTime: string
   buildCommit: string
   version: string
 }
 
 const OPERATION_TIMEOUT_MS = 30_000
-const INITIAL_SNAPSHOT: PwaSnapshot = { status: 'not-checked', lastChecked: null, updateError: null }
+const INITIAL_SNAPSHOT: PwaSnapshot = { status: 'not-checked', restartRequired: false, lastChecked: null, updateError: null }
 
 class PwaUpdateCoordinator {
   private snapshot = INITIAL_SNAPSHOT
   private listeners = new Set<() => void>()
+  private container: ServiceWorkerContainer | null = null
   private registrationPromise: Promise<ServiceWorkerRegistration> | null = null
   private registration: ServiceWorkerRegistration | null = null
+  private observedWorkers = new Set<ServiceWorker>()
+  private runningWorker: ServiceWorker | null = null
+  private hasBeenControlled = false
+  private ownership: 'idle' | 'updating' | 'restoring' = 'idle'
   private operation: Promise<void> | null = null
   private initialized = false
-  private launchStarted = false
-  private suspended = false
-  private authorizedWorker: ServiceWorker | null = null
-  private reloaded = false
-  private reloadPage = () => window.location.reload()
-  private serviceWorkerContainer: ServiceWorkerContainer | null = null
-  private registrationUpdateListener: (() => void) | null = null
-  private backgroundWorkerListener: (() => void) | null = null
-  private backgroundWorker: ServiceWorker | null = null
-  private installationStarted = false
-  private cancelInstallationWait: (() => void) | null = null
+  private reloadRequested = false
+
+  constructor(private reloadPage = () => window.location.reload()) {}
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener)
@@ -53,333 +54,322 @@ class PwaUpdateCoordinator {
 
   getSnapshot = () => this.snapshot
 
-  setSuspended(suspended: boolean): void {
-    this.suspended = suspended
+  tryBeginRestore = (): boolean => {
+    if (this.ownership !== 'idle') return false
+    this.ownership = 'restoring'
+    return true
+  }
+
+  endRestore = (): void => {
+    if (this.ownership === 'restoring') this.ownership = 'idle'
   }
 
   initialize(offlineMode: boolean): void {
     if (this.initialized || import.meta.env.MODE === 'development') return
     this.initialized = true
-    void this.registerAndLaunch(offlineMode)
+    // Capture control before getRegistration() or register() yields.
+    void this.getRegistration().then(() => {
+      if (!offlineMode) void this.run(false)
+    }, error => {
+      if (this.ownership !== 'updating') this.reportError(error)
+    })
   }
 
-  async check(): Promise<void> {
-    return this.run()
-  }
+  check = (): Promise<void> => this.run(true)
 
-  private publish(snapshot: PwaSnapshot): void {
-    this.snapshot = snapshot
+  private publish(changes: Partial<PwaSnapshot>): void {
+    const next = { ...this.snapshot, ...changes }
+    if (next.status === this.snapshot.status && next.lastChecked === this.snapshot.lastChecked
+      && next.updateError === this.snapshot.updateError && next.restartRequired === this.snapshot.restartRequired) return
+    this.snapshot = next
     for (const listener of this.listeners) listener()
-  }
-
-  private setStatus(status: PwaUpdateStatus, updateError: string | null = null): void {
-    this.publish({ ...this.snapshot, status, updateError })
-  }
-
-  private async registerAndLaunch(offlineMode: boolean): Promise<void> {
-    if (!('serviceWorker' in navigator)) {
-      this.setStatus('failed', 'Service workers are not supported in this browser.')
-      return
-    }
-    this.serviceWorkerContainer = navigator.serviceWorker
-    try {
-      const registration = await this.getRegistration()
-      this.observeRegistration(registration)
-      this.reconcileWaiting(registration)
-      if (!offlineMode && !this.launchStarted) {
-        this.launchStarted = true
-        await this.run()
-      }
-    } catch {
-      this.setStatus('failed', 'The update service could not start.')
-    }
   }
 
   private getRegistration(): Promise<ServiceWorkerRegistration> {
     if (import.meta.env.MODE === 'development') {
-      return Promise.reject(new Error('Service worker updates are unavailable in development.'))
+      return Promise.reject(new UpdateFailure('Service worker updates are unavailable in development.'))
     }
-    if (this.registrationPromise) return this.registrationPromise
-    this.registrationPromise = this.withTimeout((async () => {
-      const existing = await navigator.serviceWorker.getRegistration('/')
-      const registration = existing ?? await navigator.serviceWorker.register('/sw.js', { scope: '/' })
-      this.registration = registration
-      return registration
-    })(), 'Service worker registration timed out.').catch(error => {
-      this.registrationPromise = null
-      throw error
+    const container = navigator.serviceWorker
+    if (!container) return Promise.reject(new UpdateFailure('Service workers are not supported in this browser.'))
+    if (!this.container) {
+      this.container = container
+      this.runningWorker = container.controller
+      this.hasBeenControlled = Boolean(container.controller)
+      container.addEventListener('controllerchange', this.reconcileLifecycle)
+    }
+    if (!this.registrationPromise) {
+      const registration = container.getRegistration('/').then(existing =>
+        existing ?? container.register('/sw.js', { scope: '/' }),
+      ).then(registration => {
+        this.registration = registration
+        registration.addEventListener('updatefound', this.reconcileLifecycle)
+        this.reconcileLifecycle()
+        return registration
+      }).catch(() => {
+        this.registrationPromise = null
+        throw new UpdateFailure('The update service could not start.')
+      })
+      this.registrationPromise = registration
+    }
+    return this.withTimeout(this.registrationPromise, 'Service worker registration timed out.')
+  }
+
+  private reconcileLifecycle = (): void => {
+    const controller = this.container?.controller
+    this.hasBeenControlled ||= Boolean(controller)
+    const active = this.registration?.active
+    // The first worker establishes the baseline, including on uncontrolled pages.
+    this.runningWorker ??= controller ?? active ?? null
+    const restartRequired = this.snapshot.restartRequired
+      || Boolean(this.runningWorker && (
+        (controller && controller !== this.runningWorker)
+        || (active?.state === 'activated' && active !== this.runningWorker)
+      ))
+
+    // Observe the current slots for their lifetime, even after an operation times out.
+    const workers = new Set([this.registration?.installing, this.registration?.waiting, active, controller])
+    for (const worker of this.observedWorkers) {
+      if (workers.has(worker)) continue
+      worker.removeEventListener('statechange', this.reconcileLifecycle)
+      this.observedWorkers.delete(worker)
+    }
+    for (const worker of workers) {
+      if (!worker || this.observedWorkers.has(worker)) continue
+      worker.addEventListener('statechange', this.reconcileLifecycle)
+      this.observedWorkers.add(worker)
+    }
+    if (this.ownership === 'updating') this.publish({ restartRequired })
+    else this.publishIdleStatus({ restartRequired })
+  }
+
+  private waitingReplacement(): ServiceWorker | null {
+    const waiting = this.registration?.waiting
+    return this.runningWorker && waiting?.state === 'installed' && waiting !== this.runningWorker ? waiting : null
+  }
+
+  private publishIdleStatus(changes: Partial<PwaSnapshot>): void {
+    const { restartRequired, updateError, lastChecked } = { ...this.snapshot, ...changes }
+    let status: PwaUpdateStatus = 'not-checked'
+    if (restartRequired) status = 'restart-required'
+    else if (updateError) status = 'failed'
+    else if (this.waitingReplacement()) status = 'update-ready'
+    else if (lastChecked !== null) status = 'up-to-date'
+    this.publish({ ...changes, status })
+  }
+
+  private run(manual: boolean): Promise<void> {
+    if (this.ownership !== 'idle') return this.operation ?? Promise.resolve()
+    // Acquire before publishing or invoking any browser APIs.
+    this.ownership = 'updating'
+    const operation = Promise.resolve().then(() => this.performOperation(manual)).finally(() => {
+      this.operation = null
+      // Navigation is asynchronous. Keep restoration locked out until it happens.
+      if (this.reloadRequested) return
+      this.ownership = 'idle'
+      this.reconcileLifecycle()
     })
-    return this.registrationPromise
-  }
-
-  private observeRegistration(registration: ServiceWorkerRegistration): void {
-    if (this.registrationUpdateListener) return
-    this.registrationUpdateListener = () => {
-      const worker = registration.installing
-      if (worker) this.observeBackgroundWorker(registration, worker)
-      this.reconcileWaiting(registration)
-    }
-    registration.addEventListener('updatefound', this.registrationUpdateListener)
-    if (registration.installing) this.observeBackgroundWorker(registration, registration.installing)
-  }
-
-  private observeBackgroundWorker(registration: ServiceWorkerRegistration, worker: ServiceWorker): void {
-    this.installationStarted = true
-    if (this.backgroundWorker === worker) return
-    if (this.backgroundWorker && this.backgroundWorkerListener) {
-      this.backgroundWorker.removeEventListener('statechange', this.backgroundWorkerListener)
-    }
-    this.backgroundWorker = worker
-    this.backgroundWorkerListener = () => {
-      if (worker.state === 'installed' && registration.active && !this.operation) {
-        this.setStatus('update-ready')
-      }
-      if (worker.state === 'redundant') this.reconcileWaiting(registration)
-    }
-    worker.addEventListener('statechange', this.backgroundWorkerListener)
-  }
-
-  private reconcileWaiting(registration: ServiceWorkerRegistration): void {
-    if (registration.waiting && registration.active && !this.operation) this.setStatus('update-ready')
-  }
-
-  private run(): Promise<void> {
-    if (this.operation) return this.operation
-    const operation = this.performOperation()
     this.operation = operation
-    const cleanup = () => {
-      if (this.operation === operation) this.operation = null
-      this.cancelInstallationWait?.()
-      this.cancelInstallationWait = null
-    }
-    void operation.then(cleanup, cleanup)
+    this.publish({ status: 'checking', updateError: null })
     return operation
   }
 
-  private async performOperation(): Promise<void> {
-    this.setStatus('checking')
-    let registration: ServiceWorkerRegistration
+  private async performOperation(manual: boolean): Promise<void> {
     try {
-      registration = this.registration ?? await this.getRegistration()
-      this.registration = registration
-      this.observeRegistration(registration)
-      const hadActiveWorker = registration.active !== null
-
-      if (registration.waiting && hadActiveWorker) {
-        await this.applyUpdate(registration.waiting)
+      const registration = this.registration ?? await this.getRegistration()
+      this.reconcileLifecycle()
+      const waiting = this.waitingReplacement()
+      if (waiting) {
+        await this.applyUpdate(registration, waiting)
+        return
+      }
+      if (this.snapshot.restartRequired) {
+        // Active can precede control or never claim an uncontrolled client.
+        const replacement = registration.active !== this.runningWorker
+          ? registration.active ?? this.container?.controller
+          : this.container?.controller
+        if (manual && replacement && replacement !== this.runningWorker) {
+          if (replacement.state === 'activated') this.requestReload()
+          else if (replacement.state === 'activating') await this.applyUpdate(registration, replacement)
+        }
         return
       }
 
-      this.installationStarted = registration.installing !== null
-      this.setStatus(registration.installing ? 'installing' : 'checking')
-      const install = this.observeInstall(registration)
-      await this.withTimeout(registration.update(), 'The update check timed out.')
-
-      // update() only says the browser finished its request. Reconcile the native
-      // registration and, when needed, wait for the worker lifecycle itself.
-      if (registration.waiting && hadActiveWorker) {
-        await this.applyUpdate(registration.waiting)
-        this.markChecked()
+      await this.observeInstall(registration)
+      this.reconcileLifecycle()
+      const installed = this.waitingReplacement()
+      if (installed) {
+        await this.applyUpdate(registration, installed)
         return
       }
-      if (registration.installing || this.installationStarted) {
-        this.setStatus('installing')
-        const result = await install
-        if (result === 'failed') throw new Error('The new service worker failed to install.')
+      const active = registration.active
+      if (active?.state === 'activating' && active !== this.runningWorker) {
+        // Another client advanced the replacement. Observe the result without
+        // granting reload authorization to that client or its worker.
+        await this.waitForWorker(active, () => {
+          if (active.state === 'redundant') throw new UpdateFailure('The new service worker failed to activate.')
+          return active.state === 'activated'
+        }, 'The service worker activation timed out.')
+        this.reconcileLifecycle()
       }
-      if (registration.waiting && hadActiveWorker) {
-        await this.applyUpdate(registration.waiting)
-        this.markChecked()
-        return
-      }
-      this.publish({ status: 'up-to-date', lastChecked: Date.now(), updateError: null })
+      this.publish({ lastChecked: Date.now() })
     } catch (error) {
-      this.authorizedWorker = null
-      this.setStatus('failed', this.errorMessage(error))
+      this.reportError(error)
     }
   }
 
-  private observeInstall(registration: ServiceWorkerRegistration): Promise<'installed' | 'failed'> {
-    return new Promise(resolve => {
-      let worker: ServiceWorker | null = null
-      let timeout: number | null = null
-      let settled = false
-      const cleanup = () => {
-        registration.removeEventListener('updatefound', onUpdateFound)
-        worker?.removeEventListener('statechange', onStateChange)
-        if (timeout !== null) window.clearTimeout(timeout)
-        if (this.cancelInstallationWait === cancel) this.cancelInstallationWait = null
-      }
-      const finish = (result: 'installed' | 'failed') => {
-        if (settled) return
-        settled = true
-        cleanup()
-        resolve(result)
-      }
-      const cancel = () => finish('failed')
-      const onStateChange = () => {
-        if (worker?.state === 'installed') finish('installed')
-        else if (worker?.state === 'redundant') finish('failed')
-      }
-      const attach = (candidate: ServiceWorker | null) => {
-        if (!candidate || candidate === worker || settled) return
-        worker?.removeEventListener('statechange', onStateChange)
-        worker = candidate
-        this.installationStarted = true
-        this.observeBackgroundWorker(registration, candidate)
-        worker.addEventListener('statechange', onStateChange)
-        timeout = window.setTimeout(() => finish('failed'), OPERATION_TIMEOUT_MS)
-        onStateChange()
-      }
-      const onUpdateFound = () => attach(registration.installing)
-      this.cancelInstallationWait = cancel
-      registration.addEventListener('updatefound', onUpdateFound)
-      attach(registration.installing)
-    })
-  }
-
-  private async applyUpdate(worker: ServiceWorker): Promise<void> {
-    if (worker.state === 'redundant') throw new Error('The new service worker is already redundant.')
-    if (this.suspended) {
-      this.setStatus('update-ready')
-      return
+  private async observeInstall(registration: ServiceWorkerRegistration): Promise<void> {
+    // Keep the candidate local to this check. update() can resolve before install
+    // completes or after the candidate has already moved out of installing.
+    let worker = registration.installing ?? registration.waiting
+    const observeInstalling = () => {
+      worker = registration.installing ?? registration.waiting ?? worker
+      if (worker?.state === 'installing') this.publish({ status: 'installing' })
     }
-    this.setStatus('applying')
-    this.authorizedWorker = worker
-    const container = this.serviceWorkerContainer ?? navigator.serviceWorker
+    registration.addEventListener('updatefound', observeInstalling)
     try {
-      await new Promise<void>((resolve, reject) => {
-        let timeout: number | null = null
-        const cleanup = () => {
-          container.removeEventListener('controllerchange', onControllerChange)
-          worker.removeEventListener('statechange', onWorkerStateChange)
-          if (timeout !== null) window.clearTimeout(timeout)
+      observeInstalling()
+      if (!worker) await this.withTimeout(registration.update(), 'The update check timed out.')
+      observeInstalling()
+      const candidate = worker
+      if (!candidate) return
+      await this.waitForWorker(candidate, () => {
+        switch (candidate.state) {
+          case 'installed':
+          case 'activating':
+          case 'activated':
+            return true
+          case 'redundant':
+            throw new UpdateFailure('The new service worker failed to install.')
+          default:
+            return false
         }
-        const onControllerChange = () => {
-          if (this.suspended) {
-            cleanup()
-            this.authorizedWorker = null
-            this.setStatus('update-ready')
-            reject(new Error('Update application was suspended.'))
-            return
+      }, 'The service worker installation timed out.')
+    } finally {
+      registration.removeEventListener('updatefound', observeInstalling)
+    }
+  }
+
+  private async applyUpdate(registration: ServiceWorkerRegistration, worker: ServiceWorker): Promise<void> {
+    const container = this.container!
+    const requiresControl = this.hasBeenControlled || Boolean(container.controller)
+    this.publish({ status: 'applying' })
+    await this.waitForWorker(worker, () => {
+      this.reconcileLifecycle()
+      if (worker.state === 'redundant') {
+        throw new UpdateFailure('The new service worker became redundant before activation.')
+      }
+      return worker.state === 'activated' && registration.active === worker
+        && (container.controller === worker || (!requiresControl && !container.controller))
+    }, 'The service worker activation timed out.', () => {
+      // It may already be activating by the time the listeners are attached.
+      if (registration.waiting !== worker || worker.state !== 'installed') return
+      try {
+        worker.postMessage({ type: 'SKIP_WAITING' })
+      } catch {
+        throw new UpdateFailure('Could not request service worker activation.')
+      }
+    }, container)
+    this.requestReload()
+  }
+
+  private requestReload(): void {
+    if (this.reloadRequested) return
+    this.reloadRequested = true
+    this.publish({ status: 'applying', lastChecked: Date.now() })
+    try {
+      this.reloadPage()
+    } catch {
+      this.reloadRequested = false
+      throw new UpdateFailure('Could not restart the application.')
+    }
+  }
+
+  private async waitForWorker(
+    worker: ServiceWorker,
+    isReady: () => boolean,
+    timeoutMessage: string,
+    start?: () => void,
+    container?: ServiceWorkerContainer,
+  ): Promise<void> {
+    let reconcile!: () => void
+    try {
+      const wait = new Promise<void>((resolve, reject) => {
+        reconcile = () => {
+          try {
+            if (!isReady()) return
+            resolve()
+          } catch (error) {
+            reject(error)
           }
-          if (container.controller !== worker || this.authorizedWorker !== worker) return
-          cleanup()
-          this.authorizedWorker = null
-          if (!this.reloaded) {
-            this.reloaded = true
-            this.reloadPage()
-          }
-          resolve()
         }
-        const onWorkerStateChange = () => {
-          if (worker.state === 'redundant') {
-            cleanup()
-            reject(new Error('The new service worker became redundant before activation.'))
-          }
-        }
-        container.addEventListener('controllerchange', onControllerChange)
-        worker.addEventListener('statechange', onWorkerStateChange)
-        timeout = window.setTimeout(() => {
-          cleanup()
-          reject(new Error('The service worker activation timed out.'))
-        }, OPERATION_TIMEOUT_MS)
-        if (this.suspended) {
-          cleanup()
-          this.authorizedWorker = null
-          this.setStatus('update-ready')
-          reject(new Error('Update application was suspended.'))
-          return
-        }
-        try {
-          worker.postMessage({ type: 'SKIP_WAITING' })
-        } catch (error) {
-          cleanup()
-          reject(error)
+        worker.addEventListener('statechange', reconcile)
+        container?.addEventListener('controllerchange', reconcile)
+        if (isReady()) resolve()
+        else {
+          start?.()
+          reconcile()
         }
       })
-      this.markChecked()
+      await this.withTimeout(wait, timeoutMessage)
     } finally {
-      this.authorizedWorker = null
+      worker.removeEventListener('statechange', reconcile)
+      container?.removeEventListener('controllerchange', reconcile)
     }
   }
 
-  private markChecked(): void {
-    this.publish({ status: this.snapshot.status, lastChecked: Date.now(), updateError: null })
+  private async withTimeout<T>(promise: Promise<T>, message: string): Promise<T> {
+    let timeout: number | undefined
+    try {
+      return await Promise.race([promise, new Promise<never>((_, reject) => {
+        timeout = window.setTimeout(() => reject(new UpdateFailure(message)), OPERATION_TIMEOUT_MS)
+      })])
+    } finally {
+      window.clearTimeout(timeout)
+    }
   }
 
-  private withTimeout<T>(promise: Promise<T>, message: string): Promise<T> {
-    return new Promise<T>((resolve, reject) => {
-      const timeout = window.setTimeout(() => reject(new Error(message)), OPERATION_TIMEOUT_MS)
-      promise.then(
-        value => { window.clearTimeout(timeout); resolve(value) },
-        error => { window.clearTimeout(timeout); reject(error) },
-      )
-    })
+  private reportError(error: unknown): void {
+    const updateError = error instanceof UpdateFailure ? error.message : 'Could not contact the update service.'
+    if (this.ownership === 'updating') this.publish({ updateError })
+    else this.publishIdleStatus({ updateError })
   }
 
-  private errorMessage(error: unknown): string {
-    if (error instanceof Error && error.message.includes('development')) return error.message
-    if (error instanceof Error && error.message.includes('timed out')) return error.message
-    if (error instanceof Error && error.message.includes('install')) return error.message
-    if (error instanceof Error && error.message.includes('activation')) return error.message
-    return 'Could not contact the update service.'
-  }
-
-  setReloadForTests(reload: () => void): void {
-    this.reloadPage = reload
-  }
-
-  resetForTests(): void {
-    if (this.registrationUpdateListener) this.registration?.removeEventListener('updatefound', this.registrationUpdateListener)
-    if (this.backgroundWorker && this.backgroundWorkerListener) this.backgroundWorker.removeEventListener('statechange', this.backgroundWorkerListener)
-    this.snapshot = INITIAL_SNAPSHOT
-    this.listeners.clear()
-    this.registrationPromise = null
-    this.registration = null
-    this.operation = null
-    this.initialized = false
-    this.launchStarted = false
-    this.suspended = false
-    this.authorizedWorker = null
-    this.reloaded = false
-    this.reloadPage = () => window.location.reload()
-    this.serviceWorkerContainer = null
-    this.registrationUpdateListener = null
-    this.backgroundWorkerListener = null
-    this.backgroundWorker = null
-    this.installationStarted = false
-    this.cancelInstallationWait?.()
-    this.cancelInstallationWait = null
+  dispose(): void {
+    this.container?.removeEventListener('controllerchange', this.reconcileLifecycle)
+    this.registration?.removeEventListener('updatefound', this.reconcileLifecycle)
+    for (const worker of this.observedWorkers) worker.removeEventListener('statechange', this.reconcileLifecycle)
   }
 }
 
-const coordinator = new PwaUpdateCoordinator()
+class UpdateFailure extends Error {}
+let coordinator = new PwaUpdateCoordinator()
 
 /** @internal Lifecycle-test reset; production code should use the hook. */
 export function __resetPwaUpdateForTests(): void {
-  coordinator.resetForTests()
+  coordinator.dispose()
+  coordinator = new PwaUpdateCoordinator()
 }
 
 /** @internal Allows lifecycle tests to observe reload requests in jsdom. */
 export function __setPwaReloadForTests(reload: () => void): void {
-  coordinator.setReloadForTests(reload)
+  coordinator.dispose()
+  coordinator = new PwaUpdateCoordinator(reload)
 }
 
-export function usePwaUpdate(offlineMode: boolean, suspendAutoApply = false): PwaUpdate {
+export function usePwaUpdate(offlineMode: boolean): PwaUpdate {
   const snapshot = useSyncExternalStore(coordinator.subscribe, coordinator.getSnapshot, coordinator.getSnapshot)
-  coordinator.setSuspended(suspendAutoApply)
 
   useEffect(() => {
     coordinator.initialize(offlineMode)
   }, [offlineMode])
 
-  const checkForUpdate = useCallback(() => coordinator.check(), [])
   const busy = snapshot.status === 'checking' || snapshot.status === 'installing' || snapshot.status === 'applying'
   return {
     ...snapshot,
     busy,
-    checkForUpdate,
+    checkForUpdate: coordinator.check,
+    tryBeginRestore: coordinator.tryBeginRestore,
+    endRestore: coordinator.endRestore,
     buildTime: __BUILD_TIME__,
     buildCommit: __BUILD_COMMIT__,
     version: __APP_VERSION__,

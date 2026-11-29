@@ -13,7 +13,7 @@ export default function App() {
   const [restoreSuspended, setRestoreSuspended] = useState(false)
   const { mode: answerMode, toggle: toggleAnswerMode } = useAnswerMode()
   const { settings } = useSettings()
-  const pwa = usePwaUpdate(settings.offlineMode, restoreSuspended)
+  const pwa = usePwaUpdate(settings.offlineMode)
 
   const closeSettings = useCallback(() => setShowSettings(false), [])
   const suspendForRestore = useCallback((suspended: boolean) => {

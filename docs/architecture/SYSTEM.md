@@ -110,13 +110,19 @@ the ownership boundary here and in the affected feature document.
 
 ## PWA update ownership
 
-The app-owned coordinator in src/app/settings/usePwaUpdate.ts owns explicit
-update authorization, activation requests, and reloads. Workbox owns generated
-service worker code and offline precaching. Background discovery can expose a
-waiting update in Settings, but it must not authorize a reload. Unconditional
-or callback-based reload authorization was rejected because it can interrupt
-active learning and data restoration; only a bounded launch or user-initiated
-operation may apply a replacement, and only after that worker takes control.
+The app coordinator in `src/app/settings/usePwaUpdate.ts` owns update and restart
+authorization. Workbox generates the service worker and precaches offline assets.
+Worker activation and the running application build have separate lifecycles.
+An unsolicited replacement leaves the app running and requires explicit restart
+authorization. A bounded update may reload after its intended worker activates
+and, on a controlled page, takes control. Reloading on discovery or activation
+alone could interrupt learning or restoration.
+
+The coordinator grants synchronous, mutually exclusive ownership to application
+updates and live restoration. Update ownership survives a reload request, and
+restore ownership survives incomplete recovery and completion until restart.
+React state displays progress and suspends the workflow. Using rendered state
+for exclusion would allow both operations to start before React commits.
 
 ## Feature inventory and public boundaries
 
