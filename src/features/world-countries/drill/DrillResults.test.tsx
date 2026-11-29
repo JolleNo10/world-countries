@@ -9,8 +9,9 @@ import { DrillResults } from './DrillResults'
 
 vi.mock('./DrillResultsRails', () => ({ DrillResultsRails: () => null }))
 vi.mock('@/features/world-countries/learning/CountryLearningMap', () => ({ CountryLearningMap: () => null }))
+const useCountryColorsMock = vi.hoisted(() => vi.fn(() => ({ recallProgress: undefined })))
 vi.mock('@/features/world-countries/learning/useWorldCountriesCountryColors', () => ({
-  useWorldCountriesCountryColors: () => ({ recallProgress: undefined }),
+  useWorldCountriesCountryColors: useCountryColorsMock,
 }))
 vi.mock('@/features/world-countries/CountryPopulationContext', () => ({
   useCountryPopulation: () => [],
@@ -21,6 +22,7 @@ let root: Root | null = null
 afterEach(() => {
   act(() => root?.unmount())
   root = null
+  useCountryColorsMock.mockClear()
   document.body.replaceChildren()
 })
 
@@ -47,7 +49,7 @@ describe('World Countries Drill results', () => {
     expect(onAgain).toHaveBeenCalledOnce()
   })
 
-  it('shows Flag performance and omits the primary status map for Flags-only results', () => {
+  it('shows Flag performance and skips primary map evidence for Flags-only results', () => {
     const mount = document.createElement('div')
     document.body.append(mount)
     act(() => {
@@ -64,5 +66,6 @@ describe('World Countries Drill results', () => {
     expect(mount.querySelector('h1')?.textContent).toBe('Flags')
     expect(mount.textContent).toContain('Flag recall performance')
     expect(mount.querySelector('[aria-label^="Map legend"]')).toBeNull()
+    expect(useCountryColorsMock).not.toHaveBeenCalled()
   })
 })

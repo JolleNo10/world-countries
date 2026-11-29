@@ -108,7 +108,7 @@ describe('DrillSession map presentation', () => {
         selection: createDrillSelection(['northern-europe']),
         entries: [norway, sweden],
         onAnswer: vi.fn(),
-        onContinue: vi.fn(),
+        onContinueStep: vi.fn(),
         onExit: vi.fn(),
       }))
     })
@@ -162,7 +162,7 @@ describe('DrillSession map presentation', () => {
         selection: createDrillSelection(['northern-europe']),
         entries: [norway, sweden],
         onAnswer,
-        onContinue: vi.fn(),
+        onContinueStep: vi.fn(),
         onExit: vi.fn(),
       }))
     })
@@ -211,7 +211,7 @@ describe('DrillSession map presentation', () => {
           selection: createDrillSelection(['northern-europe']),
           entries: [norway, sweden],
           onAnswer: vi.fn(),
-          onContinue: vi.fn(),
+          onContinueStep: vi.fn(),
           onExit: vi.fn(),
         }))
       })
@@ -235,7 +235,7 @@ describe('DrillSession map presentation', () => {
         selection: createDrillSelection(['northern-europe']),
         entries: [norway, sweden],
         onAnswer: vi.fn(),
-        onContinue: vi.fn(),
+        onContinueStep: vi.fn(),
         onExit: vi.fn(),
       }))
     })
@@ -257,7 +257,7 @@ describe('DrillSession map presentation', () => {
         selection: createDrillSelection(['northern-europe']),
         entries: [norway],
         onAnswer: vi.fn(),
-        onContinue: vi.fn(),
+        onContinueStep: vi.fn(),
         onExit: vi.fn(),
       }))
     })
@@ -285,7 +285,7 @@ describe('DrillSession map presentation', () => {
         answerMode: 'multiple-choice', fuzzyMatching: false,
         state: createDrillSession({ mode: 'flags', countryIds: ['GB'] }),
         selection: createDrillSelection(['northern-europe']), entries: [unitedKingdom],
-        onAnswer, onContinue: vi.fn(), onExit: vi.fn(),
+        onAnswer, onContinueStep: vi.fn(), onExit: vi.fn(),
       }))
     })
     act(() => typeInto(mount.querySelector<HTMLInputElement>('input')!, 'Britain'))
@@ -305,7 +305,7 @@ describe('DrillSession map presentation', () => {
         answerMode: 'typing', fuzzyMatching: false,
         state: createDrillSession({ mode: 'flags', countryIds: ['GB'] }),
         selection: createDrillSelection(['northern-europe']), entries: [unitedKingdom],
-        onAnswer, onContinue: vi.fn(), onExit: vi.fn(),
+        onAnswer, onContinueStep: vi.fn(), onExit: vi.fn(),
       }))
     })
     act(() => typeInto(mount.querySelector<HTMLInputElement>('input')!, 'London'))
@@ -328,7 +328,7 @@ describe('DrillSession map presentation', () => {
         selection: createDrillSelection(['northern-europe']),
         entries: [norway],
         onAnswer: vi.fn(),
-        onContinue: vi.fn(),
+        onContinueStep: vi.fn(),
         onExit: vi.fn(),
       }))
     })
@@ -344,7 +344,7 @@ describe('DrillSession map presentation', () => {
         selection: createDrillSelection(['northern-europe']),
         entries: [norway],
         onAnswer: vi.fn(),
-        onContinue: vi.fn(),
+        onContinueStep: vi.fn(),
         onExit: vi.fn(),
       }))
     })
@@ -368,7 +368,7 @@ describe('DrillSession map presentation', () => {
           selection: createDrillSelection(['northern-europe']),
           entries: [norway],
           onAnswer: vi.fn(),
-          onContinue: vi.fn(),
+          onContinueStep: vi.fn(),
           onExit: vi.fn(),
         }))
       })
@@ -383,7 +383,7 @@ describe('DrillSession map presentation', () => {
   it('marks only the assisted question, changes mnemonic Country with the question, and pauses auto-advance until close', async () => {
     vi.useFakeTimers()
     const onAnswer = vi.fn()
-    const onContinue = vi.fn()
+    const onContinueStep = vi.fn()
     const mount = document.createElement('div')
     const railMount = document.createElement('div')
     document.body.append(mount, railMount)
@@ -398,7 +398,7 @@ describe('DrillSession map presentation', () => {
         selection: createDrillSelection(['northern-europe']),
         entries: [norway, sweden],
         onAnswer,
-        onContinue,
+        onContinueStep,
         onExit: vi.fn(),
       }))
     })
@@ -415,13 +415,13 @@ describe('DrillSession map presentation', () => {
     expect(onAnswer).toHaveBeenCalledWith(expect.objectContaining({ countryId: 'NO', assisted: true, correct: true }))
 
     await act(async () => vi.advanceTimersByTime(500))
-    expect(onContinue).not.toHaveBeenCalled()
+    expect(onContinueStep).not.toHaveBeenCalled()
 
     renderRightRail(railMount)
     await act(async () => [...railMount.querySelectorAll<HTMLButtonElement>('button')]
       .find(button => button.textContent === 'Hide mnemonics')?.click())
     await act(async () => vi.advanceTimersByTime(500))
-    expect(onContinue).toHaveBeenCalledWith(true)
+    expect(onContinueStep).toHaveBeenCalledWith(true, expect.any(String))
 
     const nextState = createDrillSession({ mode: 'countries', countryIds: ['SE'] })
     await act(async () => root?.render(createElement(DrillSession, {
@@ -431,7 +431,7 @@ describe('DrillSession map presentation', () => {
       selection: createDrillSelection(['northern-europe']),
       entries: [norway, sweden],
       onAnswer,
-      onContinue,
+      onContinueStep,
       onExit: vi.fn(),
     })))
 
@@ -460,7 +460,7 @@ describe('DrillSession map presentation', () => {
         selection: createDrillSelection(['northern-europe']),
         entries: [norway],
         onAnswer: vi.fn(),
-        onContinue: vi.fn(),
+        onContinueStep: vi.fn(),
         onExit: vi.fn(),
       }))
     })
@@ -711,7 +711,7 @@ describe('DrillSession map presentation', () => {
         selection: createDrillSelection(['northern-europe']),
         entries: [norway, sweden],
         onAnswer: vi.fn(),
-        onContinue: vi.fn(),
+        onContinueStep: vi.fn(),
         onExit: vi.fn(),
       }))
     })
@@ -728,7 +728,7 @@ describe('DrillSession map presentation', () => {
 
   it('advances promptly after correct feedback', async () => {
     vi.useFakeTimers()
-    const onContinue = vi.fn()
+    const onContinueStep = vi.fn()
     const mount = document.createElement('div')
     document.body.append(mount)
 
@@ -741,17 +741,17 @@ describe('DrillSession map presentation', () => {
         selection: createDrillSelection(['northern-europe']),
         entries: [norway],
         onAnswer: vi.fn(),
-        onContinue,
+        onContinueStep,
         onExit: vi.fn(),
       }))
     })
 
     await act(async () => mount.querySelector<HTMLButtonElement>('button:not([aria-label="Expand map"])')?.click())
-    expect(onContinue).not.toHaveBeenCalled()
+    expect(onContinueStep).not.toHaveBeenCalled()
     await act(async () => vi.advanceTimersByTime(499))
-    expect(onContinue).not.toHaveBeenCalled()
+    expect(onContinueStep).not.toHaveBeenCalled()
     await act(async () => vi.advanceTimersByTime(1))
-    expect(onContinue).toHaveBeenCalledWith(true)
+    expect(onContinueStep).toHaveBeenCalledWith(true, expect.any(String))
   })
 
   it('waits for explicit continuation after a fuzzy spelling answer', async () => {
@@ -865,7 +865,7 @@ describe('DrillSession map presentation', () => {
 
   it('keeps incorrect feedback visible for the correction interval', async () => {
     vi.useFakeTimers()
-    const onContinue = vi.fn()
+    const onContinueStep = vi.fn()
     const mount = document.createElement('div')
     document.body.append(mount)
 
@@ -878,7 +878,7 @@ describe('DrillSession map presentation', () => {
         selection: createDrillSelection(['northern-europe']),
         entries: [norway, sweden],
         onAnswer: vi.fn(),
-        onContinue,
+        onContinueStep,
         onExit: vi.fn(),
       }))
     })
@@ -887,10 +887,10 @@ describe('DrillSession map presentation', () => {
       .find(button => button.textContent?.includes('Sweden'))
     await act(async () => wrongAnswer?.click())
     await act(async () => vi.advanceTimersByTime(1799))
-    expect(onContinue).not.toHaveBeenCalled()
+    expect(onContinueStep).not.toHaveBeenCalled()
     expect(mount.textContent).toContain('The correct country is Norway.')
     await act(async () => vi.advanceTimersByTime(1))
-    expect(onContinue).toHaveBeenCalledWith(false)
+    expect(onContinueStep).toHaveBeenCalledWith(false, expect.any(String))
   })
 
   it('offers spelling practice after an incorrect answer in non-recording practice', async () => {

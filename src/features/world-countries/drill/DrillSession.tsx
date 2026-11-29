@@ -54,7 +54,6 @@ export function DrillSession({
   scopeLabel,
   entries,
   onAnswer,
-  onContinue,
   onContinueStep,
   onExit,
   proficiencySelection = [],
@@ -66,8 +65,7 @@ export function DrillSession({
   scopeLabel?: string
   entries: readonly Country[]
   onAnswer: (record: DrillAnswerRecord) => void
-  onContinue?: (correct: boolean) => void
-  onContinueStep?: (correct: boolean, stepKey: string) => void
+  onContinueStep: (correct: boolean, stepKey: string) => void
   onExit: () => void
   proficiencySelection?: WorldCountriesProficiencySelection
 }) {
@@ -91,11 +89,10 @@ export function DrillSession({
     if (!feedback || feedback.match === 'fuzzy' || mnemonicOpen) return
     const timer = window.setTimeout(() => {
       setFeedback(null)
-      if (onContinueStep) onContinueStep(feedback.correct, stepKey ?? '')
-      else onContinue?.(feedback.correct)
+      onContinueStep(feedback.correct, stepKey ?? '')
     }, feedback.correct ? SUCCESS_FEEDBACK_DURATION_MS : CORRECTION_FEEDBACK_DURATION_MS)
     return () => window.clearTimeout(timer)
-  }, [feedback, mnemonicOpen, onContinue, onContinueStep, step?.countryId, step?.skill])
+  }, [feedback, mnemonicOpen, onContinueStep, step?.countryId, step?.skill])
 
   const country = step ? entries.find(entry => entry.id === step.countryId) : undefined
   const countryById = useMemo(() => new Map(entries.map(entry => [entry.id, entry])), [entries])
@@ -225,9 +222,7 @@ export function DrillSession({
             ...(assisted ? { assisted: true } : {}),
           })
         }}
-        onTransition={result => onContinueStep
-          ? onContinueStep(result.outcome !== 'incorrect', stepKey ?? '')
-          : onContinue?.(result.outcome !== 'incorrect')}
+        onTransition={result => onContinueStep(result.outcome !== 'incorrect', stepKey ?? '')}
       >
         {typed => (
           <>

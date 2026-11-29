@@ -1,21 +1,21 @@
-import { useMemo } from 'react'
 import type { Country } from '@/features/world-countries/data/countries'
-import { CountryLearningMap } from '@/features/world-countries/learning/CountryLearningMap'
 import { DrillResultStats } from './DrillResultStats'
 import { DrillResultsRails } from './DrillResultsRails'
 import { getDrillModeDefinition, getDrillSkillLabel, type WorldCountriesDrillMode } from './drillModes'
 import type { DrillAnswerRecord } from './drillSessionState'
 import { summarizeDrillAnswers } from './drillResultSummary'
+import { WorldCountriesPanel } from '@/features/world-countries/ui/WorldCountriesPanel'
+import { SkillResultCard } from '@/features/world-countries/ui/SkillResultCard'
+import { CountryLearningMap } from '@/features/world-countries/learning/CountryLearningMap'
 import { useWorldCountriesCountryColors } from '@/features/world-countries/learning/useWorldCountriesCountryColors'
-import { WorldCountriesMapLegend } from '@/features/world-countries/ui/WorldCountriesMapLegend'
 import { getAllSubregionLearningStates } from '@/features/world-countries/learning/subregionLearningStore'
 import { createWorldCountriesEstablishedLearningReadinessByCountry } from '@/features/world-countries/learning/learningReadiness'
 import { createWorldCountriesStatusMapPresentation } from '@/features/world-countries/learning/countryStatusMap'
 import { CORE_RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
 import { useCountryPopulation } from '@/features/world-countries/CountryPopulationContext'
-import { WorldCountriesPanel } from '@/features/world-countries/ui/WorldCountriesPanel'
 import { groupCountriesByContinentWithLabel } from '@/features/world-countries/geography/continentGrouping'
-import { SkillResultCard } from '@/features/world-countries/ui/SkillResultCard'
+import { useMemo } from 'react'
+import { WorldCountriesMapLegend } from '@/features/world-countries/ui/WorldCountriesMapLegend'
 
 export function DrillResults({
   mode,
@@ -36,20 +36,6 @@ export function DrillResults({
 }) {
   const summary = summarizeDrillAnswers(answers)
   const definition = getDrillModeDefinition(mode)
-  const activeCountries = useCountryPopulation()
-  const learningStates = useMemo(() => getAllSubregionLearningStates(activeCountries), [activeCountries])
-  const { recallProgress } = useWorldCountriesCountryColors({
-    countries: scopeCountries,
-    skills: CORE_RECALL_SKILLS,
-  })
-  const statusMap = useMemo(() => recallProgress
-    ? createWorldCountriesStatusMapPresentation({
-      countries: scopeCountries,
-      readinessByCountry: createWorldCountriesEstablishedLearningReadinessByCountry(scopeCountries, learningStates, recallProgress),
-      recallProgress,
-    })
-    : undefined, [learningStates, recallProgress, scopeCountries])
-  const { continentGroups, scopeLabel } = groupCountriesByContinentWithLabel(scopeCountries)
 
   return (
     <>
@@ -71,18 +57,7 @@ export function DrillResults({
 
         <button type="button" autoFocus onClick={onAgain} className="w-full rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 xl:hidden">Run again</button>
 
-        {mode !== 'flags' && continentGroups.map(group => <CountryLearningMap
-          key={group.continent}
-          continent={group.continent}
-          scopeCountries={group.countries}
-          showNames
-          countryColorsById={statusMap?.countryColorsById}
-          countryPatternsById={statusMap?.countryPatternsById}
-          countryInnerGlowsById={statusMap?.countryInnerGlowsById}
-          countryAccessibleDescriptionsById={statusMap?.countryDescriptionsById}
-          ariaLabel={`Results map for ${scopeLabel} Drill Countries`}
-        />)}
-        {mode !== 'flags' && <WorldCountriesMapLegend />}
+        {mode !== 'flags' && <PrimaryDrillResultsMap scopeCountries={scopeCountries} />}
 
         <DrillResultStats summary={summary} answerCount={answers.length} showCountryCount />
 
@@ -97,6 +72,37 @@ export function DrillResults({
           </WorldCountriesPanel>
         )}
       </div>
+    </>
+  )
+}
+
+function PrimaryDrillResultsMap({ scopeCountries }: { scopeCountries: readonly Country[] }) {
+  const activeCountries = useCountryPopulation()
+  const learningStates = useMemo(() => getAllSubregionLearningStates(activeCountries), [activeCountries])
+  const { recallProgress } = useWorldCountriesCountryColors({ countries: scopeCountries, skills: CORE_RECALL_SKILLS })
+  const statusMap = useMemo(() => recallProgress
+    ? createWorldCountriesStatusMapPresentation({
+      countries: scopeCountries,
+      readinessByCountry: createWorldCountriesEstablishedLearningReadinessByCountry(scopeCountries, learningStates, recallProgress),
+      recallProgress,
+    })
+    : undefined, [learningStates, recallProgress, scopeCountries])
+  const { continentGroups, scopeLabel } = groupCountriesByContinentWithLabel(scopeCountries)
+
+  return (
+    <>
+      {continentGroups.map(group => <CountryLearningMap
+        key={group.continent}
+        continent={group.continent}
+        scopeCountries={group.countries}
+        showNames
+        countryColorsById={statusMap?.countryColorsById}
+        countryPatternsById={statusMap?.countryPatternsById}
+        countryInnerGlowsById={statusMap?.countryInnerGlowsById}
+        countryAccessibleDescriptionsById={statusMap?.countryDescriptionsById}
+        ariaLabel={`Results map for ${scopeLabel} Drill Countries`}
+      />)}
+      <WorldCountriesMapLegend />
     </>
   )
 }

@@ -27,7 +27,9 @@ Putting it in the geography rail would duplicate the picker or hide navigation.
 Proficiency searches the currently open setup breadth, World or Continent.
 A separate breadth picker would duplicate geography navigation. Weak and
 Developing scope uses the worst relevant skill health for the selected mode
-or activity, after both Learning layers are complete. Proficiency selections
+or activity after both Learning layers are complete in existing primary Drill
+and Practice modes. Flags use independent Flag establishment. Proficiency
+selections
 and resolved membership are transient. Geography-backed Drill, Practice and
 guided Learning can span Continents. Ordered launches use effective World
 hierarchy order. Guided Learning delegates with the active Continent of each
@@ -47,7 +49,6 @@ Recorded Drill has four modes: Countries + Capitals, Countries, Capitals,
 and Flags. It covers the three curriculum recall skills, with Countries +
 Capitals remaining the primary mode. Flags is typed Flag → Country recall and
 is independently learnable. Each answered step writes its atomic skill record.
-In Countries + Capitals, each answered step writes its own atomic skill record.
 Recording Shape → Country or Capital → Country as peer Drill modes would
 misrepresent progress toward the core finish line. Active Drill hides progress
 treatments during recall and restores them in feedback.
