@@ -66,8 +66,9 @@ descriptions. Learning shows Not learned, Countries learned with a real
 diagonal swatch, and Learned. Recall health shows Weak, Developing, Strong
 and Mastered. Progress displays established counts and recall distributions
 for Countries, Capitals and Flags alongside the conjunctive primary Country
-status. Flag recall uses the existing progress states and compact bars.
-Flags stay in the accompanying presentation because applying a third map
+status. `WorldCountriesRecallBar` renders Countries and Capitals with an
+optional Flag distribution using the existing progress states. Flags stay
+in the accompanying presentation because applying a third map
 encoding would change the Country fill and Capital edge contract.
 
 The Home and Continent Journey rail presents three dimension rows with
@@ -143,6 +144,7 @@ would duplicate remediation, latency and evidence behavior.
 - `src/features/world-countries/ui/TaskDockMessage.tsx`
 - `src/features/world-countries/ui/GeographySelectionRail.tsx`
 - `src/features/world-countries/ui/WorldCountriesMapHeader.tsx`
+- `src/features/world-countries/ui/WorldCountriesRecallBar.tsx`
 - `src/features/world-countries/ui/WorldCountriesTypedAnswer.tsx`
 - `src/features/world-countries/ui/CountryFlag.tsx`
 - `src/features/world-countries/ui/FlagSelectionQuestion.tsx`

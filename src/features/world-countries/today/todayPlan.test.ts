@@ -5,7 +5,7 @@ import type { AttemptEntry } from '@/core/learning'
 import { deriveRecallProgress, deriveRecallSnapshot } from '@/features/world-countries/learning/recallProgress'
 import { recallTargetIdFor, CURRICULUM_RECALL_SKILLS, type CoreRecallSkill, type CurriculumRecallSkill } from '@/features/world-countries/learning/recallTargets'
 import { buildWorldCountriesTodayPlan, type WorldCountriesTodayPlanInput } from './todayPlan'
-import { createWorldCountriesEstablishedLearningReadinessByCountry } from '@/features/world-countries/learning/learningReadiness'
+import { deriveWorldCountriesReadinessByCountryFromEstablishment, getWorldCountriesEstablishedCountryIds } from '@/features/world-countries/learning/learningReadiness'
 
 const TEST_NOW = Date.UTC(2026, 7, 19, 12)
 const TEST_LOCAL_DATE = '2026-08-19'
@@ -14,13 +14,14 @@ const TEST_TWO_DAYS_AGO_LOCAL_DATE = '2026-08-17'
 
 function planForHistory({
   history, ...input
-}: Omit<WorldCountriesTodayPlanInput, 'recallSnapshot' | 'establishedReadinessByCountry'> & { history: RecallHistory }) {
+}: Omit<WorldCountriesTodayPlanInput, 'recallSnapshot' | 'establishedCountryIds' | 'establishedReadinessByCountry'> & { history: RecallHistory }) {
   const recallSnapshot = deriveRecallSnapshot({
     countryIds: input.activeCountries.map(country => country.id),
     skills: CURRICULUM_RECALL_SKILLS,
   }, history)
-  const establishedReadinessByCountry = createWorldCountriesEstablishedLearningReadinessByCountry(input.activeCountries, input.learningStates ?? [], recallSnapshot.progress)
-  return buildWorldCountriesTodayPlan({ ...input, recallSnapshot, establishedReadinessByCountry })
+  const establishedCountryIds = getWorldCountriesEstablishedCountryIds(input.activeCountries, input.learningStates ?? [], recallSnapshot.progress)
+  const establishedReadinessByCountry = deriveWorldCountriesReadinessByCountryFromEstablishment(input.activeCountries, establishedCountryIds)
+  return buildWorldCountriesTodayPlan({ ...input, recallSnapshot, establishedCountryIds, establishedReadinessByCountry })
 }
 
 function deriveTestHistory(

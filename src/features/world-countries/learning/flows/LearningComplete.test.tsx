@@ -62,6 +62,8 @@ describe('LearningComplete', () => {
           description: 'Next: add the capitals to these countries.',
           label: 'Add the capitals',
           onContinue,
+          stopLabel: 'Back to World',
+          onStop: vi.fn(),
         },
       }))
     })

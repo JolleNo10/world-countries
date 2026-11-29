@@ -7,8 +7,8 @@ export interface LearningCompletionHandoff {
   description: string
   label: string
   onContinue: () => void
-  stopLabel?: string
-  onStop?: () => void
+  stopLabel: string
+  onStop: () => void
 }
 
 export type LearningMasteryStatus = 'building' | 'mastered'
@@ -40,7 +40,7 @@ export interface LearningCompleteProps {
   surface?: boolean
 }
 
-/** Shared completion presentation for the Country and Capital learning flows. */
+/** Shared completion presentation for the staged Learning flows. */
 export function LearningComplete({
   eyebrow,
   title,
@@ -91,8 +91,8 @@ export function LearningComplete({
   const actions = (
     <>
       <button type="button" data-primary-action onClick={completionHandoff?.onContinue ?? onDone} className="whitespace-nowrap rounded-[9px] border border-violet-500 bg-violet-600 px-3.5 py-2.5 text-sm font-bold text-white hover:bg-violet-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">{completionHandoff?.label ?? doneLabel}<span aria-label="Enter" className="ml-2 inline-flex min-w-[22px] items-center justify-center rounded-[5px] border border-white/25 border-b-2 px-1.5 py-px text-[11px]">↵</span></button>
-      {completionHandoff?.onStop && completionHandoff.stopLabel && <button type="button" data-completion-stop onClick={completionHandoff.onStop} className="whitespace-nowrap rounded-[9px] border border-zinc-600 bg-zinc-800 px-3.5 py-2.5 text-sm font-semibold text-zinc-200 hover:border-violet-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">{completionHandoff.stopLabel}</button>}
-      {!isCompletedRegion && <button type="button" data-completion-restart onClick={onRestart} className={`whitespace-nowrap rounded-[9px] border border-zinc-600 px-3.5 py-2.5 text-sm text-zinc-300 hover:border-violet-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${completionHandoff?.onStop ? 'bg-transparent text-xs' : 'bg-zinc-800'}`}>{restartLabel}</button>}
+      {completionHandoff && <button type="button" data-completion-stop onClick={completionHandoff.onStop} className="whitespace-nowrap rounded-[9px] border border-zinc-600 bg-zinc-800 px-3.5 py-2.5 text-sm font-semibold text-zinc-200 hover:border-violet-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">{completionHandoff.stopLabel}</button>}
+      {!isCompletedRegion && <button type="button" data-completion-restart onClick={onRestart} className={`whitespace-nowrap rounded-[9px] border border-zinc-600 px-3.5 py-2.5 text-sm text-zinc-300 hover:border-violet-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400 ${completionHandoff ? 'bg-transparent text-xs' : 'bg-zinc-800'}`}>{restartLabel}</button>}
       {completionAction && <button type="button" data-completion-region-action onClick={completionAction.onAction} className="whitespace-nowrap rounded-[9px] border border-zinc-600 bg-transparent px-3.5 py-2.5 text-sm font-semibold text-zinc-200 hover:border-violet-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400">{completionAction.label}</button>}
     </>
   )

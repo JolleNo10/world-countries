@@ -110,7 +110,7 @@ export function CountryLearningFlow({
   const handoff = completionHandoff && {
     ...completionHandoff,
     onContinue: afterEvidence(completionHandoff.onContinue),
-    onStop: completionHandoff.onStop && afterEvidence(completionHandoff.onStop),
+    onStop: afterEvidence(completionHandoff.onStop),
   }
   const regionAction = completedRegionAction && {
     ...completedRegionAction,

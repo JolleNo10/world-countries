@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { countries } from '@/features/world-countries/data/countries'
 import { deriveRecallProgress } from '@/features/world-countries/learning/recallProgress'
-import { deriveWorldCountriesJourneyPresentation } from './journeyPresentation'
+import { deriveWorldCountriesReadinessByCountryFromEstablishment, getWorldCountriesEstablishedCountryIds } from '@/features/world-countries/learning/learningReadiness'
+import { deriveWorldCountriesJourneyPresentation as presentJourney } from './journeyPresentation'
+import { buildWorldCountriesTodayPlan } from './todayPlan'
+
+function deriveWorldCountriesJourneyPresentation(input: Omit<Parameters<typeof presentJourney>[0], 'establishedCountryIds'>) {
+  return presentJourney({
+    ...input,
+    establishedCountryIds: getWorldCountriesEstablishedCountryIds(input.entries, input.learningState ? [input.learningState] : [], input.recallProgress),
+  })
+}
 
 const norway = countries.filter(country => country.id === 'NO')
 
@@ -88,7 +97,6 @@ describe('World Countries learner journey presentation', () => {
     })
 
     expect(journey.currentStageId).toBe('capitals')
-    expect(journey.countryRecallMastered).toBe(true)
     expect(journey.countriesEstablished).toBe(true)
     expect(journey.stages[0]?.status).toBe('complete')
     expect(journey.stages[1]?.status).toBe('current')
@@ -126,7 +134,6 @@ describe('World Countries learner journey presentation', () => {
     expect(journey.capitalsLearned).toBe(false)
     expect(journey.stages.slice(0, 2).every(stage => stage.established)).toBe(true)
     expect(journey.curriculumComplete).toBe(false)
-    expect(journey.capitalRecallMastered).toBe(true)
     expect(journey.coreRecallComplete).toBe(false)
   })
 
@@ -291,4 +298,61 @@ it('shows independent Flag establishment and mastery and derives all-curriculum 
     learningState: { subregionId: base.subregionId, countriesLearnedAt: 1, capitalsLearnedAt: 2 },
   })
   expect(all).toMatchObject({ regionLearned: true, curriculumComplete: true, masteryStatus: 'building' })
+})
+
+it('keeps the planner and Journey aligned on historical Flag establishment as membership changes', () => {
+  const iceland = countries.find(country => country.id === 'IS')!
+  const itemId = 'world-countries:flag-to-country:NO'
+  const recallProgress = progressFor([
+    ...[1, 2, 3].map(at => ({ itemId, at, ok: true })),
+    { itemId, at: 4, ok: false },
+  ])
+  const learningState = { subregionId: 'northern-europe', countriesLearnedAt: 1, capitalsLearnedAt: 2 } as const
+
+  const projectJourney = (entries: typeof norway) => {
+    const establishedCountryIds = getWorldCountriesEstablishedCountryIds(entries, [learningState], recallProgress)
+    const plan = buildWorldCountriesTodayPlan({
+      activeCountries: entries,
+      learningStates: [learningState],
+      recallSnapshot: { progress: recallProgress, history: new Map() },
+      establishedReadinessByCountry: deriveWorldCountriesReadinessByCountryFromEstablishment(entries, establishedCountryIds),
+      establishedCountryIds,
+    })
+    return presentJourney({
+      subregionId: learningState.subregionId,
+      entries,
+      learningState,
+      establishedCountryIds,
+      recallProgress,
+      recommendedTrack: plan.curriculumRecommendation?.track ?? null,
+    })
+  }
+
+  expect(projectJourney(norway)).toMatchObject({
+    flagsEstablished: true, flagMasteredCountries: 0, curriculumComplete: true, currentStageId: null,
+  })
+  expect(projectJourney([...norway, iceland])).toMatchObject({
+    flagsEstablished: false, flagMasteredCountries: 0, curriculumComplete: false, currentStageId: 'flags',
+  })
+  expect(projectJourney([])).toMatchObject({
+    flagsEstablished: false, regionLearned: false, curriculumComplete: false, currentStageId: null,
+  })
+})
+
+it('shows independent Capital and Flag establishment before Countries without changing primary readiness', () => {
+  const learningState = { subregionId: 'northern-europe', capitalsLearnedAt: 1, flagsLearnedAt: 2 } as const
+  const recallProgress = progressFor([])
+  const establishedCountryIds = getWorldCountriesEstablishedCountryIds(norway, [learningState], recallProgress)
+  const readiness = deriveWorldCountriesReadinessByCountryFromEstablishment(norway, establishedCountryIds)
+  expect(readiness.get('NO')).toBe('NOT_LEARNED')
+  expect(presentJourney({
+    subregionId: learningState.subregionId,
+    entries: norway,
+    learningState,
+    establishedCountryIds,
+    recallProgress,
+    recommendedTrack: 'countries',
+  })).toMatchObject({
+    countriesEstablished: false, capitalsEstablished: true, flagsEstablished: true, regionLearned: false,
+  })
 })

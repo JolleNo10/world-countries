@@ -4,7 +4,7 @@ import type { ContinentId } from '@/features/world-countries/data/subregions'
 import { getWorldCountriesInEffectiveOrder } from '@/features/world-countries/geography/effectiveOrder'
 import { loadRecallHistory } from '@/features/world-countries/learning/recallHistory'
 import { deriveRecallSnapshot } from '@/features/world-countries/learning/recallProgress'
-import { createWorldCountriesEstablishedLearningReadinessByCountry } from '@/features/world-countries/learning/learningReadiness'
+import { deriveWorldCountriesReadinessByCountryFromEstablishment, getWorldCountriesEstablishedCountryIds } from '@/features/world-countries/learning/learningReadiness'
 import { CURRICULUM_RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
 import type { SubregionLearningState } from '@/features/world-countries/learning/subregionLearningState'
 import { buildWorldCountriesTodayPlan } from './todayPlan'
@@ -87,13 +87,14 @@ export function useTodayContinentCompletion({
         if (cancelled) return
         const worldOrder = getWorldCountriesInEffectiveOrder(pending.activeCountries)
         const recallSnapshot = deriveRecallSnapshot(worldRecallConfig, history)
-        const establishedReadinessByCountry = createWorldCountriesEstablishedLearningReadinessByCountry(
+        const establishedCountryIds = getWorldCountriesEstablishedCountryIds(
           pending.activeCountries, pending.learningStates, recallSnapshot.progress,
         )
         const worldPlan = buildWorldCountriesTodayPlan({
           activeCountries: pending.activeCountries,
           recallSnapshot,
-          establishedReadinessByCountry,
+          establishedCountryIds,
+          establishedReadinessByCountry: deriveWorldCountriesReadinessByCountryFromEstablishment(pending.activeCountries, establishedCountryIds),
           learningStates: pending.learningStates,
           effectiveCountries: worldOrder.countries,
           effectiveSubregionIds: worldOrder.subregionIds,

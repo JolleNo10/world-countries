@@ -12,7 +12,7 @@ import { getWorldCountriesLearningStateList, type WorldCountriesEstablishedCount
 import { getWorldCountriesProgressLegend, getWorldCountriesSkillStatusLabel, WORLD_COUNTRIES_CORE_FINISH_LINE_EXPLANATION, WORLD_COUNTRIES_SKILL_STATUSES, type WorldCountriesSkillStatus } from '@/features/world-countries/learning/progressPresentation'
 import { GeographyBreadcrumbs } from '@/features/world-countries/ui/GeographyBreadcrumbs'
 import { WorldCountriesPanel } from '@/features/world-countries/ui/WorldCountriesPanel'
-import { WorldCountriesDualRecallBar } from '@/features/world-countries/ui/WorldCountriesDualRecallBar'
+import { WorldCountriesRecallBar } from '@/features/world-countries/ui/WorldCountriesRecallBar'
 import { WorldMasterySummary } from '@/features/world-countries/ui/WorldMasterySummary'
 import type { WorldCountriesTodayPlan } from './todayPlan'
 import { deriveWorldCountriesJourneyPresentation, type WorldCountriesJourneyPresentation } from './journeyPresentation'
@@ -115,6 +115,7 @@ export function WorldCountriesProgressView({
         journeyPosition: getJourneyProgressLabel(deriveWorldCountriesJourneyPresentation({
           subregionId: subregion.id,
           entries: scopeCountries,
+          establishedCountryIds,
           learningState: getWorldCountriesLearningStateList(learningStates).find(state => state.subregionId === subregion.id),
           recallProgress,
           recommendedTrack: recommendationsBySubregion?.get(subregion.id)?.track ?? null,
@@ -151,7 +152,7 @@ function ProgressRow({ label, progress, scopeStatus, regionSummary, journeyPosit
         <h2 className="font-semibold text-zinc-100">{label}</h2>
         <span className="text-xs tabular-nums text-cyan-300">{formatWorldCountriesScopeStatus(scopeStatus)}</span>
       </div>
-      <WorldCountriesDualRecallBar
+      <WorldCountriesRecallBar
         totalCountries={progress.totalCountries}
         countryCounts={progress.locationToCountryStateCounts}
         capitalCounts={progress.countryToCapitalStateCounts}

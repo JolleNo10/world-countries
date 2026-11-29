@@ -1,7 +1,7 @@
 import { WORLD_COUNTRIES_CORE_FINISH_LINE_EXPLANATION } from '@/features/world-countries/learning/progressPresentation'
 import { getWorldCountriesScopeDisplayedMasteryRatio, type WorldCountriesScopeProgress } from '@/features/world-countries/learning/scopeProgress'
 import { formatWorldCountriesScopeStatus, type WorldCountriesScopeStatus } from '@/features/world-countries/learning/scopeStatus'
-import { WorldCountriesDualRecallBar } from './WorldCountriesDualRecallBar'
+import { WorldCountriesRecallBar } from './WorldCountriesRecallBar'
 
 /** Workflow-neutral core mastery summary shared by guided and setup surfaces. */
 export function WorldMasterySummary({ progress, scopeStatus, scopeLabel = 'World' }: {
@@ -43,7 +43,7 @@ export function WorldMasterySummary({ progress, scopeStatus, scopeLabel = 'World
       {progress !== null && (
         <>
           {progress.totalCountries === 0 && <p className="text-xs font-semibold text-zinc-300">0 Countries active</p>}
-          <WorldCountriesDualRecallBar
+          <WorldCountriesRecallBar
             totalCountries={progress.totalCountries}
             countryCounts={progress.locationToCountryStateCounts}
             capitalCounts={progress.countryToCapitalStateCounts}

@@ -5,7 +5,7 @@ import {
   type WorldCountriesSkillStatus,
 } from '@/features/world-countries/learning/progressPresentation'
 
-export interface WorldCountriesDualRecallBarProps {
+export interface WorldCountriesRecallBarProps {
   totalCountries: number
   countryCounts: Readonly<Record<WorldCountriesSkillStatus, number>>
   capitalCounts: Readonly<Record<WorldCountriesSkillStatus, number>>
@@ -58,14 +58,14 @@ function RecallTrack({ track, counts, totalCountries }: {
   )
 }
 
-export function WorldCountriesDualRecallBar({ totalCountries, countryCounts, capitalCounts, flagCounts, className }: WorldCountriesDualRecallBarProps) {
+export function WorldCountriesRecallBar({ totalCountries, countryCounts, capitalCounts, flagCounts, className }: WorldCountriesRecallBarProps) {
   const classNames = ['flex h-4 flex-col overflow-hidden rounded-full bg-zinc-800', className].filter(Boolean).join(' ')
   return (
     <div
       role="group"
       aria-label={flagCounts ? "Country, Capital and Flag recall distribution" : "Country and Capital recall distribution"}
       className={classNames}
-      data-testid="world-countries-dual-recall-bar"
+      data-testid="world-countries-recall-bar"
     >
       <p className="sr-only">
         {trackSummary('Country', countryCounts)}. {trackSummary('Capital', capitalCounts)}. {flagCounts && `${trackSummary('Flag', flagCounts)}.`}

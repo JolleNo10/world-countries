@@ -100,14 +100,18 @@ Completing Capitals never clears or fabricates Countries evidence or
 completion. Standalone Capital Learning can still run at its intended
 non-Today entry points.
 
-The established-layer projection accepts a matching durable milestone or
-historical mastery of the corresponding core skill for **every** active
-Country of the scope. For Today, Countries establishment unlocks the Capital
-recommendation and a layer's establishment gates that layer's Review.
-Introduction, partial practice and incidental work on the other skill are
-insufficient. Historical qualification sets no milestone. Later failures
-change current proficiency and Review urgency while curriculum remains
-established. Drill setup has a separate display-only Countries readiness
+The established-layer projection in `learningReadiness.ts` provides
+independent Country ID sets for Countries, Capitals and Flags over the
+applicable active membership. A layer accepts a matching durable milestone
+or historical mastery of its curriculum skill for **every** active Country
+in the Subregion. Capitals can be established independently, while combined
+primary readiness is Country-first. Today derives that readiness from the
+same projection it supplies to planning, Journey and Progress. Country
+establishment unlocks the Capital recommendation, and combined readiness
+gates core Review. Introduction, partial practice and incidental work on
+another skill are insufficient. Historical qualification sets no milestone.
+Later failures change current proficiency and Review urgency while curriculum
+remains established. Drill setup has a separate display-only Countries readiness
 bridge when all active Countries have current Location → Country
 proficiency of Developing or better. That bridge writes neither milestone
 nor evidence and has no Today planning authority.

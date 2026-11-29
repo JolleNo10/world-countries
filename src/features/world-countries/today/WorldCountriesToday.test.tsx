@@ -6,6 +6,7 @@ import { getSubregionsForContinentInEffectiveOrder } from '@/features/world-coun
 import { getContinentMetadata } from '@/features/world-countries/geography/continentMetadataStore'
 import { getSubregionLearningState, markSubregionCapitalsLearned, markSubregionCountriesLearned, markSubregionFlagsLearned } from '@/features/world-countries/learning/subregionLearningStore'
 import { WORLD_COUNTRIES_RECALL_HEALTH_STATES, WORLD_COUNTRIES_PROGRESS_LABELS, getCountryProgressColor } from '@/features/world-countries/learning/progressPresentation'
+import type { LearningCompletionHandoff } from '@/features/world-countries/learning/flows/LearningComplete'
 import type { WorldCountriesTodayPlanInput } from './todayPlan'
 import { JOURNEY_PREFERENCE_STORAGE_KEY } from './journeyPreferenceStore'
 
@@ -45,7 +46,7 @@ vi.mock('@/features/world-countries/maps/GeographyOverviewMap', () => ({
 vi.mock('@/features/world-countries/learning/flows/CountryLearningFlow', () => ({
   CountryLearningFlow: (props: Record<string, unknown>) => {
     countryLearningFlowMock(props)
-    const handoff = props.completionHandoff as { description: string; label: string; onContinue: () => void; stopLabel?: string; onStop?: () => void } | undefined
+    const handoff = props.completionHandoff as LearningCompletionHandoff | undefined
     const regionCompletion = props.regionCompletion as { masteryStatus: string } | undefined
     const completionCelebration = props.completionCelebration as string | undefined
     const completedRegionAction = props.completedRegionAction as { label: string; onAction: () => void } | undefined
@@ -74,7 +75,7 @@ vi.mock('@/features/world-countries/learning/flows/CountryLearningFlow', () => (
         'data-testid': 'country-learning-exit',
         onClick: props.onExit as () => void,
       }, 'Exit Learning'),
-      handoff?.onStop && handoff.stopLabel ? createElement('button', {
+      handoff ? createElement('button', {
         key: 'stop',
         type: 'button',
         'data-testid': 'country-learning-stop',
@@ -92,7 +93,7 @@ vi.mock('@/features/world-countries/learning/flows/CountryLearningFlow', () => (
 vi.mock('@/features/world-countries/learning/flows/CapitalLearningFlow', () => ({
   CapitalLearningFlow: (props: Record<string, unknown>) => {
     capitalLearningFlowMock(props)
-    const handoff = props.completionHandoff as { description: string; label: string; onContinue: () => void; stopLabel?: string; onStop?: () => void } | undefined
+    const handoff = props.completionHandoff as LearningCompletionHandoff | undefined
     const regionCompletion = props.regionCompletion as { masteryStatus: string } | undefined
     const completionCelebration = props.completionCelebration as string | undefined
     const completedRegionAction = props.completedRegionAction as { label: string; onAction: () => void } | undefined
@@ -115,7 +116,7 @@ vi.mock('@/features/world-countries/learning/flows/CapitalLearningFlow', () => (
         'data-testid': 'capital-learning-handoff',
         onClick: handoff.onContinue,
       }, `${handoff.description} ${handoff.label}`) : null,
-      handoff?.onStop && handoff.stopLabel ? createElement('button', {
+      handoff ? createElement('button', {
         key: 'stop',
         type: 'button',
         'data-testid': 'capital-learning-stop',
@@ -618,6 +619,7 @@ describe('World Countries Today', () => {
     await click(mount, '[data-testid="complete-capital-learning"]')
     expect(mount.querySelector('[data-testid="region-completion"]')?.textContent).toContain('Region learned')
     expect(mount.querySelector('[data-testid="capital-learning-handoff"]')?.textContent).toContain('Learn the flags')
+    expect(mount.querySelector('[data-testid="capital-learning-stop"]')?.textContent).toBe('Back to Europe')
     await click(mount, '[data-testid="capital-learning-handoff"]')
     expect(mount.querySelector('h1')?.textContent).toBe('Norway')
 
@@ -652,7 +654,7 @@ describe('World Countries Today', () => {
     expect(renderLatestRails().textContent).not.toContain('All curriculum dimensions learned')
   })
 
-  it('keeps the primary World celebration on entry and avoids replaying it after Flag completion', async () => {
+  it('keeps the primary World celebration on entry and avoids replaying it after Flag Learning and Relearn', async () => {
     const norway = countries.find(country => country.id === 'NO')!
     activeCountries = [norway]
     markSubregionCountriesLearned(norway.subregionId, Date.now(), activeCountries)
@@ -677,6 +679,67 @@ describe('World Countries Today', () => {
     await clickLabel(mount, 'Back to World')
     expect(mount.querySelector('[data-celebration-level="world"]')).toBeNull()
     expect(renderLatestRails().textContent).toContain('All curriculum dimensions learned')
+
+    const relearn = renderLatestRails().querySelector<HTMLButtonElement>('[data-relearn-track="flags"]')!
+    await act(async () => relearn.click())
+    await clickLabel(renderLatestRails(), 'Jump to final recall')
+    await clickLabel(renderLatestRails(), 'Skip final recall')
+    await clickLabel(mount, 'Skip as completed')
+    await clickLabel(mount, 'Back to World')
+    expect(mount.querySelector('[data-celebration-level="world"]')).toBeNull()
+  })
+
+  it('celebrates newly achieved primary World completion when returning from the Capital-to-Flag handoff', async () => {
+    const norway = countries.find(country => country.id === 'NO')!
+    activeCountries = [norway]
+    markSubregionCountriesLearned(norway.subregionId, Date.now(), activeCountries)
+    const actual = await vi.importActual<typeof import('./todayPlan')>('./todayPlan')
+    buildPlanMock.mockImplementation(actual.buildWorldCountriesTodayPlan)
+    const mount = await renderToday()
+    const worldCelebration = () => mount.querySelector('[data-celebration-level="world"]')
+    expect(worldCelebration()).toBeNull()
+    await act(async () => mount.querySelector<HTMLButtonElement>('[data-today-action="journey"]')!.click())
+    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="complete-capital-learning"]')!.click())
+    expect(worldCelebration()).toBeNull()
+    const back = mount.querySelector<HTMLButtonElement>('[data-testid="capital-learning-stop"]')!
+    expect(back.textContent).toBe('Back to World')
+    await act(async () => back.click())
+    expect(worldCelebration()).not.toBeNull()
+    expect(mount.querySelector('[data-today-action="journey"]')?.textContent).toContain('Learn the flags')
+    expect(mount.querySelector('[data-testid="final-recall-skip-confirm"]')).toBeNull()
+  })
+
+  it.each(['Progress', 'Review'] as const)('consumes World celebration when returning from %s', async destination => {
+    const norway = countries.find(country => country.id === 'NO')!
+    activeCountries = [norway]
+    markSubregionCountriesLearned(norway.subregionId, Date.now(), activeCountries)
+    markSubregionCapitalsLearned(norway.subregionId, Date.now(), activeCountries)
+    const candidate = { country: norway }
+    buildPlanMock.mockReturnValue(plan({
+      reviewQueue: [candidate],
+      dueCount: 1,
+      dueCountryCount: 1,
+      reviewOpportunity: { kind: 'review', candidates: [candidate] },
+    }))
+    const mount = await renderToday()
+    const worldCelebration = () => mount.querySelector('[data-celebration-level="world"]')
+    expect(worldCelebration()).not.toBeNull()
+    if (destination === 'Progress') {
+      const progress = renderLatestRails().querySelector<HTMLButtonElement>('[data-progress-action]')!
+      await act(async () => progress.click())
+      await backFromTodayProgress('World')
+      expect(loadHistoryMock).toHaveBeenCalledTimes(1)
+    } else {
+      await act(async () => mount.querySelector<HTMLButtonElement>('[data-today-action="review"]')!.click())
+      const deferred = deferRecallHistory()
+      loadHistoryMock.mockReturnValueOnce(deferred.promise)
+      await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="today-review-exit"]')!.click())
+      expect(worldCelebration()).toBeNull()
+      await act(async () => deferred.resolve(new Map()))
+      expect(loadHistoryMock).toHaveBeenCalledTimes(2)
+    }
+    expect(worldCelebration()).toBeNull()
+    expect(mount.querySelector('[data-today-action="review"]')).not.toBeNull()
   })
 
   it('keeps equal total and bounded Review counts from duplicating the item count across Home surfaces', async () => {
@@ -1881,7 +1944,7 @@ describe('World Countries Today', () => {
     expect(mount.querySelector('[data-continent-completion-dialog]')).toBeNull()
   })
 
-  it('hands Learning completion to the next Journey recommendation, not Review', async () => {
+  it.each(['continue', 'return'] as const)('offers the next Journey recommendation and lets the learner %s after Country completion', async destination => {
     const country = activeCountries[0]
     const initialPlan = plan({
       curriculumRecommendation: recommendation('countries'),
@@ -1910,8 +1973,16 @@ describe('World Countries Today', () => {
     expect(mount.textContent).toContain('Next: add the capitals to these countries.')
     expect(mount.textContent).toContain('Add the capitals')
     expect(mount.textContent).not.toContain('Review 1 item')
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="country-learning-handoff"]')?.click())
-    expect(capitalLearningFlowMock).toHaveBeenCalledWith(expect.objectContaining({ subregion: country.subregionId }))
+    const back = mount.querySelector<HTMLButtonElement>('[data-testid="country-learning-stop"]')
+    expect(back?.textContent).toBe('Back to World')
+    if (destination === 'return') {
+      await act(async () => back!.click())
+      expect(capitalLearningFlowMock).not.toHaveBeenCalled()
+      expect(mount.querySelector('[data-today-action="journey"]')?.textContent).toContain('Add the capitals')
+    } else {
+      await act(async () => mount.querySelector<HTMLButtonElement>('[data-testid="country-learning-handoff"]')?.click())
+      expect(capitalLearningFlowMock).toHaveBeenCalledWith(expect.objectContaining({ subregion: country.subregionId }))
+    }
   })
 
   it('keeps Country to Capital continuation inside an out-of-order selected Subregion', async () => {
@@ -2521,6 +2592,7 @@ describe('World Countries Today', () => {
         ? plan({ curriculumRecommendation: null, plannerFocusSubregionId: null })
         : plan({ curriculumRecommendation: continentRecommendation, plannerFocusSubregionId: continentRecommendation.subregionId })
     })
+    markSubregionFlagsLearned(europe.subregionId, Date.now(), activeCountries)
     const europeItemId = 'world-countries:location-to-country:' + europe.id
     const worldHistory = new Map([[europeItemId, [{ itemId: europeItemId, at: 1, ok: true, ms: 100, attemptType: 'review' }]]])
     loadHistoryMock.mockImplementation(async (config?: { countryIds: readonly string[] }) => (
@@ -2539,6 +2611,9 @@ describe('World Countries Today', () => {
       .map(([input]) => input as WorldCountriesTodayPlanInput)
       .find(input => input.activeCountries.length === 2)
     expect(worldInput?.recallSnapshot.history).toBe(worldHistory)
+    expect(worldInput?.establishedCountryIds.flags).toEqual(new Set([europe.id]))
+    expect(worldInput?.establishedReadinessByCountry.get(europe.id)).toBe('NOT_LEARNED')
+    expect(worldInput?.establishedReadinessByCountry.get(africa.id)).toBe('COUNTRIES_AND_CAPITALS_LEARNED')
     expect(worldInput?.recallSnapshot.progress.size).toBe(6)
     expect(worldInput?.recallSnapshot.progress.get(europeItemId)?.proficiency).toBe('developing')
     expect(mount.querySelector('[data-continent-completion-dialog]')?.textContent).toContain('Continue journey → Europe')

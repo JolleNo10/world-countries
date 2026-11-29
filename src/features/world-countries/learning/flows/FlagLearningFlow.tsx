@@ -99,7 +99,7 @@ export function FlagLearningFlow({
   const handoff = completionHandoff && {
     ...completionHandoff,
     onContinue: afterEvidence(completionHandoff.onContinue),
-    onStop: completionHandoff.onStop && afterEvidence(completionHandoff.onStop),
+    onStop: afterEvidence(completionHandoff.onStop),
   }
   const nextWalkthroughLabel = canRecognizeStagedLearningSet(flow) ? 'Select flags' : 'Recall flags'
   const backLabel = flow.finalRecallOrigin ? 'Back to learning'

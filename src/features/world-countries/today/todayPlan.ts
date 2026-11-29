@@ -5,7 +5,7 @@ import { deriveWorldCountriesIntroducedness, type WorldCountriesTargetIntroducti
 import { getSubregionDefinition } from '@/features/world-countries/data/subregions'
 import type { SubregionLearningState } from '@/features/world-countries/learning/subregionLearningState'
 import type { LearningPresentationTrack } from '@/features/world-countries/learning/stagedLearningPlan'
-import { getWorldCountriesEstablishedCountryIds, type WorldCountriesLearningReadiness } from '@/features/world-countries/learning/learningReadiness'
+import type { WorldCountriesEstablishedCountryIds, WorldCountriesLearningReadiness } from '@/features/world-countries/learning/learningReadiness'
 import {
   deriveWorldCountriesReviewSchedule,
   isValidWorldCountriesLocalDate,
@@ -86,7 +86,7 @@ export interface WorldCountriesTodayPlan {
 export interface WorldCountriesTodayPlanInput {
   activeCountries: readonly Country[]
   recallSnapshot: RecallSnapshot
-  flagEstablishedCountryIds?: ReadonlySet<CountryId>
+  establishedCountryIds: WorldCountriesEstablishedCountryIds
   learningStates?: readonly SubregionLearningState[]
   establishedReadinessByCountry: ReadonlyMap<CountryId, WorldCountriesLearningReadiness>
   /** Effective World -> Continent -> Subregion -> Country order. */
@@ -280,13 +280,13 @@ function recommendationForSubregion({
   introductions,
   subregionId,
   establishedReadinessByCountry,
-  flagEstablishedCountryIds,
+  establishedCountryIds,
 }: {
   countriesBySubregion: ReadonlyMap<SubregionId, readonly Country[]>
   introductions: ReadonlyMap<string, WorldCountriesTargetIntroduction>
   subregionId: SubregionId
   establishedReadinessByCountry: ReadonlyMap<CountryId, WorldCountriesLearningReadiness>
-  flagEstablishedCountryIds: ReadonlySet<CountryId>
+  establishedCountryIds: WorldCountriesEstablishedCountryIds
 }): WorldCountriesTodayLearningRecommendation | null {
   const entries = countriesBySubregion.get(subregionId)
   if (!entries?.length) return null
@@ -299,7 +299,7 @@ function recommendationForSubregion({
   const track: LearningPresentationTrack | null = hasUnintroducedCountries || !countriesEstablished
     ? 'countries'
     : !capitalsEstablished ? 'capitals'
-      : entries.every(country => flagEstablishedCountryIds.has(country.id)) ? null : 'flags'
+      : entries.every(country => establishedCountryIds.flags.has(country.id)) ? null : 'flags'
   if (!track) return null
   return {
     track,
@@ -315,7 +315,7 @@ function deriveCurriculumRecommendations({
   introductions,
   subregionIds,
   establishedReadinessByCountry,
-  flagEstablishedCountryIds,
+  establishedCountryIds,
   incompleteCountries,
   preferredJourneyContinent,
 }: {
@@ -323,7 +323,7 @@ function deriveCurriculumRecommendations({
   introductions: ReadonlyMap<string, WorldCountriesTargetIntroduction>
   subregionIds: readonly SubregionId[]
   establishedReadinessByCountry: ReadonlyMap<CountryId, WorldCountriesLearningReadiness>
-  flagEstablishedCountryIds: ReadonlySet<CountryId>
+  establishedCountryIds: WorldCountriesEstablishedCountryIds
   incompleteCountries: ReadonlySet<CountryId>
   preferredJourneyContinent?: ContinentId | null
 }): {
@@ -335,7 +335,7 @@ function deriveCurriculumRecommendations({
   const curriculumRecommendationsBySubregion = new Map(
     subregionIds.map(subregionId => [
       subregionId,
-      recommendationForSubregion({ countriesBySubregion, introductions, subregionId, establishedReadinessByCountry, flagEstablishedCountryIds }),
+      recommendationForSubregion({ countriesBySubregion, introductions, subregionId, establishedReadinessByCountry, establishedCountryIds }),
     ] as const),
   )
   const ordinaryCurriculumRecommendation = subregionIds
@@ -419,8 +419,7 @@ export function buildWorldCountriesTodayPlan(
     subregionIds,
     establishedReadinessByCountry,
     incompleteCountries,
-    flagEstablishedCountryIds: input.flagEstablishedCountryIds
-      ?? getWorldCountriesEstablishedCountryIds(effectiveCountries, input.learningStates ?? [], progressByTarget).flags,
+    establishedCountryIds: input.establishedCountryIds,
     preferredJourneyContinent: input.preferredJourneyContinent,
   })
   const consolidationPressure = deriveConsolidationPressure({

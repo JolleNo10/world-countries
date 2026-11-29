@@ -261,8 +261,6 @@ describe('Guided World Countries home rails', () => {
       countriesEstablished: true,
       capitalsLearned: false,
       capitalsEstablished: false,
-      countryRecallMastered: false,
-      capitalRecallMastered: false,
       coreRecallComplete: false,
     }
     const mount = renderRails({ journey })
@@ -293,8 +291,6 @@ describe('Guided World Countries home rails', () => {
       countriesEstablished: false,
       capitalsLearned: false,
       capitalsEstablished: false,
-      countryRecallMastered: false,
-      capitalRecallMastered: false,
       coreRecallComplete: false,
     }
     const mount = renderRails({
@@ -338,8 +334,6 @@ describe('Guided World Countries home rails', () => {
       countriesEstablished: true,
       capitalsLearned: true,
       capitalsEstablished: true,
-      countryRecallMastered: false,
-      capitalRecallMastered: false,
       coreRecallComplete: false,
     }
     const onLaunchLearning = vi.fn()
@@ -374,8 +368,6 @@ describe('Guided World Countries home rails', () => {
       countriesEstablished: true,
       capitalsLearned: false,
       capitalsEstablished: false,
-      countryRecallMastered: false,
-      capitalRecallMastered: false,
       coreRecallComplete: false,
     }
 

@@ -8,7 +8,7 @@ import { getWorldMetadata } from '@/features/world-countries/geography/worldMeta
 import { getAllSubregionLearningStates, useWorldCountriesSubregionLearningRevision } from '@/features/world-countries/learning/subregionLearningStore'
 import { useWorldCountriesGeographyRevision } from '@/features/world-countries/geography/geographyRefresh'
 import { deriveCountryProgress, deriveRecallSnapshot, type RecallProgressConfig } from '@/features/world-countries/learning/recallProgress'
-import { deriveWorldCountriesLearningReadinessFromTracks, getWorldCountriesEstablishedCountryIds, isWorldCountriesLearningComplete } from '@/features/world-countries/learning/learningReadiness'
+import { deriveWorldCountriesReadinessByCountryFromEstablishment, getWorldCountriesEstablishedCountryIds, isWorldCountriesLearningComplete } from '@/features/world-countries/learning/learningReadiness'
 import { loadRecallHistory, type RecallHistory } from '@/features/world-countries/learning/recallHistory'
 import { CURRICULUM_RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
 import { deriveWorldCountriesScopeProgress } from '@/features/world-countries/learning/scopeProgress'
@@ -113,10 +113,10 @@ export function useTodayScopeData({
     () => getWorldCountriesEstablishedCountryIds(scopedCountries, learningStates, recallProgress ?? new Map()),
     [learningStates, recallProgress, scopedCountries],
   )
-  const learningReadinessByCountry = useMemo(() => new Map(scopedCountries.map(({ id }) => [
-    id,
-    deriveWorldCountriesLearningReadinessFromTracks(establishedCountryIds.countries.has(id), establishedCountryIds.capitals.has(id)),
-  ])), [establishedCountryIds, scopedCountries])
+  const learningReadinessByCountry = useMemo(
+    () => deriveWorldCountriesReadinessByCountryFromEstablishment(scopedCountries, establishedCountryIds),
+    [establishedCountryIds, scopedCountries],
+  )
   const worldJourneyPreference = continent ? null : preferredJourneyContinent
   const plan = useMemo<WorldCountriesTodayPlan | null>(() => {
     if (!recallSnapshot) return null
@@ -125,7 +125,7 @@ export function useTodayScopeData({
       activeCountries: scopedCountries,
       recallSnapshot,
       establishedReadinessByCountry: learningReadinessByCountry,
-      flagEstablishedCountryIds: establishedCountryIds.flags,
+      establishedCountryIds,
       learningStates,
       effectiveCountries: geographicOrder.countries,
       effectiveSubregionIds: geographicOrder.subregionIds,

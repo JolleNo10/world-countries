@@ -7,9 +7,13 @@ semantics. Today owns how the hubs consume those contracts.
 ## Scope and orchestration
 
 World Home and the Continent hub share one scope-data lifecycle that loads
-retained evidence and derives the scope's recall snapshot, plan and Progress. Planning and presentation consume the same derived established Learning Readiness projection.
-A second persisted or globally cached model would need independent
-invalidation and duplicate evidence authority.
+retained evidence and derives the scope's recall snapshot, plan and Progress.
+The planner, Journey presentation and Progress share one independent
+Countries, Capitals and Flags establishment projection over that snapshot
+and its applicable active membership. Combined primary readiness is derived
+from its Countries and Capitals sets and still gates core Review. A second
+persisted or globally cached model would need independent invalidation and
+duplicate evidence authority.
 
 Hub focus and action priority are pure derivatives of scope data and explicit
 learner selection. One discriminated activity surface owns transitions,
@@ -17,8 +21,8 @@ refresh and completion feedback. Child workflows own queues, session
 mechanics and durable evidence or milestone writes. Independent active flags
 would allow conflicting workflows. Obsolete async completions cannot publish
 feedback into another scope. A separate cancellable World-wide Continent
-completion lookup supplies World Journey context unavailable to the current
-Continent snapshot.
+completion lookup uses the same establishment and primary readiness
+projections over its own World evidence snapshot.
 
 A Learning run commits its track, launch purpose, Subregion, Continent and
 ordered Country entries together. Countries, Capitals and Flags share this
@@ -105,10 +109,11 @@ dimensions into readiness would change existing map and mastery semantics.
 
 Durable Learning completion writes first, then Today observes the Learning
 revision and reads the latest recommendation for an optional same-focus
-Country-to-Capital or later Journey handoff. Continuation requires an
-explicit action and there is always a return to the current hub. Learning
-waits for its accepted Final recall writes before invoking either destination.
-If no next Journey exists, return to the current hub. Review and Strengthen
+Country-to-Capital or later Journey handoff. Every handoff supplies both
+an explicit next Learning action and a return to the originating hub.
+Learning waits for accepted Final Recall writes before invoking either
+destination. If no next Journey exists, the completion action returns to
+the hub. Review and Strengthen
 remain distinct choices. Caller-owned Learning outside Today receives no
 fabricated handoff.
 
@@ -119,14 +124,20 @@ to early Flag Learning, so finishing it never launches another dimension
 without the learner choosing to continue. Relearn preserves existing
 completion and returns to the hub.
 
-Primary Region, Continent and World celebrations still follow Countries
-and Capitals. Continent celebration requires every active Country in that
-Continent to have both primary layers established. Core Relearn can
-celebrate again under the existing policy. A World lookup can offer
-next-Continent continuation when the applicable Journey recommendation
-is elsewhere. A remaining local Flag recommendation keeps Journey work
-available after the primary celebration. Flag completion does not replay
-primary celebrations.
+Primary Region, Continent and World celebrations follow Countries and
+Capitals. Today queues a transient World celebration on the first ready
+primary-complete snapshot or when ready primary completion changes from
+incomplete to complete. The World hub displays the event and leaving the
+hub consumes it. Evidence reloads preserve consumption so activity and
+Progress returns, including Flag Learning and Relearn, cannot replay an
+already displayed event.
+
+Continent celebration requires every active Country in that Continent to
+have both primary layers established. Core Relearn can celebrate again
+under the existing policy. A World lookup can offer next-Continent
+continuation when the applicable Journey recommendation is elsewhere.
+A remaining local Flag recommendation keeps Journey work available after
+the primary celebration.
 
 ## Derived Progress
 

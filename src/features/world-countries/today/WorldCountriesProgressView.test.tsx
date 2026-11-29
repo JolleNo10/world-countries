@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { countries, type Continent } from '@/features/world-countries/data/countries'
 import { deriveCountryProgress, deriveRecallSnapshot } from '@/features/world-countries/learning/recallProgress'
 import { deriveWorldCountriesScopeProgress } from '@/features/world-countries/learning/scopeProgress'
-import { createWorldCountriesEstablishedLearningReadinessByCountry, getWorldCountriesEstablishedCountryIds } from '@/features/world-countries/learning/learningReadiness'
+import { deriveWorldCountriesReadinessByCountryFromEstablishment, getWorldCountriesEstablishedCountryIds } from '@/features/world-countries/learning/learningReadiness'
 import { deriveRecallHistory } from '@/features/world-countries/learning/recallHistory'
 import { CURRICULUM_RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
 import { buildWorldCountriesTodayPlan } from './todayPlan'
@@ -36,10 +36,10 @@ function renderProgress(
   const history = deriveRecallHistory(config, attempts.map(attempt => ({ attemptType: 'review' as const, ...attempt })))
   const recallSnapshot = deriveRecallSnapshot(config, history)
   const recallProgress = recallSnapshot.progress
-  const readinessByCountry = createWorldCountriesEstablishedLearningReadinessByCountry(scopeCountries, learningStates, recallProgress)
   const establishedCountryIds = getWorldCountriesEstablishedCountryIds(scopeCountries, learningStates, recallProgress)
+  const readinessByCountry = deriveWorldCountriesReadinessByCountryFromEstablishment(scopeCountries, establishedCountryIds)
   const plan = buildWorldCountriesTodayPlan({
-    activeCountries: scopeCountries, recallSnapshot, establishedReadinessByCountry: readinessByCountry, learningStates,
+    activeCountries: scopeCountries, recallSnapshot, establishedCountryIds, establishedReadinessByCountry: readinessByCountry, learningStates,
   })
   const countryProgressById = new Map(scopeCountries.map(country => [
     country.id, deriveCountryProgress(country.id, recallProgress),

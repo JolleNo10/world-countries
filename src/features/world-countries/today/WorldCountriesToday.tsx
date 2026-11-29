@@ -66,27 +66,20 @@ function createCompletionHandoff({
 }): LearningCompletionHandoff | undefined {
   if (!nextRecommendation || isCurrentLearningRecommendation(run, nextRecommendation)) return undefined
   const nextLabel = getJourneyActionLabel(nextRecommendation)
-  const flagReturn = run.track === 'flags' ? { stopLabel: `Back to ${originatingScopeLabel}`, onStop } : {}
+  const actions = { onContinue, stopLabel: `Back to ${originatingScopeLabel}`, onStop }
   if (regionLearned && nextRecommendation.subregionId !== run.subregionId) {
-    return {
-      description: `Next region: ${nextRecommendation.subregionLabel}`,
-      label: `Start ${nextRecommendation.subregionLabel}`,
-      onContinue,
-      stopLabel: `Back to ${originatingScopeLabel}`,
-      onStop,
-    }
+    return { description: `Next region: ${nextRecommendation.subregionLabel}`, label: `Start ${nextRecommendation.subregionLabel}`, ...actions }
   }
   const isCountryToCapital = run.track === 'countries'
     && nextRecommendation.track === 'capitals'
     && nextRecommendation.subregionId === run.subregionId
-  return isCountryToCapital
-    ? { description: 'Next: add the capitals to these countries.', label: 'Add the capitals', onContinue }
-    : {
-        description: `Next: ${nextLabel.toLowerCase()} in ${nextRecommendation.subregionLabel}.`,
-        label: nextLabel,
-        onContinue,
-        ...flagReturn,
-      }
+  return {
+    description: isCountryToCapital
+      ? 'Next: add the capitals to these countries.'
+      : `Next: ${nextLabel.toLowerCase()} in ${nextRecommendation.subregionLabel}.`,
+    label: nextLabel,
+    ...actions,
+  }
 }
 
 /** Map-centered Today orchestration for derived World Countries review. */
@@ -109,7 +102,6 @@ export function WorldCountriesToday({
 }) {
   const { settings } = useSettings()
   const activeCountries = useCountryPopulation()
-  const [returnedFromFlags, setReturnedFromFlags] = useState(false)
   const [selectedSubregionId, setSelectedSubregionId] = useState<SubregionId | null>(null)
   const [preferredJourneyContinent, setPreferredJourneyContinentState] = useState<ContinentId | null>(getPreferredJourneyContinent)
   const [journeySwitchPrompt, setJourneySwitchPrompt] = useState<{
@@ -137,6 +129,7 @@ export function WorldCountriesToday({
 
   const {
     activity,
+    showWorldCelebration,
     reviewCompletion,
     reviewCompletionDialogOpen,
     refreshing,
@@ -149,7 +142,7 @@ export function WorldCountriesToday({
     exitReview,
     returnFromLearning,
     dismissReviewCompletion,
-  } = useTodayActivity({ continent, scopedCountries, loadEvidence })
+  } = useTodayActivity({ continent, scopedCountries, loadEvidence, evidenceStatus, worldLearningComplete })
   const {
     celebration: continentCompletionCelebration,
     requestContinentCompletionHandoff,
@@ -190,11 +183,12 @@ export function WorldCountriesToday({
     return deriveWorldCountriesJourneyPresentation({
       subregionId: activeSubregionId,
       entries: scopedCountries,
+      establishedCountryIds,
       learningState: learningStates.find(state => state.subregionId === activeSubregionId),
       recallProgress: recallProgress ?? new Map(),
       recommendedTrack: selectedLearningRecommendation?.track ?? null,
     })
-  }, [activeSubregionId, evidenceStatus, learningStates, recallProgress, scopedCountries, selectedLearningRecommendation])
+  }, [activeSubregionId, establishedCountryIds, evidenceStatus, learningStates, recallProgress, scopedCountries, selectedLearningRecommendation])
   const selectedCompletedSubregionId = continent && validSelectedSubregionId && journey?.regionLearned
     ? validSelectedSubregionId
     : null
@@ -270,11 +264,12 @@ export function WorldCountriesToday({
     return deriveWorldCountriesJourneyPresentation({
       subregionId: learningRun.subregionId,
       entries: scopedCountries,
+      establishedCountryIds,
       learningState: learningStates.find(state => state.subregionId === learningRun.subregionId),
       recallProgress: recallProgress ?? new Map(),
       recommendedTrack: null,
     })
-  }, [evidenceStatus, learningRun, learningStates, recallProgress, scopedCountries])
+  }, [establishedCountryIds, evidenceStatus, learningRun, learningStates, recallProgress, scopedCountries])
   /**
    * Whether the completed run's Continent is fully learned. Continent celebration semantics derive
    * from learning completeness, never from the run's Subregion position in the Continent order.
@@ -288,7 +283,6 @@ export function WorldCountriesToday({
     ))
   }, [activeCountries, learningReadinessByCountry, coreLearningRun])
   const finishLearning = () => {
-    setReturnedFromFlags(learningRun?.track === 'flags')
     const nextRecommendation = plan?.curriculumRecommendation
     if (
       coreLearningRun
@@ -605,7 +599,7 @@ export function WorldCountriesToday({
                 ariaLabel={continent ? `${continent} learning map` : 'World Countries learning map'}
               />
             )}
-            feedbackOverlay={worldLearningComplete && !returnedFromFlags ? <LearningMilestoneCelebration level="world" /> : undefined}
+            feedbackOverlay={showWorldCelebration ? <LearningMilestoneCelebration level="world" /> : undefined}
             dock={todayHubActions ? <TodayActionHub {...todayHubActions} disabled={refreshing} focusRequest={hubFocusRequest} /> : undefined}
             dockPlacement="attached"
             className="animate-fade-in"

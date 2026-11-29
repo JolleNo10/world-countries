@@ -132,7 +132,9 @@ describe('Today scope data lifecycle', () => {
     const planner = vi.mocked(buildWorldCountriesTodayPlan)
     await renderScope()
     const initialSnapshot = planner.mock.lastCall![0].recallSnapshot
+    const initialEstablishment = planner.mock.lastCall![0].establishedCountryIds
     const initialReadiness = planner.mock.lastCall![0].establishedReadinessByCountry
+    expect(initialEstablishment).toBe(current.establishedCountryIds)
     expect(initialReadiness).toBe(current.learningReadinessByCountry)
     const initialLearningStates = current.learningStates
     expect(current.plan?.curriculumRecommendation?.continent).toBe('Europe')
@@ -143,6 +145,7 @@ describe('Today scope data lifecycle', () => {
     expect(current.scopeSummaries.map(summary => summary.id)).toEqual(['Asia', 'Europe'])
     expect(current.plan?.curriculumRecommendation?.continent).toBe('Asia')
     expect(current.learningStates).toBe(initialLearningStates)
+    expect(planner.mock.lastCall![0].establishedCountryIds).toBe(initialEstablishment)
     expect(planner.mock.lastCall![0].recallSnapshot).toBe(initialSnapshot)
     expect(current.learningReadinessByCountry).toBe(initialReadiness)
     expect(planner.mock.lastCall![0].establishedReadinessByCountry).toBe(initialReadiness)
@@ -150,6 +153,8 @@ describe('Today scope data lifecycle', () => {
     act(() => { markSubregionCountriesLearned(japan.subregionId, 1, population) })
     const updatedReadiness = current.learningReadinessByCountry
     expect(updatedReadiness).not.toBe(initialReadiness)
+    expect(planner.mock.lastCall![0].establishedCountryIds).toBe(current.establishedCountryIds)
+    expect(current.establishedCountryIds.countries.has(japan.id)).toBe(true)
     expect(updatedReadiness.get(japan.id)).toBe('COUNTRIES_LEARNED')
     expect(updatedReadiness.get(norway.id)).toBe('NOT_LEARNED')
     expect(planner.mock.lastCall![0].establishedReadinessByCountry).toBe(updatedReadiness)

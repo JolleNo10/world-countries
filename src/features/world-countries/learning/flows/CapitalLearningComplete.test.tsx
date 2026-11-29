@@ -63,6 +63,8 @@ describe('CapitalLearningComplete', () => {
           description: 'Next: continue with the guided plan.',
           label: 'Continue with the plan',
           onContinue,
+          stopLabel: 'Back to World',
+          onStop: vi.fn(),
         },
       }))
     })
@@ -159,7 +161,13 @@ describe('CapitalLearningComplete', () => {
             recordCompletion: false,
             completionCelebration: 'subregion',
             regionCompletion: { masteryStatus: 'building' },
-            completionHandoff: { description: 'Continue the Journey', label: 'Continue', onContinue: vi.fn() },
+            completionHandoff: {
+              description: 'Continue the Journey',
+              label: 'Continue',
+              onContinue: vi.fn(),
+              stopLabel: 'Back to World',
+              onStop: vi.fn(),
+            },
             completedRegionAction: { label: 'Drill Balkans', onAction: vi.fn() },
             onDone: vi.fn(),
             onRestart: vi.fn(),
@@ -174,6 +182,7 @@ describe('CapitalLearningComplete', () => {
     expect(mount.textContent).toContain("doesn't change your guided region progress")
     expect(mount.textContent).not.toContain('Region learned')
     expect(mount.textContent).not.toContain('Continue the Journey')
+    expect(mount.querySelector('[data-completion-stop]')).toBeNull()
     expect(mount.querySelector('[data-completion-region-action]')).toBeNull()
   })
 })

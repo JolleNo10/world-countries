@@ -1,6 +1,6 @@
 import type { Country } from '@/features/world-countries/data/countries'
 import type { SubregionId } from '@/features/world-countries/data/subregions'
-import { isWorldCountriesCapitalLayerEstablished, isWorldCountriesCapitalRecallMastered, isWorldCountriesCountryLayerEstablished, isWorldCountriesCountryRecallMastered, isWorldCountriesFlagLayerEstablished } from '@/features/world-countries/learning/learningReadiness'
+import type { WorldCountriesEstablishedCountryIds } from '@/features/world-countries/learning/learningReadiness'
 import { isSubregionCapitalsLearned, isSubregionCountriesLearned, type SubregionLearningState } from '@/features/world-countries/learning/subregionLearningState'
 import { deriveCountryProgress, type RecallProgress } from '@/features/world-countries/learning/recallProgress'
 import { deriveWorldCountriesScopeProgress } from '@/features/world-countries/learning/scopeProgress'
@@ -40,8 +40,6 @@ export interface WorldCountriesJourneyPresentation {
   countriesEstablished: boolean
   capitalsLearned: boolean
   capitalsEstablished: boolean
-  countryRecallMastered: boolean
-  capitalRecallMastered: boolean
   coreRecallComplete: boolean
 }
 
@@ -54,12 +52,14 @@ export function deriveWorldCountriesJourneyPresentation({
   subregionId,
   entries,
   learningState,
+  establishedCountryIds,
   recallProgress,
   recommendedTrack,
 }: {
   subregionId: SubregionId
   entries: readonly Country[]
   learningState?: SubregionLearningState | null
+  establishedCountryIds: WorldCountriesEstablishedCountryIds
   recallProgress: RecallProgress
   recommendedTrack: LearningPresentationTrack | null
 }): WorldCountriesJourneyPresentation {
@@ -68,19 +68,18 @@ export function deriveWorldCountriesJourneyPresentation({
     .map(country => deriveCountryProgress(country.id, recallProgress))
   const countriesLearned = isSubregionCountriesLearned(learningState)
   const capitalsLearned = isSubregionCapitalsLearned(learningState)
-  const countryRecallMastered = isWorldCountriesCountryRecallMastered(entries, subregionId, recallProgress)
-  const capitalRecallMastered = isWorldCountriesCapitalRecallMastered(entries, subregionId, recallProgress)
-  const countriesEstablished = isWorldCountriesCountryLayerEstablished(entries, subregionId, learningState, recallProgress)
-  const capitalsEstablished = isWorldCountriesCapitalLayerEstablished(entries, subregionId, learningState, recallProgress)
+  const countryIds = countryProgress.map(progress => progress.countryId)
+  const establishedFor = (ids: ReadonlySet<Country['id']>) => countryIds.length > 0 && countryIds.every(id => ids.has(id))
+  const countriesEstablished = establishedFor(establishedCountryIds.countries)
+  const capitalsEstablished = establishedFor(establishedCountryIds.capitals)
   const coreRecallComplete = countryProgress.length > 0 && countryProgress.every(progress => progress.complete)
   const hasCountryPractice = countryProgress.some(progress => (progress.skills.get('location-to-country')?.attempts ?? 0) > 0)
   const hasCapitalPractice = countryProgress.some(progress => (progress.skills.get('country-to-capital')?.attempts ?? 0) > 0)
   const regionLearned = countriesEstablished && capitalsEstablished
   const masteryStatus: WorldCountriesJourneyMasteryStatus = coreRecallComplete ? 'mastered' : 'building'
 
-  const flagsEstablished = isWorldCountriesFlagLayerEstablished(entries, subregionId, learningState, recallProgress)
+  const flagsEstablished = establishedFor(establishedCountryIds.flags)
   const curriculumComplete = regionLearned && flagsEstablished
-  const countryIds = countryProgress.map(progress => progress.countryId)
   const scopeProgress = deriveWorldCountriesScopeProgress(
     subregionId,
     countryIds,
@@ -97,7 +96,7 @@ export function deriveWorldCountriesJourneyPresentation({
       countriesLearned,
       countriesEstablished,
       capitalsLearned,
-      capitalRecallMastered,
+      capitalsEstablished,
       flagsEstablished,
     }),
   }))
@@ -118,8 +117,6 @@ export function deriveWorldCountriesJourneyPresentation({
     countriesEstablished,
     capitalsLearned,
     capitalsEstablished,
-    countryRecallMastered,
-    capitalRecallMastered,
     coreRecallComplete,
   }
 }
@@ -134,7 +131,7 @@ export function getJourneyTrackLaunchPurpose(journey: WorldCountriesJourneyPrese
 
 function detailFor(
   stage: WorldCountriesJourneyStageId,
-  state: Pick<WorldCountriesJourneyPresentation, 'countriesLearned' | 'countriesEstablished' | 'capitalsLearned' | 'capitalRecallMastered' | 'flagsEstablished' | 'hasCountryPractice' | 'hasCapitalPractice'>,
+  state: Pick<WorldCountriesJourneyPresentation, 'countriesLearned' | 'countriesEstablished' | 'capitalsLearned' | 'capitalsEstablished' | 'flagsEstablished' | 'hasCountryPractice' | 'hasCapitalPractice'>,
 ): string {
   switch (stage) {
     case 'countries':
@@ -148,7 +145,7 @@ function detailFor(
     case 'capitals':
       return state.capitalsLearned
         ? 'The capitals are learned; recall can keep strengthening.'
-        : state.capitalRecallMastered
+        : state.capitalsEstablished
           ? 'Capital recall is strong enough for the next step.'
         : state.hasCapitalPractice
           ? "You've started recalling the capitals."

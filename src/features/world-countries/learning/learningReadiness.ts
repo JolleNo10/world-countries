@@ -258,6 +258,17 @@ export function getWorldCountriesEstablishedCountryIds(
   return { countries, capitals, flags }
 }
 
+/** Derive primary combined readiness from the scope's independent layer projection. */
+export function deriveWorldCountriesReadinessByCountryFromEstablishment(
+  entries: readonly Pick<Country, 'id'>[],
+  establishedCountryIds: WorldCountriesEstablishedCountryIds,
+): ReadonlyMap<CountryId, WorldCountriesLearningReadiness> {
+  return new Map(entries.map(({ id }) => [
+    id,
+    deriveWorldCountriesLearningReadinessFromTracks(establishedCountryIds.countries.has(id), establishedCountryIds.capitals.has(id)),
+  ]))
+}
+
 /**
  * Derive the stable Learning signal for map presentation. Established-layer
  * fallback is intentionally the same historical evidence used by Today and

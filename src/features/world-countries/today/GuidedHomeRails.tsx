@@ -5,7 +5,7 @@ import { getSubregionDefinition } from '@/features/world-countries/data/subregio
 import type { WorldCountriesScopeProgress } from '@/features/world-countries/learning/scopeProgress'
 import { formatWorldCountriesScopeStatus, type WorldCountriesScopeStatus } from '@/features/world-countries/learning/scopeStatus'
 import { GeographyBreadcrumbs } from '@/features/world-countries/ui/GeographyBreadcrumbs'
-import { WorldCountriesDualRecallBar } from '@/features/world-countries/ui/WorldCountriesDualRecallBar'
+import { WorldCountriesRecallBar } from '@/features/world-countries/ui/WorldCountriesRecallBar'
 import { WorldCountriesPanel } from '@/features/world-countries/ui/WorldCountriesPanel'
 import { getJourneyTrackLaunchPurpose, type WorldCountriesJourneyPresentation, type WorldCountriesJourneyStageId } from './journeyPresentation'
 import type { WorldCountriesTodayReviewOpportunity } from './todayPlan'
@@ -135,7 +135,7 @@ export function GuidedHomeRails({
                   <span>{summary.label}</span>
                   <span className="text-xs tabular-nums text-zinc-500">{formatWorldCountriesScopeStatus(summary.scopeStatus)}</span>
                 </span>
-                <WorldCountriesDualRecallBar
+                <WorldCountriesRecallBar
                   totalCountries={summary.progress.totalCountries}
                   countryCounts={summary.progress.locationToCountryStateCounts}
                   capitalCounts={summary.progress.countryToCapitalStateCounts}
