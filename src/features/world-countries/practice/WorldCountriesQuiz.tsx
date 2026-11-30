@@ -193,15 +193,20 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
     })
   }, [recallRun])
 
+  const neighboursRun = activeRun?.type === 'neighbours' ? activeRun.run : null
   const updateNeighboursSession = useCallback((session: NeighboursQuizSessionState) => {
-    setActiveRun(current => current?.type === 'neighbours' ? { ...current, session } : current)
-  }, [])
+    if (!neighboursRun) return
+    setActiveRun(current => current?.type === 'neighbours' && current.run === neighboursRun
+      ? { ...current, session }
+      : current)
+  }, [neighboursRun])
 
   const advanceNeighbours = useCallback(() => {
-    setActiveRun(current => current?.type === 'neighbours'
+    if (!neighboursRun) return
+    setActiveRun(current => current?.type === 'neighbours' && current.run === neighboursRun
       ? { ...current, session: advanceNeighboursTarget(current.session) }
       : current)
-  }, [])
+  }, [neighboursRun])
 
   useEffect(() => {
     if (phase !== 'session' || activeRun?.session.phase !== 'complete') return

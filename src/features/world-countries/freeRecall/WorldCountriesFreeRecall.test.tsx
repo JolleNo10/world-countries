@@ -230,6 +230,34 @@ describe('World Countries Free Recall workflow', () => {
     expect(mount.textContent).toContain('Oslo')
   })
 
+  it('keeps overlapping Country submissions bound to one pending Capital', async () => {
+    vi.useFakeTimers()
+    const mount = await renderFreeRecall(countries.filter(country => ['NO', 'SE'].includes(country.id)))
+    await openScope(mount, 'countries-capitals')
+    await act(async () => buttonContaining(mount, 'Start Free Recall').click())
+    const input = mount.querySelector<HTMLInputElement>('#world-countries-free-recall-answer')!
+
+    await act(async () => {
+      typeInto(input, 'Norway')
+      const form = mount.querySelector('form')!
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    expect(mount.textContent).toContain('Countries recalled: 1 / 2')
+    expect(mount.querySelector('[data-world-countries-task-cue]')?.textContent).toBe('Name a Country in the selected scope')
+    expect(mount.querySelector('#world-countries-free-recall-results-heading')).toBeNull()
+
+    await act(async () => vi.advanceTimersByTime(500))
+    expect(mount.querySelector('[data-world-countries-task-cue]')?.textContent).toBe('What is the capital of Norway?')
+    await act(async () => {
+      typeInto(input, 'Oslo')
+      mount.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    await act(async () => vi.advanceTimersByTime(500))
+    expect(mount.textContent).toContain('Capitals recalled: 1 / 2')
+    expect(mount.querySelector('[data-world-countries-task-cue]')?.textContent).toBe('Name a Country in the selected scope')
+  })
+
   it('accepts aliases and fuzzy Countries, while leaving the retained Recite record untouched', async () => {
     vi.useFakeTimers()
     const sentinel = '{"version":1,"outcomes":{"countries":{"NO":{"outcome":"recalled","completedAt":1}}}}'

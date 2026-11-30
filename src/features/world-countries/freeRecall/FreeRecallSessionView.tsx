@@ -24,7 +24,6 @@ export function FreeRecallSessionView({ run, onSessionChange, onSessionComplete,
   const inputRef = useRef<HTMLInputElement>(null)
   const sessionRef = useRef(run.session)
   const interactionLockedRef = useRef(false)
-  const pendingAfterFeedbackRef = useRef<'capital' | 'complete' | null>(null)
   sessionRef.current = run.session
   const pendingTarget = run.session.pendingCapitalCountryId ?? ''
   const answerPhase = run.session.phase + ':' + pendingTarget
@@ -35,10 +34,9 @@ export function FreeRecallSessionView({ run, onSessionChange, onSessionComplete,
   }, [answerPhase])
   const clearFeedback = useCallback(() => {
     setFeedback(null)
-    const pendingAction = pendingAfterFeedbackRef.current
-    pendingAfterFeedbackRef.current = null
-    if (pendingAction === 'capital') onSessionChange(beginFreeRecallCapital(sessionRef.current))
-    if (pendingAction === 'complete') onSessionComplete(sessionRef.current)
+    const session = sessionRef.current
+    if (session.phase === 'countries' && session.pendingCapitalCountryId) onSessionChange(beginFreeRecallCapital(session))
+    else if (session.phase === 'complete') onSessionComplete(session)
   }, [onSessionChange, onSessionComplete])
   const { feedbackOverlay, feedbackActive } = useWorldCountriesAnswerFeedback({
     result: feedback,
@@ -71,7 +69,6 @@ export function FreeRecallSessionView({ run, onSessionChange, onSessionComplete,
       const outcome: FreeRecallFeedbackOutcome = match === 'exact' || match === 'fuzzy' ? match : match === 'wrong-kind' ? 'wrong-kind' : 'incorrect'
       if (outcome === 'exact' || outcome === 'fuzzy') {
         const next = submitFreeRecallCapital(session, 'recalled')
-        if (next.state.phase === 'complete') pendingAfterFeedbackRef.current = 'complete'
         onSessionChange(next.state)
         setFeedback(createFeedback(outcome, target.capital, outcome === 'fuzzy' ? 'Correct. The canonical answer is ' + target.capital + '.' : 'Correct. ' + target.capital, submittedAnswer))
       } else {
@@ -108,8 +105,6 @@ export function FreeRecallSessionView({ run, onSessionChange, onSessionComplete,
       interactionLockedRef.current = false
       return
     }
-    if (run.mode === 'countries-capitals') pendingAfterFeedbackRef.current = 'capital'
-    else if (result.state.phase === 'complete') pendingAfterFeedbackRef.current = 'complete'
     onSessionChange(result.state)
     const outcome: FreeRecallFeedbackOutcome = resolution.kind === 'fuzzy' ? 'fuzzy' : 'exact'
     setFeedback(createFeedback(outcome, resolution.country.country, outcome === 'fuzzy' ? 'Correct. The canonical answer is ' + resolution.country.country + '.' : 'Correct. ' + resolution.country.country, submittedAnswer))
