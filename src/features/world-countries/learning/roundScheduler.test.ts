@@ -2,22 +2,22 @@ import { describe, it, expect } from 'vitest'
 import {
   makeRoundConfig, calcInterval, initRoundState, selectNext, recordAnswer, roundProgress,
   type RoundState,
-} from '@/core/scoring/roundScheduler'
+} from './roundScheduler'
 
-const SETTINGS = { fastMs: 1680, sessionUnmasteredShare: 0.5 }
-const FAST = 100  // well under fastMs
+const SETTINGS = { sessionUnmasteredShare: 0.5 }
+const TYPICAL_LATENCY = 100
 const SLOW = 999_999
 const cfg20 = makeRoundConfig(20, SETTINGS)
 
-// Answer `key` correctly & fast until it can't advance further, letting `gap`
+// Answer `key` correctly until it can't advance further, letting `gap`
 // questions pass between each recall (so spacing requirements are met).
-function correctFast(state: RoundState, key: string) {
-  return recordAnswer(state, key, { correct: true, recallMs: FAST, hinted: false }, cfg20)
+function correct(state: RoundState, key: string) {
+  return recordAnswer(state, key, { correct: true, latencyMs: TYPICAL_LATENCY, hinted: false }, cfg20)
 }
 function advanceSeq(state: RoundState, n: number): RoundState {
   // Burn n sequence steps on a throwaway key so spacing accrues for `key`.
   let s = state
-  for (let i = 0; i < n; i++) s = recordAnswer(s, `_pad${i}`, { correct: true, recallMs: FAST, hinted: false }, cfg20)
+  for (let i = 0; i < n; i++) s = recordAnswer(s, `_pad${i}`, { correct: true, latencyMs: TYPICAL_LATENCY, hinted: false }, cfg20)
   return s
 }
 
@@ -37,13 +37,6 @@ describe('makeRoundConfig', () => {
     expect(c.needByLevel[3]).toBeCloseTo(0.4)
     expect(c.needUnseen).toBeCloseTo(3.4)
   })
-  it('uses the explicitly supplied finite fast threshold', () => {
-    expect(makeRoundConfig(20, SETTINGS).fastMs).toBe(1680)
-    const atThreshold = recordAnswer(initRoundState(), 'A', { correct: true, recallMs: 1680, hinted: false }, cfg20)
-    const overThreshold = recordAnswer(initRoundState(), 'A', { correct: true, recallMs: 1681, hinted: false }, cfg20)
-    expect(atThreshold.q.A.masteryLevel).toBe(1)
-    expect(overThreshold.q.A.masteryLevel).toBe(0)
-  })
   it('derives a batch-relative minimum gap (clamped 1..5)', () => {
     expect(makeRoundConfig(10, SETTINGS).minimumGap).toBe(2) // round(1.5)=2
     expect(makeRoundConfig(50, SETTINGS).minimumGap).toBe(5) // round(7.5)=8 → clamp 5
@@ -59,49 +52,49 @@ describe('makeRoundConfig', () => {
 
 describe('recordAnswer mastery progression', () => {
   it('first correct answer reaches level 1', () => {
-    const s = correctFast(initRoundState(), 'A')
+    const s = correct(initRoundState(), 'A')
     expect(s.q['A'].masteryLevel).toBe(1)
     expect(s.seq).toBe(1)
   })
 
-  it('a too-quick repeat does NOT advance to level 2 (needs spacing)', () => {
-    let s = correctFast(initRoundState(), 'A')        // → level 1, targetInterval 5
-    s = correctFast(s, 'A')                            // distance 1 < 5 → no advance
+  it('a too-soon repeat does NOT advance to level 2 (needs spacing)', () => {
+    let s = correct(initRoundState(), 'A')        // → level 1, targetInterval 5
+    s = correct(s, 'A')                            // distance 1 < 5 → no advance
     expect(s.q['A'].masteryLevel).toBe(1)
   })
 
   it('a correct recall after sufficient spacing advances to level 2 (mastered)', () => {
-    let s = correctFast(initRoundState(), 'A')        // level 1 at seq 0
+    let s = correct(initRoundState(), 'A')        // level 1 at seq 0
     s = advanceSeq(s, 5)                               // 5 other questions
-    s = correctFast(s, 'A')                            // distance ≥ 5 → advance
+    s = correct(s, 'A')                            // distance ≥ 5 → advance
     expect(s.q['A'].masteryLevel).toBe(2)
   })
 
-  it('a slow answer does not advance mastery (speed gate)', () => {
-    let s = correctFast(initRoundState(), 'A')        // level 1
+  it('a slow valid answer advances mastery when sufficiently spaced', () => {
+    let s = correct(initRoundState(), 'A')        // level 1
     s = advanceSeq(s, 5)
-    s = recordAnswer(s, 'A', { correct: true, recallMs: SLOW, hinted: false }, cfg20)
-    expect(s.q['A'].masteryLevel).toBe(1)
+    s = recordAnswer(s, 'A', { correct: true, latencyMs: SLOW, hinted: false }, cfg20)
+    expect(s.q['A'].masteryLevel).toBe(2)
   })
 
   it('a hinted answer does not advance mastery', () => {
-    let s = recordAnswer(initRoundState(), 'A', { correct: true, recallMs: FAST, hinted: true }, cfg20)
+    let s = recordAnswer(initRoundState(), 'A', { correct: true, latencyMs: TYPICAL_LATENCY, hinted: true }, cfg20)
     expect(s.q['A'].masteryLevel).toBe(0)
   })
 
   it('a wrong answer regresses one level and shortens the interval', () => {
-    let s = correctFast(initRoundState(), 'A')        // level 1, interval 5
+    let s = correct(initRoundState(), 'A')        // level 1, interval 5
     s = advanceSeq(s, 5)
-    s = correctFast(s, 'A')                            // level 2, interval 15
-    s = recordAnswer(s, 'A', { correct: false, recallMs: FAST, hinted: false }, cfg20)
+    s = correct(s, 'A')                            // level 2, interval 15
+    s = recordAnswer(s, 'A', { correct: false, latencyMs: TYPICAL_LATENCY, hinted: false }, cfg20)
     expect(s.q['A'].masteryLevel).toBe(1)
     expect(s.q['A'].targetInterval).toBe(8) // round(15 * 0.5)
     expect(s.q['A'].consecutiveCorrect).toBe(0)
   })
 
   it('caps mastery at level 3 (confirmed)', () => {
-    let s = correctFast(initRoundState(), 'A')
-    for (let i = 0; i < 5; i++) { s = advanceSeq(s, 40); s = correctFast(s, 'A') }
+    let s = correct(initRoundState(), 'A')
+    for (let i = 0; i < 5; i++) { s = advanceSeq(s, 40); s = correct(s, 'A') }
     expect(s.q['A'].masteryLevel).toBe(3)
   })
 })
@@ -109,7 +102,7 @@ describe('recordAnswer mastery progression', () => {
 describe('selectNext', () => {
   it('returns the only key for a single-item batch', () => {
     const cfg = makeRoundConfig(1, SETTINGS)
-    const s = recordAnswer(initRoundState(), 'A', { correct: true, recallMs: FAST, hinted: false }, cfg)
+    const s = recordAnswer(initRoundState(), 'A', { correct: true, latencyMs: TYPICAL_LATENCY, hinted: false }, cfg)
     expect(selectNext(s, ['A'], cfg)).toBe('A')
   })
 
@@ -120,7 +113,7 @@ describe('selectNext', () => {
     for (let i = 0; i < 300; i++) {
       const k = selectNext(s, keys, cfg20)
       expect(k).not.toBe(prev) // minimumGap ≥ 1 forbids immediate repeat
-      s = recordAnswer(s, k, { correct: true, recallMs: FAST, hinted: false }, cfg20)
+      s = recordAnswer(s, k, { correct: true, latencyMs: TYPICAL_LATENCY, hinted: false }, cfg20)
       prev = k
     }
   })
@@ -130,7 +123,7 @@ describe('selectNext', () => {
     const cfg = makeRoundConfig(keys.length, SETTINGS)
     let s = initRoundState()
     const first = selectNext(s, keys, cfg, () => 0)
-    s = recordAnswer(s, first, { correct: false, recallMs: FAST, hinted: false }, cfg)
+    s = recordAnswer(s, first, { correct: false, latencyMs: TYPICAL_LATENCY, hinted: false }, cfg)
 
     expect(selectNext(s, keys, cfg, () => 0.1)).not.toBe(first)
   })
@@ -140,7 +133,7 @@ describe('selectNext', () => {
     const cfg = makeRoundConfig(keys.length, SETTINGS)
     let s = initRoundState()
     const first = selectNext(s, keys, cfg, () => 0)
-    s = recordAnswer(s, first, { correct: false, recallMs: FAST, hinted: false }, cfg)
+    s = recordAnswer(s, first, { correct: false, latencyMs: TYPICAL_LATENCY, hinted: false }, cfg)
 
     expect(selectNext(s, keys, cfg, () => 0)).not.toBe(first)
   })
@@ -157,7 +150,7 @@ describe('selectNext', () => {
       while (seen.size < keys.length && draws < 200) {
         const k = selectNext(s, keys, cfg)
         seen.add(k)
-        s = recordAnswer(s, k, { correct: true, recallMs: FAST, hinted: false }, cfg)
+        s = recordAnswer(s, k, { correct: true, latencyMs: TYPICAL_LATENCY, hinted: false }, cfg)
         draws++
       }
       totalDraws += draws
@@ -169,10 +162,10 @@ describe('selectNext', () => {
 describe('roundProgress', () => {
   it('reports continuous mastery and per-level counts', () => {
     let s = initRoundState()
-    s = correctFast(s, 'A')            // level 1
-    s = advanceSeq(s, 5); s = correctFast(s, 'A') // level 2
+    s = correct(s, 'A')            // level 1
+    s = advanceSeq(s, 5); s = correct(s, 'A') // level 2
     // B stays unseen (level 0)
-    const p = roundProgress(s, ['A', 'B'], cfg20)
+    const p = roundProgress(s, ['A', 'B'])
     expect(p.levelOf('A')).toBe(2)
     expect(p.masteredSet.has('A')).toBe(true)
     expect(p.mastered).toBe(1)
@@ -181,14 +174,14 @@ describe('roundProgress', () => {
     expect(p.pct).toBeCloseTo(0.5) // (1 + 0) / 2
   })
 
-  it('all=true once every question is mastered', () => {
+  it('all=true once every question reaches the level-2 target', () => {
     let s = initRoundState()
     for (const k of ['A', 'B']) {
-      s = correctFast(s, k)
+      s = correct(s, k)
       s = advanceSeq(s, 5)
-      s = correctFast(s, k)
+      s = correct(s, k)
     }
-    const p = roundProgress(s, ['A', 'B'], cfg20)
+    const p = roundProgress(s, ['A', 'B'])
     expect(p.all).toBe(true)
   })
 })

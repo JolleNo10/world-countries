@@ -12,7 +12,7 @@ describe('learning practice progress', () => {
     let session = createSchedulerLearningSession(['A'], settings, () => 0)
     session = submitSchedulerLearningAnswer(session, { correct: true, latencyMs: 999_999 }, settings, () => 0).session
 
-    expect(deriveLearningPracticeProgress(session, settings)).toEqual({
+    expect(deriveLearningPracticeProgress(session)).toEqual({
       pct: 0.5,
       atTarget: 0,
       total: 1,
@@ -22,11 +22,11 @@ describe('learning practice progress', () => {
   it('reflects scheduler regression after an incorrect answer', () => {
     let session = createSchedulerLearningSession(['A'], settings, () => 0)
     session = submitSchedulerLearningAnswer(session, { correct: true, latencyMs: 999_999 }, settings, () => 0).session
-    expect(deriveLearningPracticeProgress(session, settings)?.pct).toBe(0.5)
+    expect(deriveLearningPracticeProgress(session)?.pct).toBe(0.5)
 
     session = submitSchedulerLearningAnswer(session, { correct: false, latencyMs: 10 }, settings, () => 0).session
 
-    expect(deriveLearningPracticeProgress(session, settings)).toEqual({
+    expect(deriveLearningPracticeProgress(session)).toEqual({
       pct: 0,
       atTarget: 0,
       total: 1,
@@ -36,16 +36,16 @@ describe('learning practice progress', () => {
   it('does not increase when a correct recall is too soon to advance spacing', () => {
     let session = createSchedulerLearningSession(['A'], settings, () => 0)
     session = submitSchedulerLearningAnswer(session, { correct: true, latencyMs: 999_999 }, settings, () => 0).session
-    const before = deriveLearningPracticeProgress(session, settings)
+    const before = deriveLearningPracticeProgress(session)
 
     session = submitSchedulerLearningAnswer(session, { correct: true, latencyMs: 10 }, settings, () => 0).session
 
-    expect(deriveLearningPracticeProgress(session, settings)).toEqual(before)
+    expect(deriveLearningPracticeProgress(session)).toEqual(before)
   })
 
   it('does not create a progress model for an empty scope', () => {
     const session = createSchedulerLearningSession([], settings)
 
-    expect(deriveLearningPracticeProgress(session, settings)).toBeNull()
+    expect(deriveLearningPracticeProgress(session)).toBeNull()
   })
 })

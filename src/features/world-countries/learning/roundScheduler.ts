@@ -1,13 +1,30 @@
-import {
-  MASTERY_MAX_LEVEL, MASTERED_LEVEL,
-  ROUND_NEED_BASE, ROUND_NEED_UNSEEN,
-  ROUND_INTERVAL_FACTORS, ROUND_INTERVAL_MIN, ROUND_INTERVAL_MAX,
-  ROUND_MIN_GAP_FACTOR, ROUND_MIN_GAP_MIN, ROUND_MIN_GAP_MAX,
-  ROUND_INCORRECT_INTERVAL_FACTOR,
-} from '@/core/scoring/scoring'
+// Temporary World Countries Learning scheduler and its batch-relative defaults.
 
-// Within-session question scheduler. It consumes effective configuration from
-// its caller and keeps round state transient; it does not own feature policy.
+// Graded mastery: 0 unlearned, 1 learning, 2 mastered, 3 confirmed.
+export const MASTERY_MAX_LEVEL = 3
+export const MASTERED_LEVEL = 2 // level at/above which a question counts as mastered
+
+// Need weight by mastery level at the baseline unmastered-focus setting (0.5).
+// A deliberately moderate advantage (not 10:1) so the last unmastered item isn't
+// hammered. Scaled by the user's "unmastered focus" setting in makeRoundConfig.
+export const ROUND_NEED_BASE: [number, number, number, number] = [2.0, 1.5, 1.0, 0.7]
+export const ROUND_NEED_UNSEEN = 2.2 // an unseen (timesSeen 0) question's need weight at baseline
+
+// Target review interval per mastery level, as a fraction of batch size. Doubles
+// as the spacing (in questions) required to advance out of that level.
+export const ROUND_INTERVAL_FACTORS = [0.0, 0.25, 0.75, 1.5]
+export const ROUND_INTERVAL_MIN = 2
+export const ROUND_INTERVAL_MAX = 75
+
+// Hard anti-repeat window as a fraction of batch size (clamped 1..5).
+export const ROUND_MIN_GAP_FACTOR = 0.15
+export const ROUND_MIN_GAP_MIN = 1
+export const ROUND_MIN_GAP_MAX = 5
+
+// A wrong answer halves the question's target interval (floored at the minimum).
+export const ROUND_INCORRECT_INTERVAL_FACTOR = 0.5
+
+// Pure within-session question scheduling for temporary Learning acquisition.
 //
 // Design: constrained weighted randomness. Each question gets a selection weight
 // = need × spacing × balance, then we sample from that distribution:
@@ -16,8 +33,8 @@ import {
 //                to full once ~its target interval has passed. Plus a hard
 //                anti-repeat gap that zeroes anything shown too recently.
 //   • balance — a gentle sqrt boost for under-shown questions (weaker than spacing).
-// Mastery is graded 0..3 and only advances on a *spaced* correct recall (and, per
-// the app's convention, one that's also fast enough and un-hinted).
+// Mastery is graded 0..3 and advances on a spaced, correct, un-hinted recall
+// with valid measured latency.
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 
@@ -30,12 +47,9 @@ export interface RoundConfig {
   intervalMax: number
   minimumGap: number
   incorrectIntervalFactor: number
-  masteredLevel: number
-  fastMs: number // caller-supplied effective answer-latency threshold
 }
 
 export interface RoundSettings {
-  fastMs: number // caller-supplied effective answer-latency threshold
   sessionUnmasteredShare: number // 0..1 "unmastered focus"; 0.5 = spec baseline
 }
 
@@ -45,7 +59,6 @@ export interface RoundSettings {
 export function makeRoundConfig(
   batchSize: number,
   settings: RoundSettings,
-  overrides: Partial<RoundConfig> = {},
 ): RoundConfig {
   const scale = settings.sessionUnmasteredShare / 0.5 // 0..2, 1 at the 0.5 baseline
   const lift = (base: number) => Math.max(0.1, 1 + (base - 1) * scale)
@@ -58,9 +71,6 @@ export function makeRoundConfig(
     intervalMax: ROUND_INTERVAL_MAX,
     minimumGap: clamp(Math.round(batchSize * ROUND_MIN_GAP_FACTOR), ROUND_MIN_GAP_MIN, ROUND_MIN_GAP_MAX),
     incorrectIntervalFactor: ROUND_INCORRECT_INTERVAL_FACTOR,
-    masteredLevel: MASTERED_LEVEL,
-    fastMs: settings.fastMs,
-    ...overrides,
   }
 }
 
@@ -165,14 +175,13 @@ export function selectNext(
 
 export interface AnswerInput {
   correct: boolean
-  recallMs: number // measured answer latency supplied by the caller
+  latencyMs: number // measured answer latency; NaN is invalid
   hinted: boolean
 }
 
-// Fold one answer into the round state (pure): bumps the sequence counter and
-// updates the question's mastery/spacing. A correct answer only advances mastery
-// when it is fast enough, un-hinted, and sufficiently spaced from the previous
-// advancing recall; a wrong answer regresses one level and shortens the interval.
+// Fold one answer into round state (pure): bump sequence and update mastery/spacing.
+// Correct answers advance when latency is valid, the answer is un-hinted, and it is
+// sufficiently spaced. Wrong answers regress one level and shorten the interval.
 export function recordAnswer(
   state: RoundState,
   key: string,
@@ -189,10 +198,10 @@ export function recordAnswer(
   if (ans.correct) {
     q.correctCount += 1
     q.consecutiveCorrect += 1
-    const fastEnough = ans.recallMs <= cfg.fastMs
+    const validLatency = !Number.isNaN(ans.latencyMs)
     const required = q.targetInterval || 0 // level-0 target 0 → first correct always spaced enough
     const spacedEnough = prevSuccess === null || (seq - prevSuccess) >= required
-    if (fastEnough && !ans.hinted && spacedEnough && q.masteryLevel < MASTERY_MAX_LEVEL) {
+    if (validLatency && !ans.hinted && spacedEnough && q.masteryLevel < MASTERY_MAX_LEVEL) {
       q.masteryLevel += 1
       q.targetInterval = calcInterval(q.masteryLevel, cfg)
       q.lastSuccessfulRecallSequence = seq
@@ -211,7 +220,7 @@ export function recordAnswer(
 
 export interface RoundProgress {
   pct: number            // continuous 0..1 (level 0→0, 1→0.5, ≥2→1)
-  mastered: number       // count at/above masteredLevel
+  mastered: number       // count at/above the fixed level-2 target
   total: number
   all: boolean           // every question mastered
   byLevel: [number, number, number, number]
@@ -219,7 +228,7 @@ export interface RoundProgress {
   levelOf: (key: string) => number
 }
 
-export function roundProgress(state: RoundState, keys: string[], cfg: RoundConfig): RoundProgress {
+export function roundProgress(state: RoundState, keys: string[]): RoundProgress {
   const byLevel: [number, number, number, number] = [0, 0, 0, 0]
   const masteredSet = new Set<string>()
   let sum = 0
@@ -227,8 +236,8 @@ export function roundProgress(state: RoundState, keys: string[], cfg: RoundConfi
   for (const k of keys) {
     const lvl = state.q[k]?.masteryLevel ?? 0
     byLevel[lvl] += 1
-    sum += lvl >= 2 ? 1 : lvl === 1 ? 0.5 : 0
-    if (lvl >= cfg.masteredLevel) { mastered += 1; masteredSet.add(k) }
+    sum += lvl >= MASTERED_LEVEL ? 1 : lvl === 1 ? 0.5 : 0
+    if (lvl >= MASTERED_LEVEL) { mastered += 1; masteredSet.add(k) }
   }
   const total = keys.length
   return {

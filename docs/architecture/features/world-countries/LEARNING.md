@@ -200,11 +200,19 @@ draft can override the rail/map preview, but session scope and restart use
 committed run order.
 
 Every temporary recognition, typed Recall or Mix scope starts a fresh
-scheduler session through the shared round scheduler. Learning passes actual
-latency and a non-limiting acquisition threshold. `sessionUnmasteredShare`
-is active. Sharing the legacy application latency factor would transfer
-acquisition timing policy away from the feature. Temporary stages never write
-evidence or milestones and are not persisted.
+scheduler session through the feature-owned round scheduler. Acquisition
+advances on correctness, spacing and hint eligibility, not answer speed. The
+scheduler receives measured latency only to preserve invalid-latency handling;
+it has no configurable speed threshold. `sessionUnmasteredShare` controls the
+batch-relative need weights. Temporary stages never write evidence or
+milestones and are not persisted.
+
+The inherited generic core scoring boundary was retired because World Countries
+was its only production consumer and the temporary scheduler implements this
+feature's acquisition policy. Its configurable speed requirement was also
+retired: Learning had supplied an infinite threshold solely to disable it.
+Durable mastery and review scheduling remain separate feature-owned projections
+of retained evidence; no generic spaced-repetition replacement is introduced.
 
 Whole-scope ordered Final recall requires a clean pass with repair. Each
 session assigns a transient sequence to its prompt occurrences. Every
@@ -258,6 +266,7 @@ invalidates its pending navigation.
 - `src/features/world-countries/learning/countryStatusMap.ts`
 - `src/features/world-countries/learning/stagedLearningPlan.ts`
 - `src/features/world-countries/learning/stagedLearningFlow.ts`
+- `src/features/world-countries/learning/roundScheduler.ts`
 - `src/features/world-countries/learning/schedulerLearningSession.ts`
 - `src/features/world-countries/learning/orderedRecallSession.ts`
 - `src/features/world-countries/learning/finalRecallEvidence.ts`

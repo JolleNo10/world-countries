@@ -46,7 +46,7 @@ the three integration seams defined in [SYSTEM.md](../SYSTEM.md).
 | --- | --- |
 | `data/` | Canonical geography, classification, flag references, Capital answers and land-border graph |
 | `geography/` | Active-population policy, effective order, scope and semantic authoring |
-| `learning/` | Recall identity, matching, evidence, progress, review spacing, readiness and reusable session mechanics |
+| `learning/` | Recall identity, matching, evidence, progress, review spacing, readiness, temporary scheduling and reusable session mechanics |
 | `learning/flows/` | Guided Country, Capital and Flag Learning, staged presentation and completion |
 | `today/` | Guided hub planning, scope data, active workflows, completion and Journey |
 | `drill/` | Shared Geography/proficiency setup, recorded Drill and setup order editing |

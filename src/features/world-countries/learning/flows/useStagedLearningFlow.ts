@@ -129,7 +129,7 @@ export function useStagedLearningFlow({
   const activeSchedulerSession = flow.phase === 'recognition-practice' ? flow.recognition
     : flow.phase === 'practice' || flow.phase === 'combined-practice' ? flow.practice
       : null
-  const practiceProgress = activeSchedulerSession ? deriveLearningPracticeProgress(activeSchedulerSession, flow.schedulerSettings) : null
+  const practiceProgress = activeSchedulerSession ? deriveLearningPracticeProgress(activeSchedulerSession) : null
 
   // Reject callbacks from an earlier phase, prompt, or run even before React re-renders.
   useLayoutEffect(() => {

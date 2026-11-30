@@ -3,7 +3,7 @@
 ## Agent loading
 
 Load this document before modifying `src/core/`, extracting behavior from a
-feature, or changing a shared learning, mnemonic, scoring, storage, or UI
+feature, or changing a shared learning, mnemonic, storage, or UI
 contract. Also load:
 
 - [PERSISTENCE.md](PERSISTENCE.md) for persisted evidence, IndexedDB, storage
@@ -36,12 +36,9 @@ World Countries.
   persistence access, single-target and Blob URL hooks, and transport encoding,
   parsing, and decoding. Feature adapters own namespace validation and actual
   import/export orchestration, including feature metadata and backup envelopes.
-- `scoring/` supplies the within-session round scheduler and its active
-  batch-relative configuration defaults. Feature callers provide effective
-  latency thresholds and retain their own learning policy.
 - `shuffleItems.ts` owns domain-neutral Fisher-Yates shuffling for an immutable
   copy. Learning, Drill, Practice, and Quiz share it; separate implementations
-  in scoring and feature code were retired because these workflows need the same
+  in feature code were retired because these workflows need the same
   ordering primitive.
 - `core/persistence/` provides the shared IndexedDB connection, schema, and
   transaction primitives in `database.ts`, and atomic multi-store replacement
@@ -76,15 +73,12 @@ World Countries.
   evidence contracts and persistence. Retaining generic mastery and scheduling
   algorithms was rejected because they have no demonstrated production consumer
   and create competing learning semantics.
-- The within-session scheduler in `scoring/` consumes effective configuration
-  from its caller, including the latency threshold. Each feature owns its
-  scheduling policy and supplies that threshold; core does not derive it from
-  application preferences. Feature-specific eligibility, batching, and completion
-  rules stay in the feature caller.
-- No generic spaced-repetition abstraction is added to `scoring/` until a
-  concrete cross-feature contract exists. World Countries derives its review
-  spacing from retained raw attempts inside the feature on purpose; one
-  feature needing an interval ladder is not a shared contract.
+- World Countries owns its temporary Learning round scheduler as well as its
+  durable proficiency and review policies. No generic spaced-repetition
+  abstraction is added to core: the feature derives durable review spacing from
+  retained attempts, and its temporary acquisition algorithm has no second
+  production consumer. Keeping that scheduler feature-local avoids a generic
+  scoring boundary without a demonstrated shared contract.
 - A reusable UI component accepts data and callbacks. It must not import a
   feature store or encode workflow policy.
 - `safeSet`/`safeRemove` make localStorage failure non-fatal. User-authored
@@ -97,7 +91,6 @@ Unless stated otherwise, arrows mean dependency:
 flowchart TD
     Feature["Feature semantics and adapters"] --> Learning["core/learning"]
     Feature --> Mnemonics["core/mnemonics"]
-    Feature --> Scoring["core/scoring"]
     Feature --> UI["core/ui"]
     Learning --> Database["core/persistence/database"]
     Mnemonics --> Database
@@ -123,7 +116,6 @@ dependency and identity rules.
 - `src/core/mnemonics/index.ts`
 - `src/core/shuffleItems.ts`
 - `src/core/mnemonics/types.ts`
-- `src/core/scoring/roundScheduler.ts`
 - `src/core/persistence/database.ts`
 - `src/core/persistence/restoreStore.ts`
 - `src/core/mnemonics/mnemonicStore.ts`

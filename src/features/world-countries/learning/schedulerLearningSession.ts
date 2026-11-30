@@ -5,7 +5,7 @@ import {
   roundProgress,
   selectNext,
   type RoundState,
-} from '@/core/scoring/roundScheduler'
+} from './roundScheduler'
 
 export interface LearningSchedulerSettings {
   sessionUnmasteredShare: number
@@ -30,11 +30,8 @@ export interface SchedulerLearningResult {
   readyNow: boolean
 }
 
-const NON_LIMITING_FAST_MS = Number.POSITIVE_INFINITY
-
 function createSchedulerConfig(keys: readonly string[], settings: LearningSchedulerSettings) {
   return makeRoundConfig(keys.length, {
-    fastMs: NON_LIMITING_FAST_MS,
     sessionUnmasteredShare: settings.sessionUnmasteredShare,
   })
 }
@@ -67,10 +64,10 @@ export function submitSchedulerLearningAnswer(
   const config = createSchedulerConfig(session.keys, settings)
   const round = recordAnswer(session.round, session.currentKey, {
     correct: answer.correct,
-    recallMs: Math.max(0, answer.latencyMs),
+    latencyMs: Math.max(0, answer.latencyMs),
     hinted: answer.hinted ?? false,
   }, config)
-  const ready = roundProgress(round, [...session.keys], config).all
+  const ready = roundProgress(round, [...session.keys]).all
   const currentKey = ready ? null : selectNext(round, [...session.keys], config, random)
   return {
     session: { ...session, round, currentKey, ready },
@@ -93,13 +90,6 @@ export function resumeSchedulerLearningSession(
   }
 }
 
-export function schedulerLearningProgress(
-  session: SchedulerLearningSession,
-  settings: LearningSchedulerSettings,
-) {
-  return roundProgress(
-    session.round,
-    [...session.keys],
-    createSchedulerConfig(session.keys, settings),
-  )
+export function schedulerLearningProgress(session: SchedulerLearningSession) {
+  return roundProgress(session.round, [...session.keys])
 }

@@ -36,7 +36,7 @@ World Countries is the sole product feature. Direct composition supports its fea
 
 - `src/app/` owns composition, application chrome, global settings, page layout,
   and overlays.
-- `src/core/` owns domain-neutral learning, mnemonics, scoring, storage helpers,
+- `src/core/` owns domain-neutral learning, mnemonics, storage helpers,
   and reusable UI.
 - `src/features/` owns product-domain data, rules, workflows, and feature-local
   persistence adapters.
