@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 
-import { afterEach, describe, expect, it } from 'vitest'
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { getMnemonicsOrThrow } from '@/core/mnemonics'
+import { getDb, MNEMONIC_STORE, txDone } from '@/core/persistence/database'
 import type { Country } from '@/features/world-countries/data/countries'
 import {
   countryCapitalMnemonicId,
@@ -9,7 +12,6 @@ import {
 } from './geographyMnemonicIds'
 import {
   exportGeographyMnemonics,
-  getCountryCapitalMnemonic,
   getSubregionCountryIds,
   importGeographyMnemonics,
   isSubregionMnemonicStale,
@@ -18,6 +20,13 @@ import { getSubregionMetadata } from '@/features/world-countries/geography/subre
 import { setSubregionCountryOrder } from '@/features/world-countries/geography/subregionMetadataStore'
 import { getContinentMetadata } from '@/features/world-countries/geography/continentMetadataStore'
 import { getWorldMetadata, setWorldContinentOrder } from '@/features/world-countries/geography/worldMetadataStore'
+
+beforeEach(async () => {
+  const db = await getDb()
+  const tx = db.transaction(MNEMONIC_STORE, 'readwrite')
+  tx.objectStore(MNEMONIC_STORE).clear()
+  await txDone(tx)
+})
 
 afterEach(() => localStorage.clear())
 
@@ -55,6 +64,23 @@ describe('Geography mnemonic adapters', () => {
       version: 1,
       mnemonics: [{ targetId: 'geo:subregion:europe:northern-europe', text: 'missing metadata', imageDataUrl: null }],
     }))).rejects.toThrow()
+    await expect(getMnemonicsOrThrow()).resolves.toEqual([])
+  })
+
+  it('imports a valid version-1 mnemonic entry into persistence', async () => {
+    const count = await importGeographyMnemonics(JSON.stringify({
+      version: 1,
+      mnemonics: [{ targetId: 'geo:country-capital:NO', text: 'Oslo mnemonic', imageDataUrl: null }],
+    }))
+
+    expect(count).toBe(1)
+    const mnemonics = await getMnemonicsOrThrow()
+    expect(mnemonics).toHaveLength(1)
+    expect(mnemonics[0]).toMatchObject({
+      targetId: 'geo:country-capital:NO',
+      text: 'Oslo mnemonic',
+      image: null,
+    })
   })
 
   it('skips empty Geography mnemonic entries', async () => {
@@ -64,7 +90,7 @@ describe('Geography mnemonic adapters', () => {
     }))
 
     expect(count).toBe(0)
-    expect(await getCountryCapitalMnemonic('NO')).toBeNull()
+    await expect(getMnemonicsOrThrow()).resolves.toEqual([])
   })
 
   it('imports v2 metadata and accepts historic non-member country IDs', async () => {
@@ -152,7 +178,7 @@ describe('Geography mnemonic adapters', () => {
       subregions: [],
       continents: [{ continentId: 'not-a-continent', subregionOrder: [], updatedAt: 1 }],
     }))).rejects.toThrow()
-    expect(await getCountryCapitalMnemonic('NO')).toBeNull()
+    await expect(getMnemonicsOrThrow()).resolves.toEqual([])
     expect(getContinentMetadata('Europe')).toBeNull()
   })
 
@@ -163,7 +189,7 @@ describe('Geography mnemonic adapters', () => {
       mnemonics: [{ targetId: 'geo:country-capital:NO', text: 'kept', imageDataUrl: null }],
       subregions: [{ subregionId: 'not-a-subregion', countryOrder: [], updatedAt: 1 }],
     }))).rejects.toThrow()
-    expect(await getCountryCapitalMnemonic('NO')).toBeNull()
+    await expect(getMnemonicsOrThrow()).resolves.toEqual([])
     expect(getSubregionMetadata('northern-europe')).toBeNull()
   })
 })
