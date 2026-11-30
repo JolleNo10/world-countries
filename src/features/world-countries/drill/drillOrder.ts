@@ -1,3 +1,4 @@
+import { shuffleItems } from '@/core/shuffleItems'
 import type { CountryId } from '@/features/world-countries/data/countries'
 
 export type WorldCountriesDrillOrder = 'ordered' | 'random'
@@ -23,11 +24,5 @@ export function createDrillCountryOrder(
   const uniqueIds = [...new Set(countryIds)]
   if (order === 'ordered') return uniqueIds
 
-  const shuffled = [...uniqueIds]
-  for (let index = shuffled.length - 1; index > 0; index -= 1) {
-    const value = Math.max(0, Math.min(0.999999999, random()))
-    const swapWith = Math.floor(value * (index + 1))
-    ;[shuffled[index], shuffled[swapWith]] = [shuffled[swapWith], shuffled[index]]
-  }
-  return shuffled
+  return shuffleItems(uniqueIds, random)
 }

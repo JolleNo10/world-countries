@@ -4,7 +4,7 @@ import { createRecallSession, type RecallSessionState } from '@/features/world-c
 import { summarizeRecallAnswers, type RecallResultSummary } from '@/features/world-countries/learning/recallSummary'
 import type { RecallSkill } from '@/features/world-countries/learning/recallTargets'
 import { createFlagOptions, hasFlagDistractor } from '@/features/world-countries/learning/flagRecognition'
-import { shuffleItems } from '@/features/world-countries/learning/shuffleItems'
+import { shuffleItems } from '@/core/shuffleItems'
 import { snapshotPracticeCountries } from './practiceRunUtils'
 
 export type PracticeRecallOutcome = 'exact' | 'fuzzy' | 'incorrect' | 'revealed'

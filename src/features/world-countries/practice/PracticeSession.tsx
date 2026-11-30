@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { AnswerMode } from '@/core/types'
 import { MultipleChoice } from '@/core/ui/MultipleChoice'
 import { RecallFeedback } from '@/core/ui/RecallFeedback'
-import { shuffle } from '@/core/scoring/quiz'
+import { shuffleItems } from '@/core/shuffleItems'
 import type { Country, CountryId } from '@/features/world-countries/data/countries'
 import { classifyRecallAnswer, type RecallAnswerMatchKind } from '@/features/world-countries/learning/recallAnswerMatching'
 import { evaluateRecallAnswer } from '@/features/world-countries/learning/recallAnswerEvaluation'
@@ -81,7 +81,7 @@ export function PracticeSession({ answerMode, fuzzyMatching, state, selection, s
     if (!step || !country) return []
     const expected = country.country
     const values = entries.map(entry => entry.country)
-    return shuffle([expected, ...shuffle([...new Set(values.filter(value => value !== expected))]).slice(0, 3)])
+    return shuffleItems([expected, ...shuffleItems([...new Set(values.filter(value => value !== expected))]).slice(0, 3)])
   }, [country, entries, step])
 
   if (!step || !country) return null

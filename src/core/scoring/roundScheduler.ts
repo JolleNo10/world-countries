@@ -31,11 +31,11 @@ export interface RoundConfig {
   minimumGap: number
   incorrectIntervalFactor: number
   masteredLevel: number
-  fastMs: number // recall-adjusted latency at/under which a recall counts as "fast"
+  fastMs: number // caller-supplied effective answer-latency threshold
 }
 
 export interface RoundSettings {
-  fastMs: number // effective recall-latency threshold supplied by the caller
+  fastMs: number // caller-supplied effective answer-latency threshold
   sessionUnmasteredShare: number // 0..1 "unmastered focus"; 0.5 = spec baseline
 }
 

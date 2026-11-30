@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { countries } from '@/features/world-countries/data/countries'
-import { shuffleItems } from '@/features/world-countries/learning/shuffleItems'
+import { shuffleItems } from '@/core/shuffleItems'
 import { snapshotPracticeCountries } from './practiceRunUtils'
 
 describe('World Countries Practice run utilities', () => {

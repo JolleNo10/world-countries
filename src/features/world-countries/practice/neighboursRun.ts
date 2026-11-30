@@ -4,7 +4,7 @@ import {
   hasEffectiveLandBorderNeighbours,
 } from '@/features/world-countries/data/landBorders'
 import type { PracticeQuestionCount } from './practiceRun'
-import { shuffleItems } from '@/features/world-countries/learning/shuffleItems'
+import { shuffleItems } from '@/core/shuffleItems'
 import { snapshotPracticeCountries } from './practiceRunUtils'
 
 export interface NeighboursQuizQuestion {

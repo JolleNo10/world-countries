@@ -228,17 +228,16 @@ compatibility boundary before normal application composition.
   Country/skill. Later active-population changes do not rerun conversion.
   Optional metadata uses the existing store and indexes without a schema bump.
   This migration reconstructs no Flag milestones or evidence.
-- The exported Capital evidence backfill retains a separate plan/apply
-  compatibility surface. It requires a successful same-day `recall` with
-  `learning` provenance to count as already reconstructed. Other activities
-  cannot substitute for that row. Strict writes report a row only after it
-  persists. Partial conversion is idempotent and retryable without overwriting
-  earned evidence.
+- Historical evidence reconstruction is owned by the registered provenance
+  migration described above. The separate manual Capital plan/apply backfill was
+  retired to avoid competing evidence reconstruction paths; no replacement repair
+  API or additional migration step is introduced.
 
 ## Backup, import, and export
 
-- `core/mnemonics/backup.ts` owns generic version-1 mnemonic encoding, including
-  Blob/data-URL conversion, but feature adapters validate target namespaces.
+- `core/mnemonics/backup.ts` owns shared mnemonic transport encoding, parsing,
+  and decoding, including Blob/data-URL conversion. Feature adapters own actual
+  import/export orchestration, namespace validation, and feature envelopes.
 - World Countries owns a version-3 feature envelope containing Geography
   mnemonics plus World, Continent, and Subregion ordering metadata, and accepts
   the earlier version-2 (mnemonics plus Subregion metadata) and mnemonic-only
@@ -329,7 +328,6 @@ compatibility boundary before normal application composition.
 - `src/features/world-countries/geography/worldMetadataStore.ts`
 - `src/features/world-countries/learning/subregionLearningStore.ts`
 - `src/features/world-countries/learning/attemptTypeMigration.ts`
-- `src/features/world-countries/learning/capitalEvidenceBackfill.ts`
 - `src/app/settings/settings.ts`
 - `src/features/world-countries/today/journeyPreferenceStore.ts`
 - `src/features/world-countries/drill/drillPreferences.ts`

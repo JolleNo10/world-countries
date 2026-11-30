@@ -13,12 +13,8 @@ export {
   dataUrlToBlob,
   decodeMnemonicEntry,
   encodeMnemonicEntries,
-  exportMnemonicTargets,
-  exportMnemonics,
-  importMnemonics,
   parseMnemonicEntries,
   parseMnemonicExport,
-  type MnemonicExport,
   type MnemonicExportEntry,
 } from './backup'
-export { useBlobUrl, useMnemonic, useMnemonics } from './useMnemonic'
+export { useBlobUrl, useMnemonic } from './useMnemonic'

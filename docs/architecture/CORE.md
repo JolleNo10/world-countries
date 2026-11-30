@@ -32,12 +32,17 @@ World Countries.
   Evidence may carry optional `evidenceKind` (`recall` or `recognition`),
   learner-local `localDate`, and opaque activity provenance (`attemptType`).
   Features own identity construction and interpret historical provenance.
-- `mnemonics/` owns generic text-plus-image records, image processing, hooks,
-  persistence access, and generic JSON encoding. Feature adapters own target
-  namespaces, validation, feature metadata, and backup envelopes.
+- `mnemonics/` owns generic text-plus-image records, image processing, shared
+  persistence access, single-target and Blob URL hooks, and transport encoding,
+  parsing, and decoding. Feature adapters own namespace validation and actual
+  import/export orchestration, including feature metadata and backup envelopes.
 - `scoring/` supplies the within-session round scheduler and its active
   batch-relative configuration defaults. Feature callers provide effective
   latency thresholds and retain their own learning policy.
+- `shuffleItems.ts` owns domain-neutral Fisher-Yates shuffling for an immutable
+  copy. Learning, Drill, Practice, and Quiz share it; separate implementations
+  in scoring and feature code were retired because these workflows need the same
+  ordering primitive.
 - `core/persistence/` provides the shared IndexedDB connection, schema, and
   transaction primitives in `database.ts`, and atomic multi-store replacement
   and journal operations in `restoreStore.ts`. This directory is scoped to
@@ -116,6 +121,7 @@ dependency and identity rules.
 - `src/core/learning/types.ts`
 - `src/core/learning/attempts.ts`
 - `src/core/mnemonics/index.ts`
+- `src/core/shuffleItems.ts`
 - `src/core/mnemonics/types.ts`
 - `src/core/scoring/roundScheduler.ts`
 - `src/core/persistence/database.ts`

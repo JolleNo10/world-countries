@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AnswerMode } from '@/core/types'
 import { MultipleChoice } from '@/core/ui/MultipleChoice'
 import { RecallFeedback } from '@/core/ui/RecallFeedback'
-import { shuffle } from '@/core/scoring/quiz'
+import { shuffleItems } from '@/core/shuffleItems'
 import type { Country } from '@/features/world-countries/data/countries'
 import { classifyRecallAnswer, type RecallAnswerMatchKind } from '@/features/world-countries/learning/recallAnswerMatching'
 import { evaluateRecallAnswer } from '@/features/world-countries/learning/recallAnswerEvaluation'
@@ -43,7 +43,7 @@ function answerValues(skill: RecallSkill, entries: readonly Country[]): string[]
 
 function buildChoiceOptions(expected: string, values: readonly string[]): string[] {
   const alternatives = [...new Set(values.filter(value => value !== expected))]
-  return shuffle([expected, ...shuffle(alternatives).slice(0, 3)])
+  return shuffleItems([expected, ...shuffleItems(alternatives).slice(0, 3)])
 }
 
 export function DrillSession({

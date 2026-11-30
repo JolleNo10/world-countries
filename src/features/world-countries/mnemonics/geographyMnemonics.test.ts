@@ -9,6 +9,7 @@ import {
 } from './geographyMnemonicIds'
 import {
   exportGeographyMnemonics,
+  getCountryCapitalMnemonic,
   getSubregionCountryIds,
   importGeographyMnemonics,
   isSubregionMnemonicStale,
@@ -54,6 +55,16 @@ describe('Geography mnemonic adapters', () => {
       version: 1,
       mnemonics: [{ targetId: 'geo:subregion:europe:northern-europe', text: 'missing metadata', imageDataUrl: null }],
     }))).rejects.toThrow()
+  })
+
+  it('skips empty Geography mnemonic entries', async () => {
+    const count = await importGeographyMnemonics(JSON.stringify({
+      version: 1,
+      mnemonics: [{ targetId: 'geo:country-capital:NO', text: '  ', imageDataUrl: null }],
+    }))
+
+    expect(count).toBe(0)
+    expect(await getCountryCapitalMnemonic('NO')).toBeNull()
   })
 
   it('imports v2 metadata and accepts historic non-member country IDs', async () => {
@@ -141,6 +152,7 @@ describe('Geography mnemonic adapters', () => {
       subregions: [],
       continents: [{ continentId: 'not-a-continent', subregionOrder: [], updatedAt: 1 }],
     }))).rejects.toThrow()
+    expect(await getCountryCapitalMnemonic('NO')).toBeNull()
     expect(getContinentMetadata('Europe')).toBeNull()
   })
 
@@ -151,6 +163,7 @@ describe('Geography mnemonic adapters', () => {
       mnemonics: [{ targetId: 'geo:country-capital:NO', text: 'kept', imageDataUrl: null }],
       subregions: [{ subregionId: 'not-a-subregion', countryOrder: [], updatedAt: 1 }],
     }))).rejects.toThrow()
+    expect(await getCountryCapitalMnemonic('NO')).toBeNull()
     expect(getSubregionMetadata('northern-europe')).toBeNull()
   })
 })

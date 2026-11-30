@@ -1,5 +1,5 @@
 import type { CountryId } from '@/features/world-countries/data/countries'
-import { shuffleItems } from './shuffleItems'
+import { shuffleItems } from '@/core/shuffleItems'
 
 // These pairs are difficult to distinguish reliably at option size.
 const INDISTINGUISHABLE_FLAG_PAIRS: readonly (readonly CountryId[])[] = [

@@ -2,7 +2,7 @@
 
 `importGeographyMnemonics(json)` returns imported mnemonic row count. It writes mnemonic entries and supplied Geography ordering metadata; v1 imports mnemonic-only data. Code starts at `importGeographyMnemonics`. JSON, shape, target, or metadata validation errors end before writes; IndexedDB absence skips each mnemonic put.
 
-This walkthrough follows parsing, decoding, and persistence through the import. For mnemonic parsing and notifications, see **Geography Mnemonics**; for order metadata stores, see **Geography Organization**; for shared persistence, see **Core**. For export flow, see **How exportGeographyMnemonics works**; for capital backfill, see **How applyWorldCountriesCapitalBackfill works**; for map highlighting, see **How SvgMapController.toggleHighlighted works**.
+This walkthrough follows parsing, decoding, and persistence through the import. For mnemonic parsing and notifications, see **Geography Mnemonics**; for order metadata stores, see **Geography Organization**; for shared persistence, see **Core**. For export flow, see **How exportGeographyMnemonics works**; for map highlighting, see **How SvgMapController.toggleHighlighted works**.
 
 ## At a glance
 

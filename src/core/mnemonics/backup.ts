@@ -1,16 +1,10 @@
-import { getMnemonics, putMnemonic } from './mnemonicStore'
-import type { Mnemonic, MnemonicRecord, MnemonicTargetId } from './types'
+import type { Mnemonic, MnemonicRecord } from './types'
 
 export interface MnemonicExportEntry {
   targetId: string
   text: string
   imageDataUrl: string | null
   [key: string]: unknown
-}
-
-export interface MnemonicExport {
-  version: 1
-  mnemonics: MnemonicExportEntry[]
 }
 
 export function blobToDataUrl(blob: Blob): Promise<string> {
@@ -36,14 +30,6 @@ export function dataUrlToBlob(dataUrl: string): Blob {
   const array = new Uint8Array(bytes.length)
   for (let index = 0; index < bytes.length; index++) array[index] = bytes.charCodeAt(index)
   return new Blob([array], { type: mime })
-}
-
-export async function exportMnemonics(
-  mnemonics: readonly Mnemonic[],
-): Promise<Blob> {
-  const rows = await encodeMnemonicEntries(mnemonics)
-  const payload: MnemonicExport = { version: 1, mnemonics: rows }
-  return new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
 }
 
 /** Encode shared mnemonic fields for feature-owned backup envelopes. */
@@ -99,25 +85,4 @@ export function decodeMnemonicEntry(entry: MnemonicExportEntry): MnemonicRecord 
     image: imageDataUrl ? dataUrlToBlob(imageDataUrl) : null,
     updatedAt: Date.now(),
   }
-}
-
-export async function importMnemonics(
-  json: string,
-  isValidTargetId: (targetId: MnemonicTargetId) => boolean = () => true,
-): Promise<number> {
-  const rows = parseMnemonicExport(json)
-  let count = 0
-  for (const row of rows) {
-    if (!isValidTargetId(row.targetId)) throw new Error('Invalid mnemonic target for this feature')
-    if (!row.text.trim() && !row.imageDataUrl) continue
-    await putMnemonic(decodeMnemonicEntry(row))
-    count++
-  }
-  return count
-}
-
-export async function exportMnemonicTargets(
-  targetIds: readonly MnemonicTargetId[],
-): Promise<Blob> {
-  return exportMnemonics(await getMnemonics(targetIds))
 }
