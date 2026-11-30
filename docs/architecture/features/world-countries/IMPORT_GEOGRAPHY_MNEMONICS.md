@@ -30,15 +30,15 @@ flowchart LR
 
 ## Parse the export envelope
 
-Input JSON string loses one leading BOM before `JSON.parse`. Version 1 selects `mnemonics` only and supplies empty metadata sections; versions 2 and 3 require feature `world-countries`, mnemonic and Subregion arrays, and normalize optional Continent and World sections. Output carries parsed mnemonic rows plus metadata; invalid JSON, non-object input, unsupported envelope, or missing required arrays throws before import writes. `normalizeWorldMetadata` validates and de-duplicates `continentOrder` without consulting membership. `src/features/world-countries/mnemonics/geographyMnemonics.ts:216-247`
+Input JSON string loses one leading BOM before `JSON.parse`. Version 1 selects `mnemonics` only and supplies empty metadata sections; versions 2 and 3 require feature `world-countries`, mnemonic and Subregion arrays, and normalize optional Continent and World sections. Output carries parsed mnemonic rows plus metadata; invalid JSON, non-object input, unsupported envelope, or missing required arrays throws before import writes. `normalizeWorldMetadata` validates and de-duplicates `continentOrder` without consulting membership. `src/features/world-countries/mnemonics/geographyMnemonics.ts:135-166`
 
 ## Validate and decode mnemonic rows
 
-Rows enter as `unknown`; `parseMnemonicExport` normalizes them via a synthesized v1 payload. Each target must be a Geography mnemonic ID, Subregion entries receive validation, and blank text with no image data URL is skipped. Subregion `countryIds` are de-duplicated when array-valued; decoded entries become `MnemonicRecord[]` handed to the importer. Any parse, target, or validation error throws before writes. `src/features/world-countries/mnemonics/geographyMnemonics.ts:199-214`
+Rows enter as `unknown`; shared `parseMnemonicEntries` validates their transport fields directly inside the already validated feature envelope. Each target must be a Geography mnemonic ID, Subregion entries receive validation, and blank text with no image data URL is skipped. Subregion `countryIds` are de-duplicated when array-valued; decoded entries become `MnemonicRecord[]` handed to the importer. Any parse, target, or validation error throws before writes. `src/features/world-countries/mnemonics/geographyMnemonics.ts:117-131`
 
 ## Store mnemonic entries
 
-Each `MnemonicRecord` enters `putWorldCountriesMnemonic`, which calls `putMnemonic` then notifies mnemonic listeners. Empty text with no image deletes the target record; otherwise, absent IndexedDB returns without a write. With IndexedDB, the record is put in `MNEMONIC_STORE`, with existing `updatedAt` or `Date.now()`. The importer awaits each record in sequence before metadata stages. `src/core/mnemonics/mnemonicStore.ts:19-32`
+Each non-empty `MnemonicRecord` enters `putWorldCountriesMnemonic`, which calls `putMnemonic` then notifies mnemonic listeners. If IndexedDB is absent, the best-effort put returns without a write. With IndexedDB, the record is put in `MNEMONIC_STORE`, with its `updatedAt` set during decoding. The importer awaits each record in sequence before metadata stages. `src/features/world-countries/mnemonics/geographyMnemonics.ts:169-175`
 
 ## Merge Subregion and Continent orders
 
@@ -52,12 +52,12 @@ Non-null World metadata selects final metadata stage. `importWorldMetadata` call
 
 | When | What happens | Where |
 |---|---|---|
-| JSON invalid, BOM aside | `JSON.parse` throws; no import writes | `src/features/world-countries/mnemonics/geographyMnemonics.ts:222-223` |
-| Envelope invalid or required arrays missing | Throws validation error before writes | `src/features/world-countries/mnemonics/geographyMnemonics.ts:228-233` |
-| Mnemonic row invalid | Throws on target or entry validation before writes | `src/features/world-countries/mnemonics/geographyMnemonics.ts:202-206` |
-| Mnemonic empty after decoding | Row omitted; remaining rows continue | `src/features/world-countries/mnemonics/geographyMnemonics.ts:207-211` |
+| JSON invalid, BOM aside | `JSON.parse` throws; no import writes | `src/features/world-countries/mnemonics/geographyMnemonics.ts:140-141` |
+| Envelope invalid or required arrays missing | Throws validation error before writes | `src/features/world-countries/mnemonics/geographyMnemonics.ts:147-150` |
+| Mnemonic row invalid | Throws on target or entry validation before writes | `src/features/world-countries/mnemonics/geographyMnemonics.ts:121-125` |
+| Mnemonic empty after decoding | Row omitted; remaining rows continue | `src/features/world-countries/mnemonics/geographyMnemonics.ts:126-130` |
 | IndexedDB unavailable | Mnemonic put returns without storing that record | `src/core/mnemonics/mnemonicStore.ts:24-25` |
-| v1 envelope | Metadata sections empty; metadata stages skipped | `src/features/world-countries/mnemonics/geographyMnemonics.ts:225-227` |
+| v1 envelope | Metadata sections empty; metadata stages skipped | `src/features/world-countries/mnemonics/geographyMnemonics.ts:144-146` |
 
 ## Where to read next
 

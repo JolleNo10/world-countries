@@ -92,7 +92,7 @@ describe('GeographyOverviewMap', () => {
           cameraIntent: { kind: 'subregion-learning', subregionId: 'micronesia' },
           taskTargetCountryId: palau.id,
           interactive: false,
-          ariaLabel: 'Random Recite map',
+          ariaLabel: 'Random geography map',
         }))
         await Promise.resolve(); await Promise.resolve()
       })
@@ -773,7 +773,7 @@ describe('GeographyOverviewMap', () => {
   it('can keep the map mounted as a non-interactive geographic scaffold', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, text: async () => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g><path id="Norway"/><text id="Norway_label">Norway</text></g></svg>' })))
     const onHoverGroup = vi.fn(); const onCountryClick = vi.fn(); const mount = document.createElement('div'); document.body.append(mount)
-    await act(async () => { root = createRoot(mount); root.render(createElement(GeographyOverviewMap, { level: 'world', interactive: false, onHoverGroup, onCountryClick, ariaLabel: 'Active Recite map' })); await Promise.resolve(); await Promise.resolve() })
+    await act(async () => { root = createRoot(mount); root.render(createElement(GeographyOverviewMap, { level: 'world', interactive: false, onHoverGroup, onCountryClick, ariaLabel: 'Active geography map' })); await Promise.resolve(); await Promise.resolve() })
     const path = mount.querySelector('path#Norway')
     await act(async () => { path?.dispatchEvent(new Event('pointerenter', { bubbles: true })); path?.dispatchEvent(new Event('click', { bubbles: true })) })
     expect(onHoverGroup).not.toHaveBeenCalled()

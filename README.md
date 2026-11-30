@@ -1,26 +1,25 @@
 # World Countries
 
 World Countries is a dedicated offline geography learning application. Use its
-interactive maps to learn where countries are, recall their capitals, and
-review what you have learned. The app runs entirely in your browser and
+interactive maps to learn countries, capitals and flags, and review what you
+have learned. The app runs entirely in your browser and
 requires no account or backend.
 
 ## Learning and practice
 
-- Start at **Home** to see World mastery, explore the map and Continent hubs,
-  and find a suggested next step. **Journey** guides you through Countries and
-  Capitals by Subregion. **Review** and **Strengthen** help reinforce recall.
-- Open **Playground** for configurable recorded **Drill**, non-recording
-  **Practice**, or authored-sequence **Recite**. Run a **Quiz** on capitals,
-  countries from capitals, or land neighbours. Quiz sessions leave durable
-  progress intact.
-- Customize geography order and add personal mnemonics where you learn.
-  Available answer controls depend on the activity.
+- **Home** guides Learning in Countries, Capitals and Flags, tracks Journey,
+  and offers Review, Strengthen, Progress and recorded Custom Drill.
+- **Playground** offers non-recording Free Recall, Map Challenge and Country
+  Shapes.
+- **Quiz** offers finite challenges: Capitals, Reverse Capitals, Identify Flags,
+  Match Flags and Neighbours. Quiz results do not change durable learning data.
+- Author geography order and add personal mnemonics in context. Answer controls
+  depend on the activity.
 
 The app stores preferences, authored geography order, progress, recall history,
-and mnemonics in your browser. Ordinary recording keeps your full recall
-history for proficiency and review scheduling. Settings offers complete data
-export and import, plus a separate backup for geography order.
+and mnemonics in your browser. Ordinary recording keeps full recall history for
+proficiency and review scheduling. Settings offers complete data export and
+import, plus a separate backup for geography order.
 
 ## Deployment and data transfer
 
@@ -103,7 +102,7 @@ docker run --rm -p 8082:80 world-countries
 | Path | Purpose |
 | --- | --- |
 | `src/app/` | Startup, composition, page layout, and settings |
-| `src/core/` | Shared learning, mnemonics, scoring, persistence, and UI infrastructure |
+| `src/core/` | Shared learning, mnemonics, persistence, and UI infrastructure |
 | `src/features/world-countries/` | Geography data, maps, learning, and recall workflows |
 | [Architecture](docs/architecture/SYSTEM.md) | Current ownership, dependencies, and conventions |
 | [Domain glossary](CONTEXT.md) | World Countries terminology |

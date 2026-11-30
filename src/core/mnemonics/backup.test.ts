@@ -4,7 +4,6 @@ import {
   decodeMnemonicEntry,
   encodeMnemonicEntries,
   parseMnemonicEntries,
-  parseMnemonicExport,
 } from './backup'
 import type { MnemonicRecord } from './types'
 
@@ -26,11 +25,6 @@ describe('shared mnemonic backup transport', () => {
     }])
   })
 
-  it('parses version-1 mnemonic-only envelopes', () => {
-    const entries = [{ targetId: 'geo:country-capital:NO', text: 'kept', imageDataUrl: null }]
-    expect(parseMnemonicExport(JSON.stringify({ version: 1, mnemonics: entries }))).toEqual(entries)
-  })
-
   it('decodes base64 image data into a Blob', () => {
     const [entry] = parseMnemonicEntries([{
       targetId: 'geo:country-capital:NO',
@@ -46,7 +40,6 @@ describe('shared mnemonic backup transport', () => {
   })
 
   it('rejects invalid transport data', () => {
-    expect(() => parseMnemonicExport(JSON.stringify({ version: 2, mnemonics: [] }))).toThrow()
     expect(() => parseMnemonicEntries({ targetId: 'geo:country-capital:NO' })).toThrow()
     expect(() => parseMnemonicEntries([{ targetId: ' ', text: '', imageDataUrl: null }])).toThrow()
     const [entry] = parseMnemonicEntries([{

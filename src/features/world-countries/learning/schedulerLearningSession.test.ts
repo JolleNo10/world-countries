@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   createSchedulerLearningSession,
   resumeSchedulerLearningSession,
-  schedulerLearningProgress,
   submitSchedulerLearningAnswer,
 } from './schedulerLearningSession'
 
@@ -14,31 +13,31 @@ describe('schedulerLearningSession', () => {
     expect(session.ready).toBe(false)
 
     session = submitSchedulerLearningAnswer(session, { correct: false, latencyMs: 10 }, settings).session
-    expect(schedulerLearningProgress(session).levelOf('A')).toBe(0)
+    expect(session.round.q.A?.masteryLevel ?? 0).toBe(0)
 
     session = submitSchedulerLearningAnswer(session, { correct: true, latencyMs: 999_999 }, settings).session
-    expect(schedulerLearningProgress(session).levelOf('A')).toBe(1)
+    expect(session.round.q.A?.masteryLevel ?? 0).toBe(1)
     session = submitSchedulerLearningAnswer(session, { correct: true, latencyMs: 10 }, settings).session
-    expect(schedulerLearningProgress(session).levelOf('A')).toBe(1)
+    expect(session.round.q.A?.masteryLevel ?? 0).toBe(1)
     while (!session.ready) {
       session = submitSchedulerLearningAnswer(session, { correct: true, latencyMs: 10 }, settings).session
     }
     expect(session.ready).toBe(true)
   })
 
-  it('rejects invalid latency for mastery while retaining the correct answer evidence', () => {
+  it('processes invalid latency without advancing acquisition', () => {
     let session = createSchedulerLearningSession(['A'], settings)
     session = submitSchedulerLearningAnswer(session, { correct: true, latencyMs: Number.NaN }, settings).session
 
-    expect(schedulerLearningProgress(session).levelOf('A')).toBe(0)
-    expect(session.round.q.A.correctCount).toBe(1)
+    expect(session.round.q.A?.masteryLevel ?? 0).toBe(0)
+    expect(session.round.q.A.timesSeen).toBe(1)
     expect(session.round.seq).toBe(1)
   })
 
   it('does not let a hinted answer advance the scheduler', () => {
     let session = createSchedulerLearningSession(['A'], settings)
     session = submitSchedulerLearningAnswer(session, { correct: true, latencyMs: 10, hinted: true }, settings).session
-    expect(schedulerLearningProgress(session).levelOf('A')).toBe(0)
+    expect(session.round.q.A?.masteryLevel ?? 0).toBe(0)
   })
 
   it('resumes the same scheduler snapshot when a Ready scope keeps practising', () => {

@@ -14,7 +14,6 @@ export {
   decodeMnemonicEntry,
   encodeMnemonicEntries,
   parseMnemonicEntries,
-  parseMnemonicExport,
   type MnemonicExportEntry,
 } from './backup'
 export { useBlobUrl, useMnemonic } from './useMnemonic'

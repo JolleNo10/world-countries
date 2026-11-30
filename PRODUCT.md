@@ -8,31 +8,34 @@ Web application for desktop and mobile. It can be installed as an offline app.
 
 ## Users
 
-People learning where countries are and which capitals belong to them. The app
-supports learners building their first mental map and those returning to
-strengthen existing knowledge.
+People learning where countries are, which capitals belong to them, and how to
+recognize their flags. The app supports learners building a first mental map
+and those returning to strengthen existing knowledge.
 
 ## Product purpose
 
-World Countries helps learners build and maintain geography knowledge through
-an interactive map, guided learning, and repeated recall. Learners can see what
-they have learned, find what needs attention, and choose a focused activity.
+World Countries helps learners build and maintain knowledge of Countries,
+Capitals and Flags through an interactive map, guided Learning, and repeated
+recall. Learners can see what they have learned, find what needs attention,
+and choose a focused activity.
 
 ## Workflows
 
-- **Home and Continent hubs** show geographic scope, mastery, and the next
-  available learning actions. Learners can open Progress or use Playground
-  for freeform practice.
-- **Journey** teaches countries and capitals by Subregion and ends guided
-  Learning with recall. **Review** and **Strengthen** reinforce learned
-  material using retained recall evidence.
-- **Playground** offers configurable recorded **Drill**, non-recording
-  **Practice**, and sequence-based **Recite**. **Quiz** covers capitals,
-  countries from capitals, and land neighbours. Quiz supports retries without
-  changing durable learning progress.
-- **Personalization** lets learners author geography order and add personal
-  mnemonics in context. Settings provides complete data import and export
-  alongside separate geography order backup controls.
+- **Home** presents geographic scope, mastery and next steps. Journey guides
+  Learning in Countries, Capitals and Flags by Subregion; Review and Strengthen
+  reinforce learned material using retained recall evidence. Home also offers
+  Progress and recorded Custom Drill.
+- **Playground** groups non-recording Free Recall, Map Challenge and Country
+  Shapes. Free Recall reconstructs remembered Country and Capital facts in any
+  order.
+- **Quiz** offers finite, non-recording challenges: Capitals, Reverse Capitals,
+  Identify Flags, Match Flags and Neighbours. Retry does not change durable
+  learning progress.
+- Learners personalize geography order and author mnemonics in context. Settings
+  provides complete data import/export and separate geography-order backup.
+
+Recorded Learning and Drill write the evidence or milestone defined by their
+workflows. Playground and Quiz keep answers and results transient.
 
 ## Operating constraints
 

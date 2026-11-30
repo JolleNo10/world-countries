@@ -1,16 +1,30 @@
 # World Countries glossary
 
-- **Setup** — The contextual structural workspace for geography order,
-  inspection, and mnemonic authoring. It does not start an activity.
-- **Drill** — A recall-strengthening purpose with the three Drill modes and
-  durable Drill evidence according to each mode's rules.
-- **Learning** — A Learn & Practise category whose named activities may write
-  their defined durable learning milestone.
-- **Practice** — A Learn & Practise category for transient rehearsal. Practice
-  does not write durable evidence, milestones, proficiency, or preferences.
-- **Learning Readiness** — The derived three-state view: Not learned,
-  Countries learned, or Countries + Capitals learned.
-- **Purpose** — The selected activity intent: Drill or Learn & Practise.
-- **Mode** — The concrete activity within a purpose or category.
-- **Due review** — System-directed maintenance work selected from due review
-  candidates, separate from the user's activity purpose.
+- **Home**: The guided destination for Learning, Journey, Review, Strengthen,
+  Progress and recorded Custom Drill.
+- **Learning**: The Countries, Capitals and Flags curriculum. Guided Learning
+  includes transient acquisition practice and ordered Final recall; only its
+  defined completion paths write durable milestones or evidence.
+- **Learning Readiness**: The derived primary Countries/Capitals readiness:
+  Not learned, Countries learned, or Countries + Capitals learned. Flag
+  establishment is projected independently and can be complete without primary
+  readiness.
+- **Drill**: Home's configurable, recorded recall activity. Its modes are
+  Countries + Capitals, Countries, Capitals and Flags.
+- **Playground**: The destination for non-recording Free Recall, Map Challenge
+  and Country Shapes activities.
+- **Free Recall**: Unordered memory reconstruction of Countries, or Countries
+  and Capitals, with no durable progress writes.
+- **Map Challenge**: Non-recording map-click challenges using a Country-name or
+  Capital cue.
+- **Country Shapes**: Non-recording recognition of a Country by its shape.
+- **Quiz**: The finite, non-recording destination for Capitals, Reverse
+  Capitals, Identify Flags, Match Flags and Neighbours.
+- **Journey**: Home's Subregion-focused Learning path through Countries,
+  Capitals and Flags.
+- **Review**: Scheduled recorded recall selected from retained evidence.
+- **Strengthen**: Recorded recall for eligible unfinished curriculum items.
+- **Due review**: System-directed maintenance work selected from due review
+  candidates, separate from Playground or Quiz activities.
+- **Setup**: The contextual workspace for geography order, inspection and
+  mnemonic authoring. It does not start an activity.

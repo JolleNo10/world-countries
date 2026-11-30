@@ -412,7 +412,7 @@ export function SettingsOverlay({ onClose, pwa, answerMode, onRestoreSuspensionC
                 <h4 id="geography-order-confirm-heading" className="font-semibold text-amber-100">Import geography order?</h4>
                 <p className="mt-2 text-sm leading-relaxed text-amber-100/80">
                   This replaces your current Continent, Subregion and Country ordering.
-                  Learning progress, Drill progress, Recite results, mnemonics, settings and Country-set selection are not changed.
+                  Learning progress, recorded Drill evidence, historical recall data, mnemonics, settings and Country-set selection are not changed.
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button
@@ -437,7 +437,7 @@ export function SettingsOverlay({ onClose, pwa, answerMode, onRestoreSuspensionC
                 <h4 id="geography-order-reset-heading" className="font-semibold text-amber-100">Reset Geography order?</h4>
                 <p className="mt-2 text-sm leading-relaxed text-amber-100/80">
                   This removes all custom World, Continent, Subregion and Country ordering and restores the canonical defaults.
-                  Learning progress, Drill progress, Recite results and mnemonics are not changed.
+                  Learning progress, recorded Drill evidence, historical recall data and mnemonics are not changed.
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button

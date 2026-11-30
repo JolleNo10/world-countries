@@ -89,7 +89,6 @@ describe('recordAnswer mastery progression', () => {
     s = recordAnswer(s, 'A', { correct: false, latencyMs: TYPICAL_LATENCY, hinted: false }, cfg20)
     expect(s.q['A'].masteryLevel).toBe(1)
     expect(s.q['A'].targetInterval).toBe(8) // round(15 * 0.5)
-    expect(s.q['A'].consecutiveCorrect).toBe(0)
   })
 
   it('caps mastery at level 3 (confirmed)', () => {
@@ -166,8 +165,7 @@ describe('roundProgress', () => {
     s = advanceSeq(s, 5); s = correct(s, 'A') // level 2
     // B stays unseen (level 0)
     const p = roundProgress(s, ['A', 'B'])
-    expect(p.levelOf('A')).toBe(2)
-    expect(p.masteredSet.has('A')).toBe(true)
+    expect(s.q.A.masteryLevel).toBe(2)
     expect(p.mastered).toBe(1)
     expect(p.total).toBe(2)
     expect(p.all).toBe(false)

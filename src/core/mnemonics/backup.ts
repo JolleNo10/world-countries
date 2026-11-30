@@ -49,14 +49,6 @@ export async function encodeMnemonicEntries(
   }))
 }
 
-export function parseMnemonicExport(json: string): MnemonicExportEntry[] {
-  const parsed: unknown = JSON.parse(json.replace(/^\uFEFF/, ''))
-  if (!parsed || typeof parsed !== 'object' || (parsed as { version?: unknown }).version !== 1) {
-    throw new Error('Expected a version 1 mnemonic export')
-  }
-  return parseMnemonicEntries((parsed as { mnemonics?: unknown }).mnemonics)
-}
-
 /** Validate shared transport fields inside a feature-owned envelope. */
 export function parseMnemonicEntries(rows: unknown): MnemonicExportEntry[] {
   if (!Array.isArray(rows)) throw new Error('Expected mnemonic entries')

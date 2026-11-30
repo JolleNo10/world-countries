@@ -1,12 +1,12 @@
 import {
   decodeMnemonicEntry,
   encodeMnemonicEntries,
-  parseMnemonicExport,
+  parseMnemonicEntries,
 } from '@/core/mnemonics/backup'
 import type { MnemonicExportEntry } from '@/core/mnemonics/backup'
-import { getMnemonic, getMnemonics, putMnemonic } from '@/core/mnemonics/mnemonicStore'
-import type { Mnemonic, MnemonicRecord, MnemonicTargetId } from '@/core/mnemonics/types'
-import { countries, type Continent, type Country, type CountryId } from '@/features/world-countries/data/countries'
+import { getMnemonics } from '@/core/mnemonics/mnemonicStore'
+import type { Mnemonic, MnemonicRecord } from '@/core/mnemonics/types'
+import { countries, type Country, type CountryId } from '@/features/world-countries/data/countries'
 import {
   type SubregionId,
 } from '@/features/world-countries/data/subregions'
@@ -39,13 +39,10 @@ import {
   type WorldMetadata,
 } from '@/features/world-countries/geography/worldMetadata'
 import {
-  countryCapitalMnemonicId,
-  isCountryCapitalMnemonicTargetId,
   isGeographyMnemonicTargetId,
   isSubregionMnemonicTargetId,
-  subregionMnemonicId,
 } from './geographyMnemonicIds'
-import { deleteWorldCountriesMnemonic, putWorldCountriesMnemonic } from './mnemonicRefresh'
+import { putWorldCountriesMnemonic } from './mnemonicRefresh'
 
 export interface SubregionMnemonic extends Mnemonic {
   countryIds: CountryId[]
@@ -76,85 +73,6 @@ export function getSubregionCountryIds(
   entries: readonly Country[] = countries,
 ): CountryId[] {
   return getSubregionCountries(subregionId, entries).map(country => country.id)
-}
-
-export function getCountryCapitalMnemonic(country: Country | CountryId): Promise<Mnemonic | null> {
-  return getMnemonic(countryCapitalMnemonicId(country))
-}
-
-export async function putCountryCapitalMnemonic(
-  country: Country | CountryId,
-  data: { text: string; image: Blob | null },
-): Promise<void> {
-  const targetId = countryCapitalMnemonicId(country)
-  if (!data.text.trim() && !data.image) return deleteWorldCountriesMnemonic(targetId)
-  await putWorldCountriesMnemonic({ targetId, ...data, updatedAt: Date.now() })
-}
-
-export function deleteCountryCapitalMnemonic(country: Country | CountryId): Promise<void> {
-  return deleteWorldCountriesMnemonic(countryCapitalMnemonicId(country))
-}
-
-export function getSubregionMnemonic(subregion: SubregionId): Promise<SubregionMnemonic | null>
-export function getSubregionMnemonic(
-  continent: Continent | string,
-  subregion: SubregionId | string,
-): Promise<SubregionMnemonic | null>
-export function getSubregionMnemonic(
-  continentOrSubregion: Continent | SubregionId | string,
-  subregion?: SubregionId | string,
-): Promise<SubregionMnemonic | null> {
-  const targetId = subregion === undefined
-    ? subregionMnemonicId(continentOrSubregion as SubregionId)
-    : subregionMnemonicId(continentOrSubregion as Continent, subregion)
-  return getMnemonic(targetId) as Promise<SubregionMnemonic | null>
-}
-
-export async function putSubregionMnemonic(
-  subregion: SubregionId,
-  countryIds: readonly CountryId[],
-  data: { text: string; image: Blob | null },
-): Promise<void>
-export async function putSubregionMnemonic(
-  continent: Continent | string,
-  subregion: SubregionId | string,
-  countryIds: readonly CountryId[],
-  data: { text: string; image: Blob | null },
-): Promise<void>
-export async function putSubregionMnemonic(
-  first: Continent | SubregionId | string,
-  second: readonly CountryId[] | SubregionId | string,
-  third: { text: string; image: Blob | null } | readonly CountryId[],
-  fourth?: { text: string; image: Blob | null },
-): Promise<void> {
-  const isShortForm = Array.isArray(second)
-  const targetId = isShortForm
-    ? subregionMnemonicId(first as SubregionId)
-    : subregionMnemonicId(first as Continent, second as SubregionId | string)
-  const countryIds = (isShortForm ? second : third) as readonly CountryId[]
-  const data = (isShortForm ? third : fourth) as { text: string; image: Blob | null }
-  if (!data.text.trim() && !data.image) return deleteWorldCountriesMnemonic(targetId)
-  await putWorldCountriesMnemonic({
-    targetId,
-    countryIds: [...new Set(countryIds)],
-    ...data,
-    updatedAt: Date.now(),
-  })
-}
-
-export function deleteSubregionMnemonic(subregion: SubregionId): Promise<void>
-export function deleteSubregionMnemonic(
-  continent: Continent | string,
-  subregion: SubregionId | string,
-): Promise<void>
-export function deleteSubregionMnemonic(
-  continentOrSubregion: Continent | SubregionId | string,
-  subregion?: SubregionId | string,
-): Promise<void> {
-  const targetId = subregion === undefined
-    ? subregionMnemonicId(continentOrSubregion as SubregionId)
-    : subregionMnemonicId(continentOrSubregion as Continent, subregion)
-  return deleteWorldCountriesMnemonic(targetId)
 }
 
 export function isSubregionMnemonicStale(
@@ -197,7 +115,7 @@ export function validateSubregionMnemonicEntry(row: Record<string, unknown>, tar
 }
 
 function parseFeatureMnemonicRows(rows: unknown): MnemonicRecord[] {
-  const normalizedRows = parseMnemonicExport(JSON.stringify({ version: 1, mnemonics: rows }))
+  const normalizedRows = parseMnemonicEntries(rows)
   const decoded: MnemonicRecord[] = []
   for (const row of normalizedRows) {
     if (!isGeographyMnemonicTargetId(row.targetId)) {
@@ -257,6 +175,3 @@ export async function importGeographyMnemonics(json: string): Promise<number> {
   if (parsed.world) importWorldMetadata(parsed.world)
   return parsed.mnemonics.length
 }
-
-// Keep this export available to callers that validate each Geography namespace.
-export { isCountryCapitalMnemonicTargetId }

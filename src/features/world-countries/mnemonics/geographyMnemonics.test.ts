@@ -39,7 +39,7 @@ const sample: Country[] = [
 describe('Geography mnemonic adapters', () => {
   it('uses one relationship target for both recall directions', () => {
     expect(countryCapitalMnemonicId(sample[2])).toBe('geo:country-capital:NO')
-    expect(subregionMnemonicId('Europe', 'Northern Europe')).toBe('geo:subregion:europe:northern-europe')
+    expect(subregionMnemonicId('northern-europe')).toBe('geo:subregion:europe:northern-europe')
   })
 
   it('records and compares canonical subregion order', () => {
@@ -49,16 +49,16 @@ describe('Geography mnemonic adapters', () => {
     expect(isSubregionMnemonicStale({ countryIds: ['EE', 'DK', 'NO'] }, ids)).toBe(true)
   })
 
-  it('uses explicit Subregion identity without changing existing target keys', () => {
-    expect(subregionMnemonicId('northern-europe')).toBe('geo:subregion:europe:northern-europe')
-    expect(subregionMnemonicId('Europe', 'northern-europe')).toBe('geo:subregion:europe:northern-europe')
-  })
-
   it('validates Geography exports and rejects Pi targets', async () => {
     expect(isGeographyMnemonicTargetId('geo:country-capital:NO')).toBe(true)
+    expect(isGeographyMnemonicTargetId('geo:subregion:asia:northern-europe')).toBe(false)
     await expect(importGeographyMnemonics(JSON.stringify({
       version: 1,
       mnemonics: [{ targetId: 'pi:segment:4', text: 'wrong', imageDataUrl: null }],
+    }))).rejects.toThrow()
+    await expect(importGeographyMnemonics(JSON.stringify({
+      version: 1,
+      mnemonics: [{ targetId: 'geo:subregion:asia:northern-europe', text: 'wrong continent', imageDataUrl: null }],
     }))).rejects.toThrow()
     await expect(importGeographyMnemonics(JSON.stringify({
       version: 1,

@@ -1,28 +1,28 @@
 // Temporary World Countries Learning scheduler and its batch-relative defaults.
 
 // Graded mastery: 0 unlearned, 1 learning, 2 mastered, 3 confirmed.
-export const MASTERY_MAX_LEVEL = 3
-export const MASTERED_LEVEL = 2 // level at/above which a question counts as mastered
+const MASTERY_MAX_LEVEL = 3
+const MASTERED_LEVEL = 2 // level at/above which a question counts as mastered
 
 // Need weight by mastery level at the baseline unmastered-focus setting (0.5).
 // A deliberately moderate advantage (not 10:1) so the last unmastered item isn't
 // hammered. Scaled by the user's "unmastered focus" setting in makeRoundConfig.
-export const ROUND_NEED_BASE: [number, number, number, number] = [2.0, 1.5, 1.0, 0.7]
-export const ROUND_NEED_UNSEEN = 2.2 // an unseen (timesSeen 0) question's need weight at baseline
+const ROUND_NEED_BASE: [number, number, number, number] = [2.0, 1.5, 1.0, 0.7]
+const ROUND_NEED_UNSEEN = 2.2 // an unseen (timesSeen 0) question's need weight at baseline
 
 // Target review interval per mastery level, as a fraction of batch size. Doubles
 // as the spacing (in questions) required to advance out of that level.
-export const ROUND_INTERVAL_FACTORS = [0.0, 0.25, 0.75, 1.5]
-export const ROUND_INTERVAL_MIN = 2
-export const ROUND_INTERVAL_MAX = 75
+const ROUND_INTERVAL_FACTORS = [0.0, 0.25, 0.75, 1.5]
+const ROUND_INTERVAL_MIN = 2
+const ROUND_INTERVAL_MAX = 75
 
 // Hard anti-repeat window as a fraction of batch size (clamped 1..5).
-export const ROUND_MIN_GAP_FACTOR = 0.15
-export const ROUND_MIN_GAP_MIN = 1
-export const ROUND_MIN_GAP_MAX = 5
+const ROUND_MIN_GAP_FACTOR = 0.15
+const ROUND_MIN_GAP_MIN = 1
+const ROUND_MIN_GAP_MAX = 5
 
 // A wrong answer halves the question's target interval (floored at the minimum).
-export const ROUND_INCORRECT_INTERVAL_FACTOR = 0.5
+const ROUND_INCORRECT_INTERVAL_FACTOR = 0.5
 
 // Pure within-session question scheduling for temporary Learning acquisition.
 //
@@ -38,7 +38,7 @@ export const ROUND_INCORRECT_INTERVAL_FACTOR = 0.5
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
 
-export interface RoundConfig {
+interface RoundConfig {
   batchSize: number
   needByLevel: [number, number, number, number]
   needUnseen: number
@@ -49,7 +49,7 @@ export interface RoundConfig {
   incorrectIntervalFactor: number
 }
 
-export interface RoundSettings {
+interface RoundSettings {
   sessionUnmasteredShare: number // 0..1 "unmastered focus"; 0.5 = spec baseline
 }
 
@@ -79,11 +79,8 @@ export function calcInterval(level: number, cfg: RoundConfig): number {
   return clamp(raw, cfg.intervalMin, cfg.intervalMax)
 }
 
-export interface QuestionState {
+interface QuestionState {
   timesSeen: number
-  correctCount: number
-  incorrectCount: number
-  consecutiveCorrect: number
   lastSeenSequence: number             // -Infinity until first shown
   masteryLevel: number                 // 0..MASTERY_MAX_LEVEL
   lastSuccessfulRecallSequence: number | null // null until first advancing recall
@@ -93,9 +90,6 @@ export interface QuestionState {
 function initQuestion(): QuestionState {
   return {
     timesSeen: 0,
-    correctCount: 0,
-    incorrectCount: 0,
-    consecutiveCorrect: 0,
     lastSeenSequence: -Infinity,
     masteryLevel: 0,
     lastSuccessfulRecallSequence: null,
@@ -173,7 +167,7 @@ export function selectNext(
   return best
 }
 
-export interface AnswerInput {
+interface AnswerInput {
   correct: boolean
   latencyMs: number // measured answer latency; NaN is invalid
   hinted: boolean
@@ -196,8 +190,6 @@ export function recordAnswer(
   q.lastSeenSequence = seq
 
   if (ans.correct) {
-    q.correctCount += 1
-    q.consecutiveCorrect += 1
     const validLatency = !Number.isNaN(ans.latencyMs)
     const required = q.targetInterval || 0 // level-0 target 0 → first correct always spaced enough
     const spacedEnough = prevSuccess === null || (seq - prevSuccess) >= required
@@ -207,8 +199,6 @@ export function recordAnswer(
       q.lastSuccessfulRecallSequence = seq
     }
   } else {
-    q.incorrectCount += 1
-    q.consecutiveCorrect = 0
     if (q.masteryLevel > 0) q.masteryLevel -= 1
     q.targetInterval = Math.max(
       cfg.intervalMin,
@@ -218,26 +208,20 @@ export function recordAnswer(
   return { seq: seq + 1, q: { ...state.q, [key]: q } }
 }
 
-export interface RoundProgress {
+interface RoundProgress {
   pct: number            // continuous 0..1 (level 0→0, 1→0.5, ≥2→1)
   mastered: number       // count at/above the fixed level-2 target
   total: number
   all: boolean           // every question mastered
-  byLevel: [number, number, number, number]
-  masteredSet: Set<string>
-  levelOf: (key: string) => number
 }
 
 export function roundProgress(state: RoundState, keys: string[]): RoundProgress {
-  const byLevel: [number, number, number, number] = [0, 0, 0, 0]
-  const masteredSet = new Set<string>()
   let sum = 0
   let mastered = 0
   for (const k of keys) {
     const lvl = state.q[k]?.masteryLevel ?? 0
-    byLevel[lvl] += 1
     sum += lvl >= MASTERED_LEVEL ? 1 : lvl === 1 ? 0.5 : 0
-    if (lvl >= MASTERED_LEVEL) { mastered += 1; masteredSet.add(k) }
+    if (lvl >= MASTERED_LEVEL) mastered += 1
   }
   const total = keys.length
   return {
@@ -245,8 +229,5 @@ export function roundProgress(state: RoundState, keys: string[]): RoundProgress 
     mastered,
     total,
     all: total > 0 && mastered === total,
-    byLevel,
-    masteredSet,
-    levelOf: (key: string) => state.q[key]?.masteryLevel ?? 0,
   }
 }
