@@ -52,7 +52,7 @@ export function WorldCountriesFreeRecall({ answerMode: _answerMode, onExit, retu
     () => selectedContinent
       ? getSubregionsForContinentInEffectiveOrder(selectedContinent, activeCountries, continentMetadata)
       : [],
-    [activeCountries, continentMetadata, geographyRevision, selectedContinent],
+    [activeCountries, continentMetadata, selectedContinent],
   )
   const setupScopeCountries = useMemo(
     () => getCountriesForSubregionScopeInEffectiveOrder(normalizedSelection, activeCountries, selectionMetadata),

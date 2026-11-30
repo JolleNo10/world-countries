@@ -92,7 +92,10 @@ export function WorldCountriesDrill({ answerMode, onExit, returnLabel = 'Back to
    * the explicit source control already says which one counts, and clearing
    * the other threw away work the learner had done.
    */
-  const effectiveProficiencySelection = scopeSource === 'proficiency' ? proficiencySelection : []
+  const effectiveProficiencySelection = useMemo(
+    () => scopeSource === 'proficiency' ? proficiencySelection : [],
+    [scopeSource, proficiencySelection],
+  )
   const isDrill = initialActivity.kind === 'drill'
   const currentActivity: WorldCountriesSetupActivity = isDrill
     ? { kind: 'drill' }

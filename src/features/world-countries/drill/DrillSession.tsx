@@ -92,7 +92,7 @@ export function DrillSession({
       onContinueStep(feedback.correct, stepKey ?? '')
     }, feedback.correct ? SUCCESS_FEEDBACK_DURATION_MS : CORRECTION_FEEDBACK_DURATION_MS)
     return () => window.clearTimeout(timer)
-  }, [feedback, mnemonicOpen, onContinueStep, step?.countryId, step?.skill])
+  }, [feedback, mnemonicOpen, onContinueStep, stepKey])
 
   const country = step ? entries.find(entry => entry.id === step.countryId) : undefined
   const countryById = useMemo(() => new Map(entries.map(entry => [entry.id, entry])), [entries])

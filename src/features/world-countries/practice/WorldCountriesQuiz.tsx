@@ -171,7 +171,7 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
     }
     setPhase('session')
     setHoveredGroupId(null)
-  }, [activeCountries, normalizedQuestionCount, quizSkill, selectionMetadata, settings.worldCountriesFuzzyAnswerMatching, setupQuestionTargetCount, setupScopeCountries, normalizedSelection, worldOrder])
+  }, [activeCountries, normalizedQuestionCount, quizSkill, quizType, selectionMetadata, settings.worldCountriesFuzzyAnswerMatching, setupQuestionTargetCount, setupScopeCountries, normalizedSelection, worldOrder])
 
   const recallRun = activeRun?.type === 'recall' ? activeRun.run : null
   const submitAnswer = useCallback((answer: PracticeRecallAnswer) => {
