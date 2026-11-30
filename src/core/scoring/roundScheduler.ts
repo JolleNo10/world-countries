@@ -165,7 +165,7 @@ export function selectNext(
 
 export interface AnswerInput {
   correct: boolean
-  recallMs: number // recall-adjusted latency (typing time removed)
+  recallMs: number // measured answer latency supplied by the caller
   hinted: boolean
 }
 

@@ -35,8 +35,9 @@ World Countries.
 - `mnemonics/` owns generic text-plus-image records, image processing, hooks,
   persistence access, and generic JSON encoding. Feature adapters own target
   namespaces, validation, feature metadata, and backup envelopes.
-- `scoring/` supplies timing adjustment, round scheduling, scoring constants,
-  and scoring presentation helpers.
+- `scoring/` supplies the within-session round scheduler and its active
+  batch-relative configuration defaults. Feature callers provide effective
+  latency thresholds and retain their own learning policy.
 - `core/persistence/` provides the shared IndexedDB connection, schema, and
   transaction primitives in `database.ts`, and atomic multi-store replacement
   and journal operations in `restoreStore.ts`. This directory is scoped to
@@ -71,10 +72,10 @@ World Countries.
   algorithms was rejected because they have no demonstrated production consumer
   and create competing learning semantics.
 - The within-session scheduler in `scoring/` consumes effective configuration
-  supplied by its caller, including the effective latency threshold. Each
-  feature owns its scheduling policy and supplies that threshold; core does not
-  derive it from application preferences. Feature-specific eligibility,
-  batching, and completion rules stay in the feature caller.
+  from its caller, including the latency threshold. Each feature owns its
+  scheduling policy and supplies that threshold; core does not derive it from
+  application preferences. Feature-specific eligibility, batching, and completion
+  rules stay in the feature caller.
 - No generic spaced-repetition abstraction is added to `scoring/` until a
   concrete cross-feature contract exists. World Countries derives its review
   spacing from retained raw attempts inside the feature on purpose; one
@@ -98,7 +99,6 @@ flowchart TD
     Feature --> Restore["core/persistence/restoreStore"]
     Restore --> Database
     Restore --> Learning
-    Scoring --> Storage["core/storage"]
 ```
 
 The database module owns only domain-neutral connection and schema lifecycle.

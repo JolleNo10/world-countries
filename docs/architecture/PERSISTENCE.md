@@ -73,14 +73,17 @@ Architecturally significant groups are:
 
 | Owner | Keys/state |
 | --- | --- |
-| `core/scoring` | `world-countries-typing-speed` and `world-countries-typing-speed-digit` hold the independent word and digit tracks. |
 | `core/ui` | `world-countries-answer-mode` and `world-countries-hide-options` hold answer preferences. |
 | `app/settings` | `world-countries-settings` holds offline mode, fuzzy matching, raw included entity-group strings, the maximum new items per Set (`3`, `4`, `5`, or `all`), active `sessionUnmasteredShare`, and legacy `masteryLatencyFactor`. |
 | `app/dataMigrations` | `world-countries-data-model-version` holds the application-wide logical user-data version. |
 | World Countries | `world-countries-world-metadata`, `world-countries-continent-metadata`, `world-countries-subregion-metadata`, `world-countries-subregion-learning`, `world-countries-subregion-learning-membership`, `world-countries-recite-progress`, `world-countries-drill-preferences`, and `world-countries-journey-preference`. |
 
-Other view preferences follow their defining module and feature namespace.
-Feature-owned keys and stored shapes keep their existing contracts.
+The retired World Countries keys `world-countries-typing-speed` and
+`world-countries-typing-speed-digit` may remain in existing localStorage, but
+are inert: this cleanup performs no migration, removal, or other cleanup write.
+Their values are not part of active storage ownership. Other view preferences
+follow their defining module and feature namespace. Feature-owned keys and
+stored shapes keep their existing contracts.
 The standalone settings record serializes canonical fields in this order:
 `masteryLatencyFactor`, `offlineMode`, `sessionUnmasteredShare`,
 `worldCountriesFuzzyAnswerMatching`, `worldCountriesNewItemsPerSet`,

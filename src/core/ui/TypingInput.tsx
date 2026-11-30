@@ -1,10 +1,4 @@
 import { useRef, useEffect, useState, type FormEvent } from 'react'
-import {
-  isCompleteNumericAnswer,
-  isNumericDraft,
-  isValidNumericInsertion,
-} from '@/core/ui/numericInput'
-
 interface Props {
   onAnswer: (value: string) => void
   answeredCorrect: boolean | null
@@ -12,7 +6,6 @@ interface Props {
   ariaLabel?: string
   ariaDescribedBy?: string
   resetKey?: string | number
-  numeric?: boolean
   showCorrectAnswer?: boolean
   compact?: boolean
   accent?: {
@@ -22,7 +15,7 @@ interface Props {
   }
 }
 
-export function TypingInput({ onAnswer, answeredCorrect, correctAnswer, ariaLabel = 'Recall answer', ariaDescribedBy, resetKey, numeric = false, showCorrectAnswer = true, compact = false, accent }: Props) {
+export function TypingInput({ onAnswer, answeredCorrect, correctAnswer, ariaLabel = 'Recall answer', ariaDescribedBy, resetKey, showCorrectAnswer = true, compact = false, accent }: Props) {
   const [value, setValue] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   const submittedRef = useRef(false)
@@ -42,19 +35,14 @@ export function TypingInput({ onAnswer, answeredCorrect, correctAnswer, ariaLabe
   const submit = (event?: FormEvent<HTMLFormElement>) => {
     event?.preventDefault()
     if (submittedRef.current) return
-    const answer = numeric ? value : value.trim()
-    const valid = numeric
-      ? isCompleteNumericAnswer(answer, correctAnswer.length)
-      : Boolean(answer)
-    if (valid && answeredCorrect === null) {
+    const answer = value.trim()
+    if (answer && answeredCorrect === null) {
       submittedRef.current = true
       onAnswer(answer)
     }
   }
 
-  const canSubmit = numeric
-    ? isCompleteNumericAnswer(value, correctAnswer.length)
-    : Boolean(value.trim())
+  const canSubmit = Boolean(value.trim())
 
   const borderCls =
     answeredCorrect === null
@@ -75,19 +63,11 @@ export function TypingInput({ onAnswer, answeredCorrect, correctAnswer, ariaLabe
           data-np-autofill="off"
           spellCheck={false}
           autoCorrect="off"
-          inputMode={numeric ? 'numeric' : 'text'}
-          pattern={numeric ? '[0-9]*' : undefined}
-          maxLength={numeric ? correctAnswer.length : undefined}
+          inputMode="text"
           value={value}
           onChange={e => {
             if (answeredCorrect !== null) return
-            if (!numeric || isNumericDraft(e.target.value, correctAnswer.length)) setValue(e.target.value)
-          }}
-          onPaste={e => {
-            if (!numeric) return
-            const input = e.currentTarget
-            const valid = isValidNumericInsertion(value, e.clipboardData.getData('text'), input.selectionStart ?? value.length, input.selectionEnd ?? value.length, correctAnswer.length)
-            if (!valid) e.preventDefault()
+            setValue(e.target.value)
           }}
           placeholder="Type your answer…"
           aria-label={ariaLabel}
