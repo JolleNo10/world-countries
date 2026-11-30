@@ -10,9 +10,9 @@ and proficiency meanings.
 App PageLayout owns layout geometry and responsive presentation. World
 Countries workflows own semantic rail slots. Standard map activity uses
 the left rail for geographic context and the right rail for workflow status
-and tools. The center carries the map, immediate cue and interaction. On the Home/Continent hub, Playground landing page and Quiz setup, World Countries publishes compact product navigation through `useLayoutHeader` and the existing PageLayout header slot. It carries only Home, Playground and Quiz destination choices and an accessible current state. Active Learning, Review, Progress, Drill, Practice, Recite and Quiz session/result views do not publish it; workflow titles, breadcrumbs and active-session chrome remain owned by their existing surfaces. A feature-owned slot was retained instead of restoring a duplicate app-level header or adding a router, so navigation does not alter PageLayout geometry or workflow ownership.
+and tools. The center carries the map, immediate cue and interaction. On the Home/Continent hub, Playground landing page and Quiz setup, World Countries publishes compact product navigation through `useLayoutHeader` and the existing PageLayout header slot. It carries only Home, Playground and Quiz destination choices and an accessible current state. Active Learning, Review, Progress, Drill, Practice, Free Recall and Quiz session/result views do not publish it; workflow titles, breadcrumbs and active-session chrome remain owned by their existing surfaces. A feature-owned slot was retained instead of restoring a duplicate app-level header or adding a router, so navigation does not alter PageLayout geometry or workflow ownership.
 
-Active Drill, Practice, Recite, Today Review and map-backed Learning use
+Active Drill, Practice, Free Recall, Today Review and map-backed Learning use
 one feature-local task/activity presentation seam. Workflows provide direction
 when useful, a single task cue, compact hidden-rail context and meaningful
 progress. Setup, overview, readiness and completion own their own
@@ -83,10 +83,11 @@ Check and native submit share one deduplicated path and reject blank answers.
 Exact, fuzzy, incorrect and revealed feedback use the shared centered
 overlay over the active map or artwork. The dock owns answer entry and
 answerable-state actions, including workflow-owned Review delayed-retry Skip
-and Recite Reveal / Skip. Exact feedback lasts **500 ms**. Incorrect and revealed
+and Free Recall capital Skip. Exact feedback lasts **500 ms**. Incorrect and revealed
 feedback lasts **1800 ms**. Resolved prompts advance after the relevant
-dwell without a generic Continue/Next action. [Recite](ACTIVITIES.md#recite)
-retains its incorrect-answer retry exception.
+dwell without a generic Continue/Next action. Free Recall uses a local repeated-entry
+form: incorrect answers retry without disclosure, accepted Countries return to
+unordered entry, and a Capital can be skipped without ending the run.
 
 By default, accepted fuzzy feedback enters inline spelling practice that
 requires two consecutive exact spellings. Focus moves to the spelling input

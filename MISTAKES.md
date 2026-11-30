@@ -352,3 +352,7 @@ tests, including uncontrolled clients and delayed activation.
 
 - A PowerShell replacement helper initially conflicted with the built-in `R` alias and used literal `\n` text in a few exact replacements. Rename helpers descriptively, use here-strings for multiline replacements, and inspect the edited region before testing.
 - A broad test-string replacement changed a typed Capital recall assertion while updating Map Challenge copy. Scope replacements to the surrounding test block and rerun the focused suite immediately after presentation changes.
+
+# Step 3 Free Recall edits
+
+- A direct-edit attempt used unavailable Python and shell-escaped multiline replacements, so the first documentation command failed before changing files. Prefer the host Node toolchain on this Windows workspace, use literal here-strings, and inspect each changed region immediately.

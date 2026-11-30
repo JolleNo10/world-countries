@@ -12,8 +12,8 @@ vi.mock('./drill/WorldCountriesDrill', () => ({
   WorldCountriesDrill: ({ onExit, initialActivity, initialScope, returnLabel }: { onExit?: () => void; initialActivity?: { kind: string; mode?: string }; initialScope?: { kind: string; subregionId?: string }; returnLabel?: string }) => createElement('div', { 'data-testid': 'drill-workflow' }, createElement('button', { type: 'button', onClick: onExit }, returnLabel ?? 'Exit Drill'), ['Drill workflow', initialActivity?.kind ?? 'drill', initialActivity?.mode, initialScope?.kind, initialScope?.subregionId].filter(Boolean).join(' ')),
 }))
 
-vi.mock('./recite/WorldCountriesRecite', () => ({
-  WorldCountriesRecite: ({ onExit, returnLabel }: { onExit?: () => void; returnLabel?: string }) => createElement('div', { 'data-testid': 'recite-workflow' }, createElement('button', { type: 'button', onClick: onExit }, returnLabel ?? 'Exit Recite'), 'Recite workflow'),
+vi.mock('./freeRecall/WorldCountriesFreeRecall', () => ({
+  WorldCountriesFreeRecall: ({ onExit, returnLabel }: { onExit?: () => void; returnLabel?: string }) => createElement('div', { 'data-testid': 'free-recall-workflow' }, createElement('button', { type: 'button', onClick: onExit }, returnLabel ?? 'Exit Free Recall'), 'Free Recall workflow'),
 }))
 
 vi.mock('./today/WorldCountriesToday', () => ({
@@ -85,7 +85,7 @@ describe('World Countries product navigation', () => {
     await act(async () => productButton(mount, 'Playground')?.click())
 
     expect(mount.querySelector('#world-countries-play-heading')).not.toBeNull()
-    expect(mount.querySelector('[data-play-activity="recite"]')).not.toBeNull()
+    expect(mount.querySelector('[data-play-activity="free-recall"]')).not.toBeNull()
     expect(mount.querySelector('[data-play-activity="map-challenge"]')).not.toBeNull()
     expect(mount.querySelector('[data-play-activity="country-shapes"]')).not.toBeNull()
     expect(mount.querySelector('[data-play-activity="quiz"]')).toBeNull()
@@ -115,7 +115,7 @@ describe('World Countries product navigation', () => {
   it('does not publish product navigation during active workflows', async () => {
     const mount = await renderShell()
     await act(async () => productButton(mount, 'Playground')?.click())
-    await act(async () => mount.querySelector<HTMLButtonElement>('[data-play-activity="recite"]')?.click())
+    await act(async () => mount.querySelector<HTMLButtonElement>('[data-play-activity="free-recall"]')?.click())
     expect(mount.querySelector('nav[aria-label="World Countries product navigation"]')).toBeNull()
 
     await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Back to Playground')?.click())

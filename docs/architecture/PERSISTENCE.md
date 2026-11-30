@@ -160,12 +160,14 @@ compatibility boundary before normal application composition.
   recall with non-finite latency per Country in the launched run only when the
   flow grants its milestone. Fabricated performance evidence is outside this
   contract. See [Learning completion](features/world-countries/LEARNING.md#sets-staged-flows-and-completion).
-- World Countries Recite progress uses the localStorage key
-  `world-countries-recite-progress`. Its versioned record stores the latest
-  completed outcome and timestamp independently for each `(ReciteMode,
-  CountryId)` pair. Setup preferences, prompt history, incomplete sessions,
-  and flattened authored/session Country sequences remain transient; Recite
-  does not write the shared Drill-attempt namespace.
+- The legacy World Countries Recite record uses the localStorage key
+  `world-countries-recite-progress`. It is retained historical data, not active
+  Free Recall progress. Its versioned raw record stores the latest completed
+  outcome and timestamp independently for each historical `(ReciteMode,
+  CountryId)` pair. Free Recall does not read, write, convert or depend on this
+  record; `src/features/world-countries/freeRecall/legacyReciteProgress.ts`
+  owns only the feature transfer/persistence boundary so the exact key, raw
+  values and portable transfer shape remain unchanged.
 - `world-countries-journey-preference` holds one optional stable
   `ContinentId` and ignores malformed or unknown IDs. This is Today's only
   durable state. Plans, schedules, queues, retries and checkpoints remain
@@ -265,7 +267,7 @@ compatibility boundary before normal application composition.
   Raw evidence and durable milestones are authoritative. Derived proficiency
   and schedules are excluded.
 - Transfer storage is limited to the World, Continent, and Subregion metadata,
-  both Subregion learning records, Recite progress, Drill preferences, and
+  both Subregion learning records, the retained legacy Recite record, Drill preferences, and
   Journey preference. Each key maps to its raw stored string or `null` when
   absent. Raw reads and restores preserve empty strings, hidden authored order,
   and all retained membership snapshots, including Flags-only and mixed
@@ -328,4 +330,4 @@ compatibility boundary before normal application composition.
 - `src/app/settings/settings.ts`
 - `src/features/world-countries/today/journeyPreferenceStore.ts`
 - `src/features/world-countries/drill/drillPreferences.ts`
-- `src/features/world-countries/recite/reciteProgress.ts`
+- `src/features/world-countries/freeRecall/legacyReciteProgress.ts`

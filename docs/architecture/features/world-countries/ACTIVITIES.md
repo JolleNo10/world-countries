@@ -6,7 +6,7 @@ and [UI](UI.md) for shared answer handling.
 
 ## Setup and launch
 
-Home owns recorded Drill entry from its Next Step hub and learned-Subregion shortcuts. Playground is a separate destination for the non-recording Practice modes and Recite; it selects the activity before setup. Quiz is a separate destination that opens directly into its existing finite scored setup. `WorldCountries.tsx` supplies the feature-owned navigation and keeps the originating World or Continent context for destination returns; active sessions do not publish that navigation.
+Home owns recorded Drill entry from its Next Step hub and learned-Subregion shortcuts. Playground is a separate destination for the non-recording Practice modes and Free Recall; it selects the activity before setup. Quiz is a separate destination that opens directly into its existing finite scored setup. `WorldCountries.tsx` supplies the feature-owned navigation and keeps the originating World or Continent context for destination returns; active sessions do not publish that navigation.
 
 `WorldCountriesDrill` coordinates recorded Drill and fixed non-recording Practice
 setup, active runs and results. Practice owns its execution. Drill setup and
@@ -19,7 +19,7 @@ Drill, Practice and Quiz stays within the local setup; explicit exit returns to
 the owning Home or Playground destination. Accepted recorded Drill writes still
 settle before an external destination transition.
 
-Recite setup remains transient.
+Free Recall setup and results remain transient; the retained legacy Recite record is owned only by the transfer boundary.
 
 Geography and proficiency are mutually exclusive **launch sources**. One
 explicit Countries control selects the active source. Each source retains its
@@ -42,7 +42,7 @@ membership and ordering. Compatible population changes do not rebuild the
 queue. If a population change removes a Country required by an active Drill
 or Practice session, the shared coordinator discards that incompatible
 session and returns to setup. This exception belongs to the shared
-Drill/Practice coordinator; Today Learning, Quiz, and Recite keep their own
+Drill/Practice coordinator; Today Learning, Quiz, and Free Recall keep their own
 lifecycle contracts. Later settings and evidence changes apply only to
 subsequent runs.
 Random versus ordered Drill scheduling is separate from authored order.
@@ -63,8 +63,7 @@ establishment. Setup and launch use the same membership-aware eligibility
 rules; the primary Country-and-Capital status map is omitted from Flags-only
 results because it does not represent Flag performance.
 
-Playground Practice is non-recording and offers three product activities:
-Recite, Map Challenge and Country Shapes. Map Challenge is the product-facing
+Playground Practice is non-recording and offers Map Challenge and Country Shapes; Free Recall is the separate unordered memory-reconstruction activity. Map Challenge is the product-facing
 grouping of the existing `locate-countries` and `countries-from-capitals`
 concrete modes. Both use the shared geography/proficiency setup, always answer
 by clicking the map, and retain their existing atomic skills:
@@ -85,8 +84,8 @@ Quiz respectively. The earlier choice to keep typed and map-click interactions
 under Countries from Capitals is retired because Map Challenge is now
 map-click only; the two map cues remain separate concrete modes.
 
-Practice and Quiz keep answers, progress, accuracy, retries and results
-transient. Recite retains its existing progress storage and persistence. Practice
+Practice, Quiz and Free Recall keep answers, progress, accuracy, retries and results
+transient. Free Recall writes no durable progress; the legacy Recite record remains untouched and transfer-compatible. Practice
 and Quiz write no evidence, milestones, Drill progress or activity history. Recorded Drill remains Home-owned and writes its accepted evidence
 before external navigation.
 
@@ -116,33 +115,37 @@ and effective neighbours. Found progress, hints, reveal and secondary review
 belong to session tools. The checkpoint dock summarizes resolved neighbours
 and exposes the sole explicit advancement. No completion timer advances it.
 
-## Recite
+## Free Recall
 
-Recite has exactly three ordered typed modes: Countries, Countries + Capitals
-and Countries from Capitals. Launch snapshots effective Subregion and Country
-order, mode and map assistance. Only prompt controls advance the run.
-A multi-Continent run follows the current Country's Continent on the
-non-interactive map and read-only rail, preserving effective hierarchy order.
+Free Recall is the Playground activity for unordered, non-recording memory
+reconstruction. Setup snapshots the selected active Country records, applicable
+active population, selected Subregion identities, scope label, one of two modes
+(countries or countries-capitals) and the fuzzy-matching preference. The
+session stores only recalled Country IDs, Capital outcomes keyed by CountryId,
+the pending Capital, and active/completed phase. It derives counts, missing
+membership and map presentation from that state.
 
-- `recalled`: every required prompt correct on first submission.
-- `recovered`: a retry was needed, with no reveal.
-- `revealed`: any required prompt used Reveal / Skip.
-- `unrecited`: no persisted outcome.
+Countries may be entered in any order. Answers resolve against the committed
+active population before scope membership is checked; duplicate, outside-scope,
+ambiguous, unrecognized and fuzzy outcomes remain distinct. In combined mode an
+accepted Country opens its Capital question, which can be answered, retried or
+skipped before unrestricted Country recall resumes. A skipped Capital is not
+recalled and never prevents another Country answer.
 
-Multi-prompt Countries use the worst outcome. Current-run status supersedes
-history during a run. Only completed runs replace outcomes, independently per
-mode and Country. Countries setup projects the stronger of latest Countries
-and Countries + Capitals outcomes, while the other modes remain isolated.
-A latest-outcome record lets setup status survive restart without accumulating
-run history. Reusing Drill evidence would give ordered practice unintended
-proficiency and scheduling effects. Recite writes no Learning milestones,
-readiness, Drill or Maintenance evidence.
+The active map progressively reveals recalled Countries while hiding unrecalled
+geometry and keeping the committed scope authoritative. It uses a stable World
+or single-Continent overview and never supplies an authored order, target
+location, expected answer or historical status. Results reveal missed Countries
+and Capitals only after completion or explicit Finish & reveal missing answers.
+Recall again creates a fresh run from revalidated setup; Change setup preserves
+the editable configuration. Free Recall writes no evidence, milestones,
+schedules, history or new progress records.
 
-An incorrect answer hides the expected answer and refocuses the same prompt
-after the correction dwell. Reveal / Skip resolves and advances after that
-dwell. The [shared UI contract](UI.md#typed-answers-and-accessibility) owns
-feedback timing and interaction guards.
-
+A sequential prompt queue was rejected as the session authority: it would
+constrain the learner's valid recall order and create a second expected-answer
+state. The membership sets and pending Capital above are the sole transient
+session authority. The old world-countries-recite-progress record is retained
+only as historical transfer data and is not read or written by Free Recall.
 ## Source anchors
 
 - `src/features/world-countries/drill/WorldCountriesDrill.tsx`
@@ -152,5 +155,5 @@ feedback timing and interaction guards.
 - `src/features/world-countries/practice/PracticeSession.tsx`
 - `src/features/world-countries/practice/WorldCountriesQuiz.tsx`
 - `src/features/world-countries/learning/recallSession.ts`
-- `src/features/world-countries/recite/WorldCountriesRecite.tsx`
-- `src/features/world-countries/recite/reciteSession.ts`
+- `src/features/world-countries/freeRecall/WorldCountriesFreeRecall.tsx`
+- `src/features/world-countries/freeRecall/freeRecallSession.ts`

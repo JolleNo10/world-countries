@@ -2,7 +2,6 @@ import { useCallback, useMemo, useState } from 'react'
 import type { AnswerMode } from '@/core/types'
 import { useSettings } from '@/app/settings/SettingsContext'
 import type { Continent } from '@/features/world-countries/data/countries'
-import type { SubregionId } from '@/features/world-countries/data/subregions'
 import { useCountryPopulation } from '@/features/world-countries/CountryPopulationContext'
 import { useWorldCountriesGeographyRevision } from '@/features/world-countries/geography/geographyRefresh'
 import { getContinentMetadata } from '@/features/world-countries/geography/continentMetadataStore'
@@ -10,42 +9,27 @@ import { getSubregionsForContinentInEffectiveOrder } from '@/features/world-coun
 import { readWorldCountriesGeography } from '@/features/world-countries/geography/worldScope'
 import { getCountriesForSubregionScopeInEffectiveOrder, getSubregionScopeLabel, normalizeSubregionScope, toggleContinentInScope, toggleSubregionInScope, toggleWorldScope } from '@/features/world-countries/geography/subregionScope'
 import type { SvgMapLoadState } from '@/features/world-countries/maps/SvgMapView'
-import type { WorldCountriesTypedAnswerEvaluation } from '@/features/world-countries/ui/WorldCountriesTypedAnswer'
-import {
-  continueReciteSession,
-  createReciteSession,
-  getReciteCountryOutcomes,
-  revealReciteAnswer,
-  submitReciteAnswer,
-  type ReciteCountryOutcome,
-  type ReciteMode,
-} from './reciteSession'
-import {
-  loadWorldCountriesReciteProgress,
-  saveCompletedReciteRun,
-  type WorldCountriesReciteProgress,
-} from './reciteProgress'
-import { ReciteSession, type ActiveReciteRun } from './ReciteSessionView'
-import { ReciteSessionRails } from './ReciteSessionRails'
-import { ReciteSetup } from './ReciteSetup'
-import type { ReciteMapAssistance } from './recitePresentation'
+import { FreeRecallResultsRails, FreeRecallSessionRails } from './FreeRecallSessionRails'
+import { FreeRecallResultsView, FreeRecallSessionView } from './FreeRecallSessionView'
+import { FreeRecallSetup } from './FreeRecallSetup'
+import { createFreeRecallSession, type FreeRecallMode, type FreeRecallRun, type FreeRecallSessionState } from './freeRecallSession'
+import type { SubregionId } from '@/features/world-countries/data/subregions'
 
-type RecitePhase = 'setup' | 'session' | 'complete'
 
-export function WorldCountriesRecite({ answerMode: _answerMode, onExit, returnLabel = 'Back to guided home' }: { answerMode: AnswerMode; onExit?: () => void; returnLabel?: string }) {
+type FreeRecallPhase = 'setup' | 'session' | 'results'
+
+export function WorldCountriesFreeRecall({ answerMode: _answerMode, onExit, returnLabel = 'Back to Playground' }: { answerMode: AnswerMode; onExit?: () => void; returnLabel?: string }) {
   const { settings } = useSettings()
   const activeCountries = useCountryPopulation()
   const geographyRevision = useWorldCountriesGeographyRevision()
-  const [phase, setPhase] = useState<RecitePhase>('setup')
+  const [phase, setPhase] = useState<FreeRecallPhase>('setup')
   const [selectedContinent, setSelectedContinent] = useState<Continent | null>(null)
   const [selectedSubregionIds, setSelectedSubregionIds] = useState<readonly SubregionId[]>([])
-  const [mode, setMode] = useState<ReciteMode>('countries')
-  const [assistance, setAssistance] = useState<ReciteMapAssistance>('visible')
+  const [mode, setMode] = useState<FreeRecallMode>('countries')
   const [hoveredGroupId, setHoveredGroupId] = useState<string | null>(null)
   const [mapState, setMapState] = useState<SvgMapLoadState>('loading')
   const [readyMapKey, setReadyMapKey] = useState<string | null>(null)
-  const [progress, setProgress] = useState<WorldCountriesReciteProgress>(() => loadWorldCountriesReciteProgress())
-  const [run, setRun] = useState<ActiveReciteRun | null>(null)
+  const [run, setRun] = useState<FreeRecallRun | null>(null)
 
   const geography = useMemo(() => {
     void geographyRevision
@@ -61,12 +45,12 @@ export function WorldCountriesRecite({ answerMode: _answerMode, onExit, returnLa
     void geographyRevision
     return selectedContinent ? getContinentMetadata(selectedContinent) : null
   }, [geographyRevision, selectedContinent])
-  const subregions = useMemo(() => {
-    void geographyRevision
-    return selectedContinent
+  const subregions = useMemo(
+    () => selectedContinent
       ? getSubregionsForContinentInEffectiveOrder(selectedContinent, activeCountries, continentMetadata)
-      : []
-  }, [activeCountries, continentMetadata, geographyRevision, selectedContinent])
+      : [],
+    [activeCountries, continentMetadata, geographyRevision, selectedContinent],
+  )
   const setupScopeCountries = useMemo(
     () => getCountriesForSubregionScopeInEffectiveOrder(normalizedSelection, activeCountries, selectionMetadata),
     [activeCountries, normalizedSelection, selectionMetadata],
@@ -79,98 +63,66 @@ export function WorldCountriesRecite({ answerMode: _answerMode, onExit, returnLa
     if (nextState === 'ready') setReadyMapKey(mapKey)
     else setReadyMapKey(current => current === mapKey ? null : current)
   }, [mapKey])
-
   const selectContinent = useCallback((continent: Continent) => {
     setSelectedContinent(continent)
     setHoveredGroupId(null)
   }, [])
-
   const goToWorld = useCallback(() => {
     setSelectedContinent(null)
     setHoveredGroupId(null)
   }, [])
-
   const toggleSubregion = useCallback((subregionId: SubregionId) => {
     if (!selectedContinent) return
     setSelectedSubregionIds(toggleSubregionInScope(normalizedSelection, subregionId, activeCountries, selectionMetadata).subregionIds)
   }, [activeCountries, normalizedSelection, selectedContinent, selectionMetadata])
-
   const toggleEntireContinent = useCallback(() => {
     if (!selectedContinent) return
     setSelectedSubregionIds(toggleContinentInScope(normalizedSelection, selectedContinent, activeCountries, selectionMetadata).subregionIds)
   }, [activeCountries, normalizedSelection, selectedContinent, selectionMetadata])
-
   const toggleWorldContinent = useCallback((continent: Continent) => {
     setSelectedSubregionIds(toggleContinentInScope(normalizedSelection, continent, activeCountries, selectionMetadata).subregionIds)
   }, [activeCountries, normalizedSelection, selectionMetadata])
-
   const toggleWorld = useCallback(() => {
     setSelectedSubregionIds(toggleWorldScope(normalizedSelection, activeCountries, selectionMetadata).subregionIds)
   }, [activeCountries, normalizedSelection, selectionMetadata])
 
-  const startRecite = useCallback(() => {
+  const startRun = useCallback((nextMode: FreeRecallMode = mode) => {
     if (setupScopeCountries.length === 0 || !mapReady) return
-    const sessionCountries = setupScopeCountries.map(country => ({
-      id: country.id,
-      country: country.country,
-      capital: country.capital,
-    }))
-    setRun({
-      subregionIds: selectedScopeSubregionIds,
+    const sessionCountries = setupScopeCountries.map(country => ({ id: country.id, country: country.country, capital: country.capital }))
+    const nextRun: FreeRecallRun = {
+      subregionIds: [...selectedScopeSubregionIds],
       scopeLabel: getSubregionScopeLabel(normalizedSelection, activeCountries, selectionMetadata),
-      mode,
-      assistance,
+      mode: nextMode,
+      fuzzyMatching: settings.worldCountriesFuzzyAnswerMatching,
       population: [...activeCountries],
       scopeCountries: [...setupScopeCountries],
-      session: createReciteSession(mode, sessionCountries, { randomize: assistance === 'random' }),
-    })
+      session: createFreeRecallSession(nextMode, sessionCountries),
+    }
+    setRun(nextRun)
     setPhase('session')
     setHoveredGroupId(null)
-  }, [activeCountries, assistance, mapReady, mode, normalizedSelection, selectedScopeSubregionIds, selectionMetadata, setupScopeCountries])
+  }, [activeCountries, mapReady, mode, normalizedSelection, selectedScopeSubregionIds, selectionMetadata, settings.worldCountriesFuzzyAnswerMatching, setupScopeCountries])
 
-  const submitAnswer = useCallback((evaluation: WorldCountriesTypedAnswerEvaluation) => {
-    if (!run || evaluation.outcome === 'wrong-kind') return
-    setRun({ ...run, session: submitReciteAnswer(run.session, evaluation.outcome === 'exact' || evaluation.outcome === 'fuzzy') })
-  }, [run])
-
-  const revealAnswer = useCallback(() => {
-    if (!run) return
-    setRun({ ...run, session: revealReciteAnswer(run.session) })
-  }, [run])
-
-  const continueSession = useCallback(() => {
-    if (!run) return
-    const session = continueReciteSession(run.session)
-    setRun({ ...run, session })
-    if (session.phase !== 'complete') return
-    const outcomes = getReciteCountryOutcomes(session)
-    if (outcomes.some(outcome => outcome === null)) return
-    const completedOutcomes = outcomes.map((outcome, index) => ({
-      countryId: session.countries[index].id,
-      outcome: outcome as ReciteCountryOutcome,
-    }))
-    setProgress(saveCompletedReciteRun(run.mode, completedOutcomes))
-    setPhase('complete')
-  }, [run])
-
+  const updateSession = useCallback((session: FreeRecallSessionState) => {
+    setRun(current => current ? { ...current, session } : current)
+    if (session.phase === 'complete') setPhase('results')
+  }, [])
   const backToSetup = useCallback(() => {
     setRun(null)
     setPhase('setup')
   }, [])
-
-
-  const reciteAgain = useCallback(() => {
+  const recallAgain = useCallback(() => {
     if (!run) return
-    setRun({
-      ...run,
-      session: createReciteSession(run.mode, run.session.countries, { randomize: run.assistance === 'random' }),
-    })
-    setPhase('session')
-  }, [run])
+    startRun(run.mode)
+  }, [run, startRun])
+  const changeSetup = useCallback(() => {
+    setRun(null)
+    setPhase('setup')
+  }, [])
 
   if (phase === 'setup') {
     return (
-      <ReciteSetup
+      <FreeRecallSetup
         activeCountries={activeCountries}
         selectedContinent={selectedContinent}
         selectedScopeSubregionIds={selectedScopeSubregionIds}
@@ -189,13 +141,10 @@ export function WorldCountriesRecite({ answerMode: _answerMode, onExit, returnLa
         onSelectEntireContinent={toggleEntireContinent}
         onMapStateChange={handleMapStateChange}
         mode={mode}
-        assistance={assistance}
         onModeChange={setMode}
-        onAssistanceChange={setAssistance}
         canStart={Boolean(setupScopeCountries.length > 0 && mapReady)}
         mapState={mapState}
-        onStart={startRecite}
-        progress={progress}
+        onStart={() => startRun()}
         onExit={onExit}
         returnLabel={returnLabel}
       />
@@ -203,19 +152,19 @@ export function WorldCountriesRecite({ answerMode: _answerMode, onExit, returnLa
   }
 
   if (!run) return null
+  if (phase === 'results') {
+    return (
+      <>
+        <FreeRecallResultsRails run={run} onRecallAgain={recallAgain} onChangeSetup={changeSetup} onExit={onExit ?? (() => undefined)} />
+        <FreeRecallResultsView run={run} />
+      </>
+    )
+  }
+
   return (
     <>
-      <ReciteSessionRails run={run} phase={phase} onExit={backToSetup} />
-      <ReciteSession
-        run={run}
-        phase={phase}
-        fuzzyMatching={settings.worldCountriesFuzzyAnswerMatching}
-        onSubmit={submitAnswer}
-        onReveal={revealAnswer}
-        onContinue={continueSession}
-        onReciteAgain={reciteAgain}
-        onBackToSetup={backToSetup}
-      />
+      <FreeRecallSessionRails run={run} onBackToSetup={backToSetup} onFinish={() => updateSession({ ...run.session, phase: 'complete', pendingCapitalCountryId: null })} />
+      <FreeRecallSessionView run={run} onSessionChange={updateSession} onFinish={() => setPhase('results')} />
     </>
   )
 }

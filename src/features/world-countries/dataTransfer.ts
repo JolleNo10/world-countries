@@ -17,7 +17,7 @@ import {
 } from './learning/subregionLearningStore'
 import { isGeographyMnemonicTargetId } from './mnemonics/geographyMnemonicIds'
 import { validateSubregionMnemonicEntry } from './mnemonics/geographyMnemonics'
-import { RECITE_PROGRESS_STORAGE_KEY } from './recite/reciteProgress'
+import { RECITE_PROGRESS_STORAGE_KEY } from './freeRecall/legacyReciteProgress'
 import { JOURNEY_PREFERENCE_STORAGE_KEY } from './today/journeyPreferenceStore'
 
 const FEATURE_STORAGE_KEYS = [

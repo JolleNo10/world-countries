@@ -6,7 +6,7 @@ import { countries } from './data/countries'
 import { countryClassifications } from './data/countryClassification'
 import { normalizeWorldCountriesIncludedEntityGroups, resolveCountrySet } from './geography/countrySet'
 import { WorldCountriesDrill, type WorldCountriesDrillInitialScope } from '@/features/world-countries/drill/WorldCountriesDrill'
-import { WorldCountriesRecite } from '@/features/world-countries/recite/WorldCountriesRecite'
+import { WorldCountriesFreeRecall } from '@/features/world-countries/freeRecall/WorldCountriesFreeRecall'
 import { WorldCountriesToday } from '@/features/world-countries/today/WorldCountriesToday'
 import type { WorldCountriesTodayNavigation } from '@/features/world-countries/today/WorldCountriesToday'
 import { WorldCountriesQuiz, type WorldCountriesQuizInitialScope } from '@/features/world-countries/practice/WorldCountriesQuiz'
@@ -16,7 +16,7 @@ import { CountryPopulationProvider } from './CountryPopulationContext'
 import type { WorldCountriesPracticeMode } from './practice/practiceModes'
 import type { WorldCountriesSetupActivity } from './drill/setupActivity'
 
-type WorldCountriesArea = 'home' | 'continent' | 'playground' | 'drill' | 'recite' | 'quiz'
+type WorldCountriesArea = 'home' | 'continent' | 'playground' | 'drill' | 'free-recall' | 'quiz'
 type DrillEntry = {
   activity: WorldCountriesSetupActivity
   initialScope?: WorldCountriesDrillInitialScope
@@ -54,7 +54,7 @@ export function WorldCountries({ answerMode }: { answerMode: AnswerMode }) {
     setArea(continent ? 'continent' : 'home')
   }, [continent])
   const openPlayground = useCallback(() => setArea('playground'), [])
-  const openRecite = useCallback(() => setArea('recite'), [])
+  const openFreeRecall = useCallback(() => setArea('free-recall'), [])
   const openQuiz = useCallback(() => {
     setQuizEntry(continent ? { kind: 'continent', continent } : { kind: 'world' })
     setArea('quiz')
@@ -84,9 +84,9 @@ export function WorldCountries({ answerMode }: { answerMode: AnswerMode }) {
     <CountryPopulationProvider countries={activeCountries}>
       {area === 'home' && <WorldCountriesToday answerMode={answerMode} navigation={homeNavigation} onNavigate={openTodayNavigation} onSelectContinent={goToContinent} />}
       {area === 'continent' && continent && <WorldCountriesToday answerMode={answerMode} continent={continent} worldJourneyContinent={worldJourneyContinent} navigation={homeNavigation} onNavigate={openTodayNavigation} onSelectContinent={goToContinent} onWorld={goHome} />}
-      {area === 'playground' && <Playground navigation={playgroundNavigation} scopeLabel={continent ?? 'World'} scopeContinent={continent ?? undefined} onBack={goToScope} onOpenRecite={openRecite} onOpenPractice={openPractice} />}
+      {area === 'playground' && <Playground navigation={playgroundNavigation} scopeLabel={continent ?? 'World'} scopeContinent={continent ?? undefined} onBack={goToScope} onOpenFreeRecall={openFreeRecall} onOpenPractice={openPractice} />}
       {area === 'drill' && <WorldCountriesDrill answerMode={answerMode} onExit={exitDrillEntry} returnLabel={drillEntry?.activity.kind === 'practice' ? 'Back to Playground' : returnLabel} initialActivity={drillEntry?.activity} initialScope={drillEntry?.initialScope} />}
-      {area === 'recite' && <WorldCountriesRecite answerMode={answerMode} onExit={() => setArea('playground')} returnLabel="Back to Playground" />}
+      {area === 'free-recall' && <WorldCountriesFreeRecall answerMode={answerMode} onExit={() => setArea('playground')} returnLabel="Back to Playground" />}
       {area === 'quiz' && <WorldCountriesQuiz answerMode={answerMode} onExit={goToScope} returnLabel={returnLabel} initialScope={quizEntry} navigation={quizNavigation} />}
     </CountryPopulationProvider>
   )

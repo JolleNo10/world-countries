@@ -23,9 +23,11 @@ cannot infer this context and repeatedly over- or under-zoomed. A frame per
 prompt would break repeated spatial orientation. Validated authored metadata
 remains authoritative even when geometry helps author it.
 
-Applicable active Today, Drill, Learning, Practice, Quiz and Recite requests
-use the current Subregion frame across prompt, retry and answer-kind changes.
-Setup, navigation, authoring and progress request overview or explicit framing.
+Applicable active Today, Drill, Learning, Practice and Quiz requests use the
+current Subregion frame across prompt, retry and answer-kind changes. Free Recall
+uses a stable World or single-Continent overview for its committed scope and does
+not follow an expected Country. Setup, navigation, authoring and progress request
+overview or explicit framing.
 Neighbours and Country from Shape retain target-local and Country-fit intent,
 respectively. An unresolvable authored frame falls back to the complete regional
 map.
@@ -82,7 +84,7 @@ definitions and dirty glow filters before styling Countries and rendering
 outlines. The controller restores authored styles and coordinates cleanup.
 Runtime resources are scoped to the mounted SVG and independent of other
 effects. Generic hidden IDs suppress Country geometry, labels, accessibility
-description and interaction. Recite-specific CSS or DOM mutation would move
+description and interaction. Free Recall-specific CSS or DOM mutation would move
 source ownership into the workflow. Selectable and hoverable membership
 remain caller-controlled and separate from assistance.
 
