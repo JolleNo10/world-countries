@@ -49,6 +49,7 @@ function renderSession(run: NeighboursQuizRun) {
   function Harness() {
     const [session, setSession] = useState<NeighboursQuizSessionState>(() => createNeighboursQuizSession(run))
     return createElement(NeighboursQuizSession, {
+      challengeLabel: 'Neighbours',
       run,
       session,
       onSessionChange: setSession,
@@ -331,7 +332,7 @@ describe('Neighbours Quiz session', () => {
     mockedMapState = 'error'
     act(() => root?.render(createElement(PageLayoutProvider, null, createElement(PageLayout, null, createElement(() => {
       const [session, setSession] = useState<NeighboursQuizSessionState>(() => createNeighboursQuizSession(run))
-      return createElement(NeighboursQuizSession, { run, session, onSessionChange: setSession, onAdvance: vi.fn() })
+      return createElement(NeighboursQuizSession, { challengeLabel: 'Neighbours', run, session, onSessionChange: setSession, onAdvance: vi.fn() })
     })))))
     expect(mount.textContent).toContain('The map is unavailable')
     expect(toolButton(mount, 'Show map').disabled).toBe(true)

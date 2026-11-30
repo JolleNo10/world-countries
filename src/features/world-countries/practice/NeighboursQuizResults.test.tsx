@@ -4,7 +4,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { countries } from '@/features/world-countries/data/countries'
-import { applyNeighboursGuess, createNeighboursQuizRun, createNeighboursQuizSession, revealNeighboursMap, showNeighboursNumber, type NeighboursQuizRun, type NeighboursQuizSessionState } from './neighboursRun'
+import { advanceNeighboursTarget, applyNeighboursGuess, createNeighboursQuizRun, createNeighboursQuizSession, revealNeighboursMap, showNeighboursNumber, type NeighboursQuizRun, type NeighboursQuizSessionState } from './neighboursRun'
 import { NeighboursQuizResults } from './NeighboursQuizResults'
 
 let root: Root | null = null
@@ -52,10 +52,25 @@ describe('Neighbours Quiz results', () => {
     expect(mount.textContent).toContain('Perfect Countries')
     expect(mount.textContent).toContain('Wrong guesses')
     expect(mount.textContent).toContain('Review imperfect Countries')
+    expect(mount.querySelectorAll('[data-primary-action]')).toHaveLength(1)
+    expect([...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'New quiz')?.hasAttribute('data-primary-action')).toBe(false)
     expect(mount.textContent).toContain('Austria')
 
     act(() => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Retry missed'))?.click())
     expect(onRetryMissed).toHaveBeenCalledOnce()
+  })
+
+  it('makes New quiz the sole primary action when all targets are perfect', () => {
+    const run = createNeighboursQuizRun({ scopeCountries: [country('DE')], activeCountries: countries, questionCount: 'all' })!
+    let session = createNeighboursQuizSession(run)
+    for (const neighbourId of run.questions[0]!.requiredNeighbourIds) {
+      session = applyNeighboursGuess(session, { countryId: neighbourId, submittedAnswer: country(neighbourId).country }).state
+    }
+    session = advanceNeighboursTarget(session)
+    const { mount } = renderResults(run, session)
+
+    expect(mount.querySelectorAll('[data-primary-action]')).toHaveLength(1)
+    expect(mount.querySelector<HTMLButtonElement>('button[data-primary-action]')?.textContent).toBe('New quiz')
   })
 
   it('counts a hinted otherwise-clean target as imperfect and retryable', () => {

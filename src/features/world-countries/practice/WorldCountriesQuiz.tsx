@@ -54,7 +54,7 @@ const QUIZ_TYPE_DEFINITIONS: Record<QuizType, QuizTypeDefinition> = {
   'countries-from-flags': {
     label: 'Identify Flags',
     description: 'Name the Country shown by a flag.',
-    emptyStateLabel: 'Choose at least one Subregion',
+    emptyStateLabel: 'No eligible flags are available in this selection.',
     skill: 'flag-to-country',
   },
   'flags-from-countries': {
@@ -74,6 +74,7 @@ const QUIZ_TYPES = Object.keys(QUIZ_TYPE_DEFINITIONS) as QuizType[]
 
 interface ActiveRecallQuizRun {
   type: 'recall'
+  challengeLabel: string
   run: PracticeQuizRun
   session: RecallSessionState<PracticeQuizDirection>
   answers: readonly PracticeRecallAnswer[]
@@ -81,6 +82,7 @@ interface ActiveRecallQuizRun {
 
 interface ActiveNeighboursQuizRun {
   type: 'neighbours'
+  challengeLabel: string
   run: NeighboursQuizRun
   session: NeighboursQuizSessionState
 }
@@ -161,11 +163,11 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
     if (quizSkill) {
       const run = createPracticeQuizRun({ scopeCountries: setupScopeCountries, activeCountries, questionCount: normalizedQuestionCount, skill: quizSkill, scopeLabel, fuzzyMatching: settings.worldCountriesFuzzyAnswerMatching })
       if (!run) return
-      setActiveRun({ type: 'recall', run, session: run.session, answers: [] })
+      setActiveRun({ type: 'recall', challengeLabel: QUIZ_TYPE_DEFINITIONS[quizType].label, run, session: run.session, answers: [] })
     } else {
       const run = createNeighboursQuizRun({ scopeCountries: setupScopeCountries, activeCountries, questionCount: normalizedQuestionCount, scopeLabel, fuzzyMatching: settings.worldCountriesFuzzyAnswerMatching })
       if (!run) return
-      setActiveRun({ type: 'neighbours', run, session: createNeighboursQuizSession(run) })
+      setActiveRun({ type: 'neighbours', challengeLabel: QUIZ_TYPE_DEFINITIONS.neighbours.label, run, session: createNeighboursQuizSession(run) })
     }
     setPhase('session')
     setHoveredGroupId(null)
@@ -213,12 +215,12 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
       if (missedCountryIds.length === 0) return
       const run = createPracticeQuizRetryRun(activeRun.run, missedCountryIds)
       if (!run) return
-      setActiveRun({ type: 'recall', run, session: run.session, answers: [] })
+      setActiveRun({ type: 'recall', challengeLabel: activeRun.challengeLabel, run, session: run.session, answers: [] })
     } else {
       const missedTargetIds = summarizeNeighboursRun(activeRun.run, activeRun.session).imperfectTargetIds
       const run = createNeighboursRetryRun(activeRun.run, missedTargetIds)
       if (!run) return
-      setActiveRun({ type: 'neighbours', run, session: createNeighboursQuizSession(run) })
+      setActiveRun({ type: 'neighbours', challengeLabel: activeRun.challengeLabel, run, session: createNeighboursQuizSession(run) })
     }
     setPhase('session')
   }, [activeRun])
@@ -249,6 +251,7 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
     normalizedQuestionCount={normalizedQuestionCount}
     setupQuestionTargetCount={setupQuestionTargetCount}
     setupScopeCountryCount={setupScopeCountries.length}
+    eligibleNeighboursTargetCount={eligibleNeighboursTargetCountries.length}
     onQuizTypeChange={setQuizType}
     onQuestionCountChange={setQuestionCount}
     onStart={startQuiz}
@@ -264,16 +267,16 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
     navigation={navigation}
   />
 
-  if (phase === 'session' && activeRun?.type === 'recall') return <RecallQuizSession run={activeRun.run} session={activeRun.session} fuzzyMatching={activeRun.run.fuzzyMatching} correctCount={activeRun.answers.filter(answer => isPracticeRecallCorrect(answer.outcome)).length} onAnswer={submitAnswer} onAdvance={advanceQuiz} onExit={changeSetup} />
-  if (phase === 'session' && activeRun?.type === 'neighbours') return <NeighboursQuizSession run={activeRun.run} session={activeRun.session} onSessionChange={updateNeighboursSession} onAdvance={advanceNeighbours} onExit={changeSetup} />
-  if (phase === 'results' && activeRun?.type === 'recall') return <QuizResults run={activeRun.run} quizLabel={QUIZ_TYPE_DEFINITIONS[quizType].label} answers={activeRun.answers} onRetryMissed={retryMissed} onNewQuiz={startNewQuiz} onChangeSetup={changeSetup} />
-  if (phase === 'results' && activeRun?.type === 'neighbours') return <NeighboursQuizResults run={activeRun.run} quizLabel={QUIZ_TYPE_DEFINITIONS.neighbours.label} session={activeRun.session} onRetryMissed={retryMissed} onNewQuiz={startNewQuiz} onChangeSetup={changeSetup} />
+  if (phase === 'session' && activeRun?.type === 'recall') return <RecallQuizSession challengeLabel={activeRun.challengeLabel} run={activeRun.run} session={activeRun.session} fuzzyMatching={activeRun.run.fuzzyMatching} correctCount={activeRun.answers.filter(answer => isPracticeRecallCorrect(answer.outcome)).length} answeredCount={activeRun.answers.length} onAnswer={submitAnswer} onAdvance={advanceQuiz} onExit={changeSetup} />
+  if (phase === 'session' && activeRun?.type === 'neighbours') return <NeighboursQuizSession challengeLabel={activeRun.challengeLabel} run={activeRun.run} session={activeRun.session} onSessionChange={updateNeighboursSession} onAdvance={advanceNeighbours} onExit={changeSetup} />
+  if (phase === 'results' && activeRun?.type === 'recall') return <QuizResults run={activeRun.run} quizLabel={activeRun.challengeLabel} answers={activeRun.answers} onRetryMissed={retryMissed} onNewQuiz={startNewQuiz} onChangeSetup={changeSetup} />
+  if (phase === 'results' && activeRun?.type === 'neighbours') return <NeighboursQuizResults run={activeRun.run} quizLabel={activeRun.challengeLabel} session={activeRun.session} onRetryMissed={retryMissed} onNewQuiz={startNewQuiz} onChangeSetup={changeSetup} />
   return null
 }
 
 function QuizSetupPhase({
   activeCountries, normalizedSelection, selectionMetadata, worldOrder, subregionOrder, setupContinent, quizType, scopeLabel,
-  hoveredGroupId, normalizedQuestionCount, setupQuestionTargetCount, setupScopeCountryCount,
+  hoveredGroupId, normalizedQuestionCount, setupQuestionTargetCount, setupScopeCountryCount, eligibleNeighboursTargetCount,
   onQuizTypeChange, onQuestionCountChange, onStart, onHoverGroup, onWorld, onSelectContinent,
   onToggleContinent, onToggleWorld, onToggleSubregion, onSelectEntireContinent, onExit, returnLabel, navigation,
 }: {
@@ -289,6 +292,7 @@ function QuizSetupPhase({
   normalizedQuestionCount: PracticeQuestionCount
   setupQuestionTargetCount: number
   setupScopeCountryCount: number
+  eligibleNeighboursTargetCount: number
   onQuizTypeChange: (value: QuizType) => void
   onQuestionCountChange: (value: PracticeQuestionCount) => void
   onStart: () => void
@@ -306,7 +310,13 @@ function QuizSetupPhase({
   const quizTypeDefinition = QUIZ_TYPE_DEFINITIONS[quizType]
   const [mapOpen, setMapOpen] = useState(false)
   const canStart = setupQuestionTargetCount > 0 && isPracticeQuestionCountValid(normalizedQuestionCount, setupQuestionTargetCount)
-  const startButtonLabel = canStart ? 'Start Quiz' : quizTypeDefinition.emptyStateLabel
+  const unavailableReason = (() => {
+    if (setupScopeCountryCount === 0) return 'Choose at least one Subregion'
+    if (quizType === 'neighbours' && eligibleNeighboursTargetCount === 0) return 'No eligible land-border targets in this selection.'
+    if (setupQuestionTargetCount === 0) return quizTypeDefinition.emptyStateLabel
+    if (!isPracticeQuestionCountValid(normalizedQuestionCount, setupQuestionTargetCount)) return 'Choose a valid question count for this challenge.'
+    return null
+  })()
   const rails = useMemo(() => ({
     left: <GeographySelectionRail level={setupContinent ? 'continent' : 'world'} setupContinent={setupContinent} selection={normalizedSelection} selectionMetadata={selectionMetadata} worldOrder={worldOrder} subregionOrder={subregionOrder} entries={activeCountries} hoveredGroupId={hoveredGroupId} onHoverGroup={onHoverGroup} onWorld={onWorld} onSelectContinent={onSelectContinent} onToggleContinent={onToggleContinent} onToggleWorld={onToggleWorld} onToggleSubregion={onToggleSubregion} onSelectEntireContinent={onSelectEntireContinent} headingId="world-countries-quiz-geography-heading" />,
     leftLabel: 'Geography',
@@ -343,17 +353,17 @@ function QuizSetupPhase({
         <div className="grid grid-cols-2 gap-2">
           {PRACTICE_QUESTION_COUNTS.map(candidate => {
             const disabled = candidate !== 'all' && candidate > setupQuestionTargetCount
-            return <label key={candidate} className={'flex cursor-pointer items-center justify-center rounded-lg border px-3 py-2.5 text-sm font-semibold ' + questionCountClass(normalizedQuestionCount, candidate, disabled)}>
+            return <label key={candidate} className={'flex cursor-pointer items-center justify-center rounded-lg border px-3 py-2.5 text-sm font-semibold focus-within:ring-2 focus-within:ring-violet-500 ' + questionCountClass(normalizedQuestionCount, candidate, disabled)}>
               <input type="radio" name="world-countries-quiz-question-count" value={candidate} checked={normalizedQuestionCount === candidate} disabled={disabled} onChange={() => onQuestionCountChange(candidate)} className="sr-only" />
               {candidate === 'all' ? 'All' : candidate}
             </label>
           })}
         </div>
-        <p className="text-xs text-zinc-500">{setupQuestionTargetCount > 0 ? (Math.min(normalizedQuestionCount === 'all' ? setupQuestionTargetCount : normalizedQuestionCount, setupQuestionTargetCount) + ' eligible questions for this challenge.') : quizTypeDefinition.emptyStateLabel}</p>
+        {setupQuestionTargetCount > 0 && <p className="text-xs text-zinc-500">{Math.min(normalizedQuestionCount === 'all' ? setupQuestionTargetCount : normalizedQuestionCount, setupQuestionTargetCount)} questions selected from {setupQuestionTargetCount} eligible targets.</p>}
       </fieldset>
       <p className="text-xs leading-relaxed text-zinc-500">Quiz is a finite, randomized challenge and does not affect mastery or scheduling.</p>
-      {setupQuestionTargetCount === 0 && <p className="text-sm text-amber-300" role="alert">{quizTypeDefinition.emptyStateLabel}</p>}
-      <button type="button" data-primary-action disabled={!canStart} onClick={onStart} className="w-full rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-40">{startButtonLabel}</button>
+      {unavailableReason && <p className="text-sm text-amber-300" role="alert">{unavailableReason}</p>}
+      <button type="button" data-primary-action disabled={!canStart} onClick={onStart} className="w-full rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-40">Start Quiz</button>
       {onExit && <button type="button" onClick={onExit} className="w-full rounded-lg border border-zinc-700 px-3 py-2.5 text-sm font-semibold text-zinc-300 hover:border-cyan-500 hover:text-zinc-100">{returnLabel}</button>}
       <button type="button" aria-expanded={mapOpen} onClick={() => setMapOpen(open => !open)} className="w-full rounded-lg border border-zinc-800 px-3 py-2 text-sm font-semibold text-zinc-400 hover:border-violet-500 hover:text-zinc-100">{mapOpen ? 'Hide map and geography editor' : 'View map and edit geography'}</button>
       {mapOpen && <div className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-950/40 p-2">

@@ -198,6 +198,8 @@ describe('World Countries Quiz', () => {
     expect(mount.textContent).toContain('Recall the Country from a Capital.')
 
     startQuiz(mount)
+    expect(mount.querySelector('[data-quiz-active-challenge]')?.textContent).toContain('Reverse Capitals')
+    expect(mount.textContent).toContain('Question 1 / 1')
     expect(mount.querySelector('#world-countries-recall-quiz-question')?.textContent).toContain(norway.capital)
     expect(mount.querySelector('#world-countries-recall-quiz-question')?.textContent).toContain('What country')
     expect(mount.querySelector<HTMLInputElement>('input')?.placeholder).toBe('Type your answer…')
@@ -394,7 +396,7 @@ describe('World Countries Quiz', () => {
     expect(choices().every(choice => choice.disabled)).toBe(true)
     expect(mount.textContent).toContain(`You selected ${selected.country}`)
     expect(mount.textContent).toContain('Correct flag')
-    expect(mount.textContent).toContain('0 correct')
+    expect(mount.querySelector('[data-world-countries-session-progress]')?.textContent).toContain('Accuracy 0 / 1')
     act(() => vi.advanceTimersByTime(3600))
     expect(mount.textContent).toContain('Question 2 / 4')
     expect(choices().every(choice => !choice.disabled)).toBe(true)
@@ -402,7 +404,7 @@ describe('World Countries Quiz', () => {
 
     const second = questionTarget()
     act(() => choices().find(choice => source(choice) === getCountryFlagUrl(second.id))!.click())
-    expect(mount.textContent).toContain('1 correct')
+    expect(mount.querySelector('[data-world-countries-session-progress]')?.textContent).toContain('Accuracy 1 / 2')
     act(() => vi.advanceTimersByTime(500))
     for (let index = 0; index < 2; index++) {
       clickButton(mount, "Don't know")
@@ -416,7 +418,7 @@ describe('World Countries Quiz', () => {
 
     clickButton(mount, 'Retry missed')
     expect(mount.textContent).toContain('Question 1 / 3')
-    expect(mount.textContent).toContain('0 correct')
+    expect(mount.querySelector('[data-world-countries-session-progress]')).toBeNull()
     expect(questionTarget().id).not.toBe(second.id)
     expect(new Set(choices().map(source))).toEqual(new Set(originalOptions))
   })
@@ -463,7 +465,7 @@ describe('World Countries Quiz', () => {
   it('requires at least two usable flags to launch selection', () => {
     const mount = renderQuiz([countries.find(country => country.id === 'NO')!])
     selectQuizType(mount, 'flags-from-countries')
-    const start = [...mount.querySelectorAll('button')].find(button => button.textContent === 'At least two distinct flags are needed')
+    const start = [...mount.querySelectorAll('button')].find(button => button.textContent === 'Start Quiz')
     expect(start?.disabled).toBe(true)
   })
 
@@ -480,6 +482,24 @@ describe('World Countries Quiz', () => {
     expect(mount.textContent).toContain('2 active Countries available.')
   })
 
+  it('distinguishes an empty geographic scope from an ineligible challenge', () => {
+    const empty = renderQuiz([])
+    expect(empty.querySelector('[role="alert"]')?.textContent).toBe('Choose at least one Subregion')
+    expect(empty.querySelectorAll('[role="alert"]')).toHaveLength(1)
+    expect([...empty.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Start Quiz')?.disabled).toBe(true)
+
+    const isolatedScope = renderQuiz([countries.find(country => country.id === 'US')!])
+    selectQuizType(isolatedScope, 'neighbours')
+    expect(isolatedScope.querySelector('[role="alert"]')?.textContent).toContain('land-border targets')
+    expect(isolatedScope.querySelectorAll('[role="alert"]')).toHaveLength(1)
+
+    const singleCountry = countries.find(country => country.id === 'NO')!
+    const ineligible = renderQuiz([singleCountry])
+    selectQuizType(ineligible, 'flags-from-countries')
+    expect(ineligible.querySelector('[role="alert"]')?.textContent).toContain('distinct flags')
+    expect(ineligible.querySelectorAll('[role="alert"]')).toHaveLength(1)
+  })
+
   it('offers Neighbours with eligible-target counts and routes to its multi-answer session', () => {
     vi.useFakeTimers()
     const activeCountries = ['DE', 'PL', 'AT'].map(id => countries.find(country => country.id === id)!)
@@ -487,7 +507,7 @@ describe('World Countries Quiz', () => {
 
     act(() => mount.querySelector<HTMLInputElement>('input[name="world-countries-quiz-type"][value="neighbours"]')?.click())
     expect(mount.textContent).toContain('Neighbours')
-    expect(mount.textContent).toContain('3 eligible questions for this challenge.')
+    expect(mount.textContent).toContain('3 questions selected from 3 eligible targets.')
     expect((mount.querySelector('input[value="10"]') as HTMLInputElement).disabled).toBe(true)
     expect(mount.querySelector('[aria-labelledby="world-countries-quiz-controls-heading"]')).toBeNull()
 
@@ -507,6 +527,14 @@ describe('World Countries Quiz', () => {
     expect([...mount.querySelectorAll<HTMLButtonElement>('button')].some(button => button.textContent === 'Start Quiz')).toBe(true)
     startQuiz(mount)
     expect([...mount.querySelectorAll<HTMLButtonElement>('button')].some(button => button.textContent === 'Start Quiz')).toBe(false)
+  })
+
+  it('exits an active Quiz to its local setup', () => {
+    const mount = renderQuiz()
+    startQuiz(mount)
+    clickButton(mount, 'Exit Quiz')
+    expect(mount.textContent).toContain('Choose a focused geography challenge.')
+    expect(mount.querySelector('#world-countries-recall-quiz-question')).toBeNull()
   })
 
   it('keeps an active Neighbours run snapshot when live geography changes', () => {

@@ -96,8 +96,7 @@ product challenges retain the existing type IDs and execution directions:
 **Capitals** (Country → Capital), **Reverse Capitals** (Capital → Country),
 **Identify Flags** (flag → Country), **Match Flags** (Country → flag), and
 **Neighbours** (multi-answer land-border recall). The product labels are owned
-by `QUIZ_TYPE_DEFINITIONS`; no separate challenge registry or durable
-`map-challenge` identity is introduced.
+by `QUIZ_TYPE_DEFINITIONS`; there is no separate challenge-label registry.
 
 The Quiz coordinator opens directly into a challenge-first setup. Native
 challenge selection, question count and a compact scope summary are central;

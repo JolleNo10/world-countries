@@ -37,7 +37,8 @@ function NeighboursQuizMapMeta({ targetIndex, totalTargets }: {
   )
 }
 
-export function NeighboursQuizSession({ run, session, onSessionChange, onAdvance, onExit }: {
+export function NeighboursQuizSession({ challengeLabel, run, session, onSessionChange, onAdvance, onExit }: {
+  challengeLabel: string
   run: NeighboursQuizRun
   session: NeighboursQuizSessionState
   onSessionChange: (session: NeighboursQuizSessionState) => void
@@ -156,7 +157,7 @@ export function NeighboursQuizSession({ run, session, onSessionChange, onAdvance
   }
 
   const task: WorldCountriesActivityTask = {
-    direction: 'World Countries / Neighbours Quiz',
+    direction: 'World Countries / Quiz · ' + challengeLabel,
     cue: <span id="world-countries-neighbours-quiz-question">Name the countries that border {targetCountry.country}</span>,
     answerKind: 'country',
     progress: {

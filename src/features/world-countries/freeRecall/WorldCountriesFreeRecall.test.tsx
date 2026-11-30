@@ -107,6 +107,10 @@ describe('World Countries Free Recall workflow', () => {
 
     const input = mount.querySelector<HTMLInputElement>('#world-countries-free-recall-answer')!
     expect(document.activeElement).toBe(input)
+    expect(mount.querySelectorAll('[data-primary-action]')).toHaveLength(1)
+    const finishButton = buttonContaining(mount, 'Finish & reveal missing answers')
+    expect(finishButton.hasAttribute('data-primary-action')).toBe(false)
+    expect(input.compareDocumentPosition(finishButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     await act(async () => {
       typeInto(input, 'Sweden')
       mount.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -123,11 +127,50 @@ describe('World Countries Free Recall workflow', () => {
       typeInto(input, 'Norway')
       mount.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })
+    expect([...mount.querySelectorAll<HTMLButtonElement>('button')].some(button => button.textContent?.includes('Finish & reveal missing answers'))).toBe(false)
+    expect(mount.querySelector('#world-countries-free-recall-results-heading')).toBeNull()
     await act(async () => vi.advanceTimersByTime(500))
     expect(mount.textContent).toContain('Recall complete')
     expect(mount.textContent).toContain('Countries recalled: 2 / 2')
     expect(mount.textContent).toContain('Recall again')
     expect(mount.textContent).toContain('Change setup')
+  })
+
+  it('locks overlapping submissions to the first accepted Country', async () => {
+    vi.useFakeTimers()
+    const mount = await renderFreeRecall(countries.filter(country => ['NO', 'SE'].includes(country.id)))
+    await openScope(mount)
+    await act(async () => buttonContaining(mount, 'Start Free Recall').click())
+    const input = mount.querySelector<HTMLInputElement>('#world-countries-free-recall-answer')!
+    await act(async () => typeInto(input, 'Norway'))
+    await act(async () => {
+      const form = mount.querySelector('form')!
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+
+    expect(mount.textContent).toContain('Countries recalled: 1 / 2')
+    expect(activeMapProps().namedCountryIds).toEqual(['NO'])
+    expect(activeMapProps().hiddenCountryIds).toEqual(['SE'])
+  })
+
+  it('ignores feedback callbacks after leaving a run and starting another', async () => {
+    vi.useFakeTimers()
+    const mount = await renderFreeRecall(countries.filter(country => ['NO', 'SE'].includes(country.id)))
+    await openScope(mount)
+    await act(async () => buttonContaining(mount, 'Start Free Recall').click())
+    const input = mount.querySelector<HTMLInputElement>('#world-countries-free-recall-answer')!
+    await act(async () => {
+      typeInto(input, 'Norway')
+      mount.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    await act(async () => buttonContaining(mount, 'Back to setup').click())
+    await act(async () => buttonContaining(mount, 'Start Free Recall').click())
+    await act(async () => vi.advanceTimersByTime(500))
+
+    expect(mount.querySelector('#world-countries-free-recall-results-heading')).toBeNull()
+    expect(mount.querySelector('[data-world-countries-task-cue]')?.textContent).toBe('Name a Country in the selected scope')
+    expect(mount.textContent).toContain('Countries recalled: 0 / 2')
   })
 
   it('inspects participating Continent maps without changing global recall membership', async () => {
@@ -179,6 +222,7 @@ describe('World Countries Free Recall workflow', () => {
     await act(async () => vi.advanceTimersByTime(1800))
     expect(mount.querySelector('#world-countries-free-recall-answer')).not.toBeNull()
 
+    expect(buttonContaining(mount, 'Skip capital').disabled).toBe(false)
     await act(async () => buttonContaining(mount, 'Skip capital').click())
     expect(mount.textContent).toContain('Recall complete')
     expect(mount.textContent).toContain('Capitals recalled: 0 / 1')

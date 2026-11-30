@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import type { AnswerMode } from '@/core/types'
 import { useSettings } from '@/app/settings/SettingsContext'
 import type { Continent } from '@/features/world-countries/data/countries'
@@ -17,6 +17,7 @@ import type { SubregionId } from '@/features/world-countries/data/subregions'
 
 
 type FreeRecallPhase = 'setup' | 'session' | 'results'
+type ActiveFreeRecallRun = { identity: number; run: FreeRecallRun }
 
 export function WorldCountriesFreeRecall({ answerMode: _answerMode, onExit, returnLabel = 'Back to Playground' }: { answerMode: AnswerMode; onExit?: () => void; returnLabel?: string }) {
   const { settings } = useSettings()
@@ -29,7 +30,9 @@ export function WorldCountriesFreeRecall({ answerMode: _answerMode, onExit, retu
   const [hoveredGroupId, setHoveredGroupId] = useState<string | null>(null)
   const [mapState, setMapState] = useState<SvgMapLoadState>('loading')
   const [readyMapKey, setReadyMapKey] = useState<string | null>(null)
-  const [run, setRun] = useState<FreeRecallRun | null>(null)
+  const [activeRun, setActiveRun] = useState<ActiveFreeRecallRun | null>(null)
+  const nextRunIdentity = useRef(0)
+  const currentRunIdentity = useRef<number | null>(null)
 
   const geography = useMemo(() => {
     void geographyRevision
@@ -98,34 +101,32 @@ export function WorldCountriesFreeRecall({ answerMode: _answerMode, onExit, retu
       scopeCountries: [...setupScopeCountries],
       session: createFreeRecallSession(nextMode, sessionCountries),
     }
-    setRun(nextRun)
+    const identity = ++nextRunIdentity.current
+    currentRunIdentity.current = identity
+    setActiveRun({ identity, run: nextRun })
     setPhase('session')
     setHoveredGroupId(null)
   }, [activeCountries, mapReady, mode, normalizedSelection, selectedScopeSubregionIds, selectionMetadata, settings.worldCountriesFuzzyAnswerMatching, setupScopeCountries])
 
-  const updateSession = useCallback((session: FreeRecallSessionState) => {
-    setRun(current => current ? { ...current, session } : current)
-  }, [])
-  const backToSetup = useCallback(() => {
-    setRun(null)
+  const changeSetup = useCallback((identity: number) => {
+    if (currentRunIdentity.current !== identity) return
+    currentRunIdentity.current = null
+    setActiveRun(null)
     setPhase('setup')
   }, [])
   const recallAgain = useCallback(() => {
-    if (!run) return
+    if (!activeRun || phase !== 'results' || currentRunIdentity.current !== activeRun.identity) return
     if (setupScopeCountries.length === 0) {
-      setRun(null)
-      setPhase('setup')
+      changeSetup(activeRun.identity)
       return
     }
-    startRun(run.mode)
-  }, [run, setupScopeCountries.length, startRun])
-  const changeSetup = useCallback(() => {
-    setRun(null)
-    setPhase('setup')
-  }, [])
-  const completeSession = useCallback(() => {
+    startRun(activeRun.run.mode)
+  }, [activeRun, changeSetup, phase, setupScopeCountries.length, startRun])
+  const completeSession = useCallback((identity: number, session: FreeRecallSessionState) => {
+    if (currentRunIdentity.current !== identity || phase !== 'session' || session.phase !== 'complete') return
+    setActiveRun(current => current?.identity === identity ? { ...current, run: { ...current.run, session } } : current)
     setPhase('results')
-  }, [])
+  }, [phase])
 
   if (phase === 'setup') {
     return (
@@ -158,19 +159,20 @@ export function WorldCountriesFreeRecall({ answerMode: _answerMode, onExit, retu
     )
   }
 
-  if (!run) return null
+  if (!activeRun) return null
+  const { identity, run } = activeRun
   if (phase === 'results') {
     return (
       <>
         <FreeRecallResultsRails run={run} />
-        <FreeRecallResultsView run={run} onRecallAgain={recallAgain} onChangeSetup={changeSetup} onExit={onExit} />
+        <FreeRecallResultsView run={run} onRecallAgain={recallAgain} onChangeSetup={() => changeSetup(identity)} onExit={onExit} />
       </>
     )
   }
 
   return (
     <>
-      <FreeRecallSessionView run={run} onSessionChange={updateSession} onSessionComplete={completeSession} onBackToSetup={backToSetup} />
+      <FreeRecallSessionView run={run} onSessionChange={session => setActiveRun(current => current?.identity === identity ? { ...current, run: { ...current.run, session } } : current)} onSessionComplete={session => completeSession(identity, session)} onBackToSetup={() => changeSetup(identity)} />
     </>
   )
 }

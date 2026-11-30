@@ -8,15 +8,18 @@ import { CountryFlag } from '@/features/world-countries/ui/CountryFlag'
 import { FlagSelectionQuestion } from '@/features/world-countries/ui/FlagSelectionQuestion'
 import { WorldCountriesTypedAnswer } from '@/features/world-countries/ui/WorldCountriesTypedAnswer'
 import { WorldCountriesPanel } from '@/features/world-countries/ui/WorldCountriesPanel'
+import { WorldCountriesSessionProgress } from '@/features/world-countries/ui/WorldCountriesActivity'
 import type { PracticeFlagSelectionAnswer, PracticeQuizDirection, PracticeRecallAnswer, PracticeQuizRun } from './practiceRun'
 
 const revealButtonClass = 'w-full rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-3 text-sm font-semibold text-zinc-300 hover:border-zinc-500 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:cursor-not-allowed disabled:opacity-40'
 
-export function RecallQuizSession({ run, session, fuzzyMatching, correctCount, onAnswer, onAdvance, onExit }: {
+export function RecallQuizSession({ challengeLabel, run, session, fuzzyMatching, correctCount, answeredCount, onAnswer, onAdvance, onExit }: {
+  challengeLabel: string
   run: PracticeQuizRun
   session: RecallSessionState<PracticeQuizDirection>
   fuzzyMatching: boolean
   correctCount: number
+  answeredCount: number
   onAnswer: (answer: PracticeRecallAnswer) => void
   onAdvance: (countryId: CountryId) => void
   onExit?: () => void
@@ -112,12 +115,13 @@ export function RecallQuizSession({ run, session, fuzzyMatching, correctCount, o
   return (
     <section className="mx-auto w-full max-w-2xl space-y-6 py-8" aria-labelledby="world-countries-recall-quiz-question">
       <div className="space-y-2 text-center">
+        <p className="text-xs font-semibold uppercase tracking-wider text-violet-400" data-quiz-active-challenge>World Countries / Quiz · {challengeLabel}</p>
         <p className="text-sm font-semibold tabular-nums text-zinc-500">Question {questionNumber} / {totalQuestions}</p>
         <h1 id="world-countries-recall-quiz-question" className="text-3xl font-black text-zinc-100">{question}</h1>
       </div>
       {skill === 'flag-to-country' && <CountryFlag countryId={country.id} alt="Flag to identify" className="mx-auto h-44 w-full max-w-sm sm:h-60" />}
       <div className="space-y-3">
-        <p className="text-sm font-semibold text-zinc-400">{correctCount} correct</p>
+        <WorldCountriesSessionProgress progress={{ label: 'Accuracy', current: correctCount, total: answeredCount }} />
         {controls}
       </div>
     </section>

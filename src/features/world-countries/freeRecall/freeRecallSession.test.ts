@@ -81,6 +81,25 @@ describe('World Countries Free Recall session', () => {
     expect(getFreeRecallMissingCapitalIds(session)).toEqual(['NO', 'SE', 'FI'])
   })
 
+  it('holds a pending Capital, resolves it once, and rejects completed transitions', () => {
+    let session = createFreeRecallSession('countries-capitals', countries.slice(0, 2))
+    session = submitFreeRecallCountry(session, 'NO').state
+    const pending = session
+    expect(submitFreeRecallCountry(session, 'SE')).toMatchObject({ outcome: 'ignored', state: pending })
+
+    const capital = beginFreeRecallCapital(session)
+    expect(beginFreeRecallCapital(capital)).toBe(capital)
+    const skipped = submitFreeRecallCapital(capital, 'skipped')
+    expect(skipped.outcome).toBe('skipped')
+    expect(submitFreeRecallCapital(skipped.state, 'recalled').outcome).toBe('ignored')
+    expect(skipped.state.capitalOutcomes).toEqual({ NO: 'skipped' })
+
+    const complete = finishFreeRecall(skipped.state)
+    expect(submitFreeRecallCountry(complete, 'SE').outcome).toBe('ignored')
+    expect(beginFreeRecallCapital(complete)).toBe(complete)
+    expect(submitFreeRecallCapital(complete, 'recalled').outcome).toBe('ignored')
+  })
+
   it('handles empty scopes as completed runs and snapshots input records', () => {
     const supplied = [{ ...countries[0]! }]
     const session = createFreeRecallSession('countries', supplied)

@@ -16,18 +16,18 @@ const MISSED_COUNTRY_COLOR = '#f59e0b'
 export function FreeRecallSessionView({ run, onSessionChange, onSessionComplete, onBackToSetup }: {
   run: FreeRecallRun
   onSessionChange: (session: FreeRecallSessionState) => void
-  onSessionComplete: () => void
+  onSessionComplete: (session: FreeRecallSessionState) => void
   onBackToSetup: () => void
 }) {
   const [answer, setAnswer] = useState('')
   const [feedback, setFeedback] = useState<WorldCountriesAnswerFeedbackResult | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const sessionRef = useRef(run.session)
-  const pendingCapitalTransitionRef = useRef(false)
-  const pendingCompletionRef = useRef(false)
+  const interactionLockedRef = useRef(false)
+  const pendingAfterFeedbackRef = useRef<'capital' | 'complete' | null>(null)
   sessionRef.current = run.session
   const pendingTarget = run.session.pendingCapitalCountryId ?? ''
-  const answerPhase = `${run.session.phase}:${pendingTarget}`
+  const answerPhase = run.session.phase + ':' + pendingTarget
   const countryById = useMemo(() => new Map(run.scopeCountries.map(country => [country.id, country])), [run.scopeCountries])
 
   useEffect(() => {
@@ -35,14 +35,10 @@ export function FreeRecallSessionView({ run, onSessionChange, onSessionComplete,
   }, [answerPhase])
   const clearFeedback = useCallback(() => {
     setFeedback(null)
-    if (pendingCapitalTransitionRef.current) {
-      pendingCapitalTransitionRef.current = false
-      onSessionChange(beginFreeRecallCapital(sessionRef.current))
-    }
-    if (pendingCompletionRef.current) {
-      pendingCompletionRef.current = false
-      onSessionComplete()
-    }
+    const pendingAction = pendingAfterFeedbackRef.current
+    pendingAfterFeedbackRef.current = null
+    if (pendingAction === 'capital') onSessionChange(beginFreeRecallCapital(sessionRef.current))
+    if (pendingAction === 'complete') onSessionComplete(sessionRef.current)
   }, [onSessionChange, onSessionComplete])
   const { feedbackOverlay, feedbackActive } = useWorldCountriesAnswerFeedback({
     result: feedback,
@@ -52,6 +48,7 @@ export function FreeRecallSessionView({ run, onSessionChange, onSessionComplete,
 
   useEffect(() => {
     if (feedbackActive || run.session.phase === 'complete') return
+    interactionLockedRef.current = false
     inputRef.current?.focus()
   }, [answerPhase, feedbackActive, run.session.phase])
 
@@ -59,22 +56,24 @@ export function FreeRecallSessionView({ run, onSessionChange, onSessionComplete,
     event.preventDefault()
     const submittedAnswer = answer.trim()
     const session = run.session
-    if (!submittedAnswer || feedbackActive || session.phase === 'complete') return
+    if (!submittedAnswer || feedbackActive || interactionLockedRef.current || session.phase === 'complete') return
+    interactionLockedRef.current = true
 
     if (session.phase === 'capital') {
       const target = countryById.get(session.pendingCapitalCountryId ?? '')
-      if (!target) return
+      if (!target) {
+        interactionLockedRef.current = false
+        return
+      }
       const match = classifyRecallAnswer('country-to-capital', submittedAnswer, target, {
-        fuzzy: run.fuzzyMatching,
-        countryCandidates: run.population,
-        capitalCandidates: run.population.map(country => country.capital),
+        fuzzy: run.fuzzyMatching, countryCandidates: run.population, capitalCandidates: run.population.map(country => country.capital),
       })
       const outcome: FreeRecallFeedbackOutcome = match === 'exact' || match === 'fuzzy' ? match : match === 'wrong-kind' ? 'wrong-kind' : 'incorrect'
       if (outcome === 'exact' || outcome === 'fuzzy') {
         const next = submitFreeRecallCapital(session, 'recalled')
-        if (next.state.phase === 'complete') pendingCompletionRef.current = true
+        if (next.state.phase === 'complete') pendingAfterFeedbackRef.current = 'complete'
         onSessionChange(next.state)
-        setFeedback(createFeedback(outcome, target.capital, outcome === 'fuzzy' ? `Correct. The canonical answer is ${target.capital}.` : `Correct. ${target.capital}`, submittedAnswer))
+        setFeedback(createFeedback(outcome, target.capital, outcome === 'fuzzy' ? 'Correct. The canonical answer is ' + target.capital + '.' : 'Correct. ' + target.capital, submittedAnswer))
       } else {
         setFeedback(createFeedback(outcome, submittedAnswer, outcome === 'wrong-kind' ? getRecallAnswerKindMistakeMessage('country-to-capital') : 'Not quite. Try again; the answer stays hidden.', submittedAnswer))
       }
@@ -105,31 +104,36 @@ export function FreeRecallSessionView({ run, onSessionChange, onSessionComplete,
       setAnswer('')
       return
     }
-    if (result.outcome !== 'accepted') return
-    if (run.mode === 'countries-capitals') pendingCapitalTransitionRef.current = true
-    else if (result.state.phase === 'complete') pendingCompletionRef.current = true
+    if (result.outcome !== 'accepted') {
+      interactionLockedRef.current = false
+      return
+    }
+    if (run.mode === 'countries-capitals') pendingAfterFeedbackRef.current = 'capital'
+    else if (result.state.phase === 'complete') pendingAfterFeedbackRef.current = 'complete'
     onSessionChange(result.state)
     const outcome: FreeRecallFeedbackOutcome = resolution.kind === 'fuzzy' ? 'fuzzy' : 'exact'
-    setFeedback(createFeedback(outcome, resolution.country.country, outcome === 'fuzzy' ? `Correct. The canonical answer is ${resolution.country.country}.` : `Correct. ${resolution.country.country}`, submittedAnswer))
+    setFeedback(createFeedback(outcome, resolution.country.country, outcome === 'fuzzy' ? 'Correct. The canonical answer is ' + resolution.country.country + '.' : 'Correct. ' + resolution.country.country, submittedAnswer))
     setAnswer('')
   }, [answer, countryById, feedbackActive, onSessionChange, run])
 
   const skipCapital = useCallback(() => {
-    if (feedbackActive || run.session.phase !== 'capital') return
+    if (feedbackActive || interactionLockedRef.current || run.session.phase !== 'capital') return
+    interactionLockedRef.current = true
     const result = submitFreeRecallCapital(run.session, 'skipped')
     if (result.outcome === 'skipped') {
       onSessionChange(result.state)
-      if (result.state.phase === 'complete') onSessionComplete()
+      if (result.state.phase === 'complete') onSessionComplete(result.state)
       setAnswer('')
-    }
+    } else interactionLockedRef.current = false
   }, [feedbackActive, onSessionChange, onSessionComplete, run.session])
 
   const finish = useCallback(() => {
-    if (feedbackActive || run.session.phase === 'complete') return
-    onSessionChange(finishFreeRecall(run.session))
-    onSessionComplete()
+    if (feedbackActive || interactionLockedRef.current || run.session.phase === 'complete') return
+    interactionLockedRef.current = true
+    const finished = finishFreeRecall(run.session)
+    onSessionChange(finished)
+    onSessionComplete(finished)
   }, [feedbackActive, onSessionChange, onSessionComplete, run.session])
-
   const target = run.session.phase === 'capital' ? countryById.get(run.session.pendingCapitalCountryId ?? '') : undefined
   const answerKind = target ? 'capital' : 'country'
   const mapViewOptions = useMemo(() => getFreeRecallMapViewOptions(run), [run])
@@ -148,13 +152,13 @@ export function FreeRecallSessionView({ run, onSessionChange, onSessionComplete,
   const dock = (
     <TaskDock variant="form" answerKind={feedbackActive ? undefined : answerKind}>
       <div className="space-y-3">
-        {!feedbackActive && run.session.phase !== 'complete' && <button type="button" onClick={finish} data-primary-action className="w-full rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2.5 text-sm font-semibold text-amber-200 hover:bg-amber-500/20">Finish &amp; reveal missing answers</button>}
         <form onSubmit={submit} className="flex gap-2" autoComplete="off" data-np-autofill="off">
           <label className="sr-only" htmlFor="world-countries-free-recall-answer">{target ? 'Capital answer' : 'Country answer'}</label>
           <input ref={inputRef} id="world-countries-free-recall-answer" name="free-recall-answer" aria-describedby="world-countries-task-cue" value={answer} onChange={event => setAnswer(event.target.value)} autoComplete="off" data-np-autofill="off" spellCheck={false} autoCorrect="off" placeholder={target ? 'Type the Capital…' : 'Type a Country…'} disabled={feedbackActive || run.session.phase === 'complete'} className="min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-base text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/30 disabled:opacity-50" />
           <button type="submit" data-primary-action disabled={!answer.trim() || feedbackActive || run.session.phase === 'complete'} className="rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-40">Check</button>
         </form>
         {target && <button type="button" onClick={skipCapital} disabled={feedbackActive} className="rounded-lg border border-zinc-700 px-3 py-2 text-sm font-semibold text-zinc-300 hover:border-cyan-500 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-40">Skip capital</button>}
+        {!feedbackActive && run.session.phase !== 'complete' && <button type="button" onClick={finish} className="w-full rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2.5 text-sm font-semibold text-amber-200 hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-40">Finish &amp; reveal missing answers</button>}
       </div>
     </TaskDock>
   )

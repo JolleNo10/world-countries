@@ -59,7 +59,8 @@ export function createFreeRecallSession(
 }
 
 export function beginFreeRecallCapital(state: FreeRecallSessionState): FreeRecallSessionState {
-  if (state.phase !== 'countries' || !state.pendingCapitalCountryId) return state
+  const countryId = state.pendingCapitalCountryId
+  if (state.phase !== 'countries' || state.mode !== 'countries-capitals' || !countryId || state.capitalOutcomes[countryId]) return state
   return { ...state, phase: 'capital' }
 }
 
@@ -67,7 +68,7 @@ export function submitFreeRecallCountry(
   state: FreeRecallSessionState,
   countryId: CountryId,
 ): FreeRecallCountrySubmission {
-  if (state.phase !== 'countries') return { outcome: 'ignored', state }
+  if (state.phase !== 'countries' || state.pendingCapitalCountryId) return { outcome: 'ignored', state }
   const country = state.countries.find(candidate => candidate.id === countryId)
   if (!country) return { outcome: 'outside-scope', state }
   if (state.recalledCountryIds.includes(countryId)) return { outcome: 'duplicate', state }
@@ -97,7 +98,7 @@ export function submitFreeRecallCapital(
   outcome: Exclude<FreeRecallCapitalSubmissionOutcome, 'ignored'>,
 ): FreeRecallCapitalSubmission {
   const countryId = state.pendingCapitalCountryId
-  if (state.phase !== 'capital' || !countryId) return { outcome: 'ignored', state }
+  if (state.phase !== 'capital' || state.mode !== 'countries-capitals' || !countryId || state.capitalOutcomes[countryId]) return { outcome: 'ignored', state }
 
   const capitalOutcomes = { ...state.capitalOutcomes, [countryId]: outcome }
   const allCountriesRecalled = state.recalledCountryIds.length === state.countries.length

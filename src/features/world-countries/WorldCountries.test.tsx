@@ -110,6 +110,8 @@ describe('World Countries product navigation', () => {
     expect(mount.querySelector('[data-testid="quiz-workflow"]')).not.toBeNull()
     expect(mount.querySelector('[data-testid="quiz-initial-scope"]')?.textContent).toBe('Europe')
     expect(productButton(mount, 'Quiz')?.getAttribute('aria-current')).toBe('page')
+    await act(async () => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Exit Quiz')?.click())
+    expect(mount.querySelector('[data-testid="today-workflow"]')?.getAttribute('data-world-journey-continent')).toBe('Europe')
   })
 
   it('does not publish product navigation during active workflows', async () => {
