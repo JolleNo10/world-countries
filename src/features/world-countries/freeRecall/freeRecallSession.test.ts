@@ -1,6 +1,7 @@
 ﻿import { describe, expect, it } from 'vitest'
 import {
   createFreeRecallSession,
+  beginFreeRecallCapital,
   finishFreeRecall,
   getFreeRecallMissingCapitalIds,
   getFreeRecallMissingCountryIds,
@@ -46,6 +47,8 @@ describe('World Countries Free Recall session', () => {
   it('enters the Capital phase for an accepted Country and resumes Country recall after success', () => {
     let session = createFreeRecallSession('countries-capitals', countries)
     session = submitFreeRecallCountry(session, 'NO').state
+    expect(session.phase).toBe('countries')
+    session = beginFreeRecallCapital(session)
     expect(session.phase).toBe('capital')
     expect(session.pendingCapitalCountryId).toBe('NO')
     session = submitFreeRecallCapital(session, 'recalled').state
@@ -57,12 +60,14 @@ describe('World Countries Free Recall session', () => {
   it('allows a skipped Capital without crediting it or blocking more Countries', () => {
     let session = createFreeRecallSession('countries-capitals', countries.slice(0, 2))
     session = submitFreeRecallCountry(session, 'NO').state
+    session = beginFreeRecallCapital(session)
     session = submitFreeRecallCapital(session, 'skipped').state
     expect(session.phase).toBe('countries')
     expect(session.capitalOutcomes.NO).toBe('skipped')
     expect(getFreeRecallRecalledCapitalIds(session)).toEqual([])
     expect(getFreeRecallMissingCapitalIds(session)).toEqual(['NO', 'SE'])
     session = submitFreeRecallCountry(session, 'SE').state
+    session = beginFreeRecallCapital(session)
     expect(session.phase).toBe('capital')
   })
 

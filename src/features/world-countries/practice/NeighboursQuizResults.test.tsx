@@ -54,7 +54,7 @@ describe('Neighbours Quiz results', () => {
     expect(mount.textContent).toContain('Review imperfect Countries')
     expect(mount.textContent).toContain('Austria')
 
-    act(() => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Retry missed')?.click())
+    act(() => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Retry missed'))?.click())
     expect(onRetryMissed).toHaveBeenCalledOnce()
   })
 
@@ -70,7 +70,7 @@ describe('Neighbours Quiz results', () => {
     expect(mount.textContent).toContain('Hint uses')
     expect(mount.textContent).toContain('Assistance')
     expect(mount.textContent).toContain('Show number')
-    act(() => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Retry missed')?.click())
+    act(() => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Retry missed'))?.click())
     expect(onRetryMissed).toHaveBeenCalledOnce()
   })
 

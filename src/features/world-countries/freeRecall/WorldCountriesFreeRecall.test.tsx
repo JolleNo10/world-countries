@@ -106,6 +106,7 @@ describe('World Countries Free Recall workflow', () => {
     await act(async () => buttonContaining(mount, 'Start Free Recall').click())
 
     const input = mount.querySelector<HTMLInputElement>('#world-countries-free-recall-answer')!
+    expect(document.activeElement).toBe(input)
     await act(async () => {
       typeInto(input, 'Sweden')
       mount.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
@@ -117,15 +118,42 @@ describe('World Countries Free Recall workflow', () => {
     expect(mount.textContent).not.toContain('Find the next Country')
 
     await act(async () => vi.advanceTimersByTime(500))
+    expect(document.activeElement).toBe(input)
     await act(async () => {
       typeInto(input, 'Norway')
       mount.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
     })
+    await act(async () => vi.advanceTimersByTime(500))
     expect(mount.textContent).toContain('Recall complete')
     expect(mount.textContent).toContain('Countries recalled: 2 / 2')
     expect(mount.textContent).toContain('Recall again')
     expect(mount.textContent).toContain('Change setup')
-    expect(mount.textContent).toContain('Back to Playground')
+  })
+
+  it('inspects participating Continent maps without changing global recall membership', async () => {
+    vi.useFakeTimers()
+    const mount = await renderFreeRecall(countries.filter(country => ['NO', 'JP'].includes(country.id)))
+    await act(async () => mount.querySelector<HTMLButtonElement>('[aria-label="Select world"]')?.click())
+    await act(async () => buttonContaining(mount, 'Start Free Recall').click())
+
+    const mapViewInputs = [...mount.querySelectorAll<HTMLInputElement>('input[name="free-recall-map-view"]')]
+    expect(mapViewInputs.map(input => input.value)).toEqual(['world', 'Europe', 'Asia'])
+    expect(mapViewInputs.find(input => input.value === 'world')?.checked).toBe(true)
+    const initialMap = activeMapProps()
+    expect(initialMap.level).toBe('world')
+    expect(initialMap.hiddenCountryIds).toEqual(['NO', 'JP'])
+
+    await act(async () => mapViewInputs.find(input => input.value === 'Asia')?.click())
+    expect(activeMapProps().continent).toBe('Asia')
+    expect(activeMapProps().hiddenCountryIds).toEqual(['NO', 'JP'])
+
+    const input = mount.querySelector<HTMLInputElement>('#world-countries-free-recall-answer')!
+    await act(async () => {
+      typeInto(input, 'Norway')
+      mount.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    expect(activeMapProps().hiddenCountryIds).toEqual(['JP'])
+    expect(mount.textContent).toContain('Countries recalled: 1 / 2')
   })
 
   it('uses a Capital phase with retry and explicit skip without revealing the answer', async () => {
@@ -152,6 +180,7 @@ describe('World Countries Free Recall workflow', () => {
     expect(mount.querySelector('#world-countries-free-recall-answer')).not.toBeNull()
 
     await act(async () => buttonContaining(mount, 'Skip capital').click())
+    expect(mount.textContent).toContain('Recall complete')
     expect(mount.textContent).toContain('Capitals recalled: 0 / 1')
     expect(mount.textContent).toContain('Missed Capitals')
     expect(mount.textContent).toContain('Oslo')

@@ -6,13 +6,13 @@ import { WorldCountriesPanel } from '@/features/world-countries/ui/WorldCountrie
 import { getFreeRecallModeLabel } from './freeRecallPresentation'
 import { getFreeRecallMissingCapitalIds, getFreeRecallMissingCountryIds, getFreeRecallRecalledCapitalIds, getFreeRecallRecalledCountryIds, type FreeRecallRun } from './freeRecallSession'
 
-export function FreeRecallSessionRails({ run, onBackToSetup, onFinish }: { run: FreeRecallRun; onBackToSetup: () => void; onFinish: () => void }) {
+export function FreeRecallSessionRails({ run, onBackToSetup }: { run: FreeRecallRun; onBackToSetup: () => void }) {
   const rails = useMemo(() => ({
     left: <FreeRecallGeographyRail run={run} />,
-    right: <FreeRecallSessionControls run={run} onBackToSetup={onBackToSetup} onFinish={onFinish} />,
+    right: <FreeRecallSessionControls run={run} onBackToSetup={onBackToSetup} />,
     leftLabel: 'Geography',
     rightLabel: 'Free Recall',
-  }), [onBackToSetup, onFinish, run])
+  }), [onBackToSetup, run])
   useRails(rails)
   return null
 }
@@ -44,7 +44,7 @@ function FreeRecallGeographyRail({ run }: { run: FreeRecallRun }) {
   )
 }
 
-function FreeRecallSessionControls({ run, onBackToSetup, onFinish }: { run: FreeRecallRun; onBackToSetup: () => void; onFinish: () => void }) {
+function FreeRecallSessionControls({ run, onBackToSetup }: { run: FreeRecallRun; onBackToSetup: () => void }) {
   const recalledCountryIds = getFreeRecallRecalledCountryIds(run.session)
   const recalledCapitalIds = getFreeRecallRecalledCapitalIds(run.session)
   const countryById = new Map(run.scopeCountries.map(country => [country.id, country]))
@@ -63,7 +63,6 @@ function FreeRecallSessionControls({ run, onBackToSetup, onFinish }: { run: Free
         {run.mode === 'countries-capitals' && <p className="mt-1">Capitals recalled: {recalledCapitalIds.length} / {run.scopeCountries.length}</p>}
       </div>
       <RecalledCountriesList run={run} />
-      {run.session.phase !== 'complete' && <button type="button" onClick={onFinish} className="w-full rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2.5 text-sm font-semibold text-amber-200 hover:bg-amber-500/20">Finish &amp; reveal missing answers</button>}
       <button type="button" onClick={onBackToSetup} className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2.5 text-sm font-medium text-zinc-300 hover:border-zinc-500 hover:text-zinc-100">Back to setup</button>
     </WorldCountriesPanel>
   )
@@ -81,24 +80,24 @@ function RecalledCountriesList({ run }: { run: FreeRecallRun }) {
       </div>
       {countries.length > 0 ? (
         <ul className="mt-2 space-y-1 text-sm text-zinc-200">
-          {countries.map(country => <li key={country.id}>{country.country}{run.mode === 'countries-capitals' && <span className="ml-2 text-xs text-zinc-500">{capitalOutcomes[country.id] === 'recalled' ? 'Capital recalled' : capitalOutcomes[country.id] === 'skipped' ? 'Capital skipped' : 'Capital pending'}</span>}</li>)}
+          {countries.map(country => <li key={country.id}><span>{country.country}</span>{run.mode === 'countries-capitals' && <span className="ml-2 text-xs text-zinc-500">{capitalOutcomes[country.id] === 'recalled' ? `Capital: ${country.capital}` : capitalOutcomes[country.id] === 'skipped' ? 'Capital skipped' : 'Capital pending'}</span>}</li>)}
         </ul>
       ) : <p className="mt-2 text-sm text-zinc-500">None yet</p>}
     </section>
   )
 }
 
-export function FreeRecallResultsRails({ run, onRecallAgain, onChangeSetup, onExit }: { run: FreeRecallRun; onRecallAgain: () => void; onChangeSetup: () => void; onExit: () => void }) {
+export function FreeRecallResultsRails({ run }: { run: FreeRecallRun }) {
   const rails = useMemo(() => ({
-    right: <FreeRecallResultsControls run={run} onRecallAgain={onRecallAgain} onChangeSetup={onChangeSetup} onExit={onExit} />,
+    right: <FreeRecallResultsControls run={run} />,
     leftLabel: 'Results',
     rightLabel: 'Free Recall',
-  }), [onChangeSetup, onExit, onRecallAgain, run])
+  }), [run])
   useRails(rails)
   return null
 }
 
-function FreeRecallResultsControls({ run, onRecallAgain, onChangeSetup, onExit }: { run: FreeRecallRun; onRecallAgain: () => void; onChangeSetup: () => void; onExit: () => void }) {
+function FreeRecallResultsControls({ run }: { run: FreeRecallRun }) {
   const countryById = new Map(run.scopeCountries.map(country => [country.id, country]))
   const missingCountries = getFreeRecallMissingCountryIds(run.session).map(countryId => countryById.get(countryId)).filter((country): country is NonNullable<typeof country> => Boolean(country))
   const missingCapitals = run.mode === 'countries-capitals'
@@ -114,17 +113,15 @@ function FreeRecallResultsControls({ run, onRecallAgain, onChangeSetup, onExit }
         <p>Countries recalled: {run.session.recalledCountryIds.length} / {run.scopeCountries.length}</p>
         {run.mode === 'countries-capitals' && <p className="mt-1">Capitals recalled: {getFreeRecallRecalledCapitalIds(run.session).length} / {run.scopeCountries.length}</p>}
       </div>
-      <ResultsList title="Missed Countries" items={missingCountries.map(country => ({ label: country.country }))} emptyLabel="All Countries recalled." />
-      {run.mode === 'countries-capitals' && <ResultsList title="Missed Capitals" items={missingCapitals.map(country => ({ label: country.capital }))} emptyLabel="All Capitals recalled." />}
-      <button type="button" data-primary-action onClick={onRecallAgain} className="w-full rounded-xl bg-cyan-600 px-3 py-2.5 text-sm font-semibold text-white hover:bg-cyan-500">Recall again</button>
-      <button type="button" onClick={onChangeSetup} className="w-full rounded-lg border border-zinc-700 px-3 py-2.5 text-sm font-semibold text-zinc-300 hover:border-cyan-500 hover:text-zinc-100">Change setup</button>
-      <button type="button" onClick={onExit} className="w-full rounded-lg border border-zinc-700 px-3 py-2.5 text-sm font-semibold text-zinc-300 hover:border-cyan-500 hover:text-zinc-100">Back to Playground</button>
+      <ResultsList title="Missed Countries" items={missingCountries.map(country => ({ id: country.id, label: country.country, group: country.continent }))} emptyLabel="All Countries recalled." />
+      {run.mode === 'countries-capitals' && <ResultsList title="Missed Capitals" items={missingCapitals.map(country => ({ id: country.id, label: `${country.country} - ${country.capital}`, group: country.continent }))} emptyLabel="All Capitals recalled." />}
     </WorldCountriesPanel>
   )
 }
 
-function ResultsList({ title, items, emptyLabel }: { title: string; items: readonly { label: string }[]; emptyLabel: string }) {
-  return <section className="rounded-lg border border-zinc-800 bg-zinc-950/40 p-3" aria-label={title}><h3 className="text-xs uppercase tracking-wider text-zinc-500">{title}</h3>{items.length > 0 ? <ul className="mt-2 space-y-1 text-sm text-zinc-300">{items.map((item, index) => <li key={`${item.label}-${index}`}>{item.label}</li>)}</ul> : <p className="mt-2 text-sm text-zinc-500">{emptyLabel}</p>}</section>
+function ResultsList({ title, items, emptyLabel }: { title: string; items: readonly { id: string; label: string; group: string }[]; emptyLabel: string }) {
+  const groups = [...new Map(items.map(item => [item.group, items.filter(candidate => candidate.group === item.group)])).entries()]
+  return <section className="rounded-lg border border-zinc-800 bg-zinc-950/40 p-3" aria-label={title}><h3 className="text-xs uppercase tracking-wider text-zinc-500">{title}</h3>{items.length > 0 ? groups.length > 1 ? <ul className="mt-2 space-y-3 text-sm text-zinc-300">{groups.map(([group, groupItems]) => <li key={group}><h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">{group}</h4><ul className="mt-1 space-y-1">{groupItems.map(item => <li key={item.id}>{item.label}</li>)}</ul></li>)}</ul> : <ul className="mt-2 space-y-1 text-sm text-zinc-300">{items.map(item => <li key={item.id}>{item.label}</li>)}</ul> : <p className="mt-2 text-sm text-zinc-500">{emptyLabel}</p>}</section>
 }
 
 function groupSubregionsByContinent(run: FreeRecallRun): readonly { continent: Continent; subregions: readonly SubregionDefinition[] }[] {

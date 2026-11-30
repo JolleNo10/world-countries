@@ -16,6 +16,7 @@ export interface NeighboursQuizRun {
   type: 'neighbours'
   countries: readonly Country[]
   targetIds: readonly CountryId[]
+  scopeLabel: string
   questionCount: PracticeQuestionCount
   fuzzyMatching: boolean
   questions: readonly NeighboursQuizQuestion[]
@@ -99,10 +100,12 @@ export function createNeighboursQuizRun({
   targetIds,
   fuzzyMatching = false,
   random = Math.random,
+  scopeLabel,
 }: {
   scopeCountries: readonly Country[]
   activeCountries: readonly Country[]
   questionCount: PracticeQuestionCount
+  scopeLabel?: string
   /** Supplied only by Retry missed; it bypasses the configured count. */
   targetIds?: readonly CountryId[]
   fuzzyMatching?: boolean
@@ -129,6 +132,7 @@ export function createNeighboursQuizRun({
     type: 'neighbours',
     countries,
     targetIds: selectedIds,
+    scopeLabel: scopeLabel ?? inferNeighboursScopeLabel(countries),
     questionCount: targetIds ? 'all' : questionCount,
     fuzzyMatching,
     questions,
@@ -307,4 +311,9 @@ function replaceCurrentTarget(
     ...session,
     targets: session.targets.map((candidate, index) => index === session.targetIndex ? target : candidate),
   }
+}
+
+function inferNeighboursScopeLabel(countries: readonly Country[]): string {
+  const continents = [...new Set(countries.map(country => country.continent))]
+  return continents.length === 1 ? continents[0]! : 'World'
 }

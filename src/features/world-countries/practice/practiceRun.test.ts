@@ -113,6 +113,16 @@ describe('World Countries Practice runs', () => {
     expect(createPracticeQuizRun({ scopeCountries: countriesWithIds('NO'), questionCount: 'all', skill: 'country-to-flag' })).toBeNull()
   })
 
+  it('commits the fuzzy-matching setting and scope label for replay', () => {
+    const run = createPracticeQuizRun({ scopeCountries: countries.slice(0, 2), questionCount: 'all', skill: 'country-to-capital', scopeLabel: 'Europe', fuzzyMatching: true })!
+    const retry = createPracticeQuizRetryRun(run, [run.countryIds[0]!], () => 0)!
+
+    expect(run.scopeLabel).toBe('Europe')
+    expect(run.fuzzyMatching).toBe(true)
+    expect(retry.scopeLabel).toBe('Europe')
+    expect(retry.fuzzyMatching).toBe(true)
+  })
+
   it('scores exact and fuzzy answers while keeping incorrect and revealed answers missed', () => {
     const summary = summarizePracticeAnswers([
       { countryId: 'NO', skill: 'country-to-capital', outcome: 'exact' },

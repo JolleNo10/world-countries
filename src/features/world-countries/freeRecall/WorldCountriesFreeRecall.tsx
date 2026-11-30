@@ -9,7 +9,7 @@ import { getSubregionsForContinentInEffectiveOrder } from '@/features/world-coun
 import { readWorldCountriesGeography } from '@/features/world-countries/geography/worldScope'
 import { getCountriesForSubregionScopeInEffectiveOrder, getSubregionScopeLabel, normalizeSubregionScope, toggleContinentInScope, toggleSubregionInScope, toggleWorldScope } from '@/features/world-countries/geography/subregionScope'
 import type { SvgMapLoadState } from '@/features/world-countries/maps/SvgMapView'
-import { FreeRecallResultsRails, FreeRecallSessionRails } from './FreeRecallSessionRails'
+import { FreeRecallResultsRails } from './FreeRecallSessionRails'
 import { FreeRecallResultsView, FreeRecallSessionView } from './FreeRecallSessionView'
 import { FreeRecallSetup } from './FreeRecallSetup'
 import { createFreeRecallSession, type FreeRecallMode, type FreeRecallRun, type FreeRecallSessionState } from './freeRecallSession'
@@ -105,7 +105,6 @@ export function WorldCountriesFreeRecall({ answerMode: _answerMode, onExit, retu
 
   const updateSession = useCallback((session: FreeRecallSessionState) => {
     setRun(current => current ? { ...current, session } : current)
-    if (session.phase === 'complete') setPhase('results')
   }, [])
   const backToSetup = useCallback(() => {
     setRun(null)
@@ -113,11 +112,19 @@ export function WorldCountriesFreeRecall({ answerMode: _answerMode, onExit, retu
   }, [])
   const recallAgain = useCallback(() => {
     if (!run) return
+    if (setupScopeCountries.length === 0) {
+      setRun(null)
+      setPhase('setup')
+      return
+    }
     startRun(run.mode)
-  }, [run, startRun])
+  }, [run, setupScopeCountries.length, startRun])
   const changeSetup = useCallback(() => {
     setRun(null)
     setPhase('setup')
+  }, [])
+  const completeSession = useCallback(() => {
+    setPhase('results')
   }, [])
 
   if (phase === 'setup') {
@@ -155,16 +162,15 @@ export function WorldCountriesFreeRecall({ answerMode: _answerMode, onExit, retu
   if (phase === 'results') {
     return (
       <>
-        <FreeRecallResultsRails run={run} onRecallAgain={recallAgain} onChangeSetup={changeSetup} onExit={onExit ?? (() => undefined)} />
-        <FreeRecallResultsView run={run} />
+        <FreeRecallResultsRails run={run} />
+        <FreeRecallResultsView run={run} onRecallAgain={recallAgain} onChangeSetup={changeSetup} onExit={onExit} />
       </>
     )
   }
 
   return (
     <>
-      <FreeRecallSessionRails run={run} onBackToSetup={backToSetup} onFinish={() => updateSession({ ...run.session, phase: 'complete', pendingCapitalCountryId: null })} />
-      <FreeRecallSessionView run={run} onSessionChange={updateSession} onFinish={() => setPhase('results')} />
+      <FreeRecallSessionView run={run} onSessionChange={updateSession} onSessionComplete={completeSession} onBackToSetup={backToSetup} />
     </>
   )
 }

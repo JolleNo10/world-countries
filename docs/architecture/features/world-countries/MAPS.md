@@ -25,9 +25,12 @@ remains authoritative even when geometry helps author it.
 
 Applicable active Today, Drill, Learning, Practice and Quiz requests use the
 current Subregion frame across prompt, retry and answer-kind changes. Free Recall
-uses a stable World or single-Continent overview for its committed scope and does
-not follow an expected Country. Setup, navigation, authoring and progress request
-overview or explicit framing.
+uses a stable World or Continent overview for its committed scope and does
+not follow an expected Country. Multi-Continent runs default to World and may
+choose a participating Continent only as a transient viewing frame; that choice
+does not change committed recall membership, matching candidates, outcomes or
+answer entry. Setup, navigation, authoring and progress request overview or
+explicit framing.
 Neighbours and Country from Shape retain target-local and Country-fit intent,
 respectively. An unresolvable authored frame falls back to the complete regional
 map.

@@ -3,17 +3,16 @@ import type { AnswerMode } from '@/core/types'
 import { useRails } from '@/app/layout/PageLayoutContext'
 import { useSettings } from '@/app/settings/SettingsContext'
 import type { Continent, Country, CountryId } from '@/features/world-countries/data/countries'
-import type { SubregionId } from '@/features/world-countries/data/subregions'
+import { getSubregionDefinition, type SubregionId } from '@/features/world-countries/data/subregions'
 import { useCountryPopulation } from '@/features/world-countries/CountryPopulationContext'
 import { useWorldCountriesGeographyRevision } from '@/features/world-countries/geography/geographyRefresh'
 import { getContinentMetadata } from '@/features/world-countries/geography/continentMetadataStore'
 import { getSubregionsForContinentInEffectiveOrder } from '@/features/world-countries/geography/queries'
 import { readWorldCountriesGeography } from '@/features/world-countries/geography/worldScope'
-import { getAllSubregionIdsForScopeContinent, getCountriesForSubregionScopeInEffectiveOrder, normalizeSubregionScope, selectAllSubregions, toggleContinentInScope, toggleSubregionInScope, toggleWorldScope, type WorldCountriesSubregionScope } from '@/features/world-countries/geography/subregionScope'
+import { getAllSubregionIdsForScopeContinent, getCountriesForSubregionScopeInEffectiveOrder, getSubregionScopeCounts, getWorldScopeState, normalizeSubregionScope, selectAllSubregions, toggleContinentInScope, toggleSubregionInScope, toggleWorldScope, type WorldCountriesSubregionScope } from '@/features/world-countries/geography/subregionScope'
 import { advanceRecallStep, getCurrentRecallStep, type RecallSessionState } from '@/features/world-countries/learning/recallSession'
 import { GeographyOverviewMap } from '@/features/world-countries/maps/GeographyOverviewMap'
 import { GeographySelectionRail } from '@/features/world-countries/ui/GeographySelectionRail'
-import { WorldCountriesPanel } from '@/features/world-countries/ui/WorldCountriesPanel'
 import { RecallQuizSession } from './RecallQuizSession'
 import {
   createPracticeQuizRetryRun, createPracticeQuizRun, getDefaultPracticeQuestionCount, getEligiblePracticeFlagTargets,
@@ -34,7 +33,6 @@ type QuizType = 'capitals' | 'countries-from-capitals' | 'countries-from-flags' 
 
 interface QuizTypeDefinition {
   label: string
-  heading: string
   description: string
   emptyStateLabel: string
   skill?: PracticeQuizDirection
@@ -43,36 +41,31 @@ interface QuizTypeDefinition {
 const QUIZ_TYPE_DEFINITIONS: Record<QuizType, QuizTypeDefinition> = {
   capitals: {
     label: 'Capitals',
-    heading: 'Capitals quiz',
-    description: 'Given a Country, type its Capital.',
+    description: 'Recall the Capital from a Country.',
     emptyStateLabel: 'Choose at least one Subregion',
     skill: 'country-to-capital',
   },
   'countries-from-capitals': {
-    label: 'Countries from Capitals',
-    heading: 'Countries from Capitals quiz',
-    description: 'Given a Capital, type its Country.',
+    label: 'Reverse Capitals',
+    description: 'Recall the Country from a Capital.',
     emptyStateLabel: 'Choose at least one Subregion',
     skill: 'capital-to-country',
   },
   'countries-from-flags': {
-    label: 'Countries from Flags',
-    heading: 'Countries from Flags quiz',
-    description: 'Given a flag, type its Country.',
+    label: 'Identify Flags',
+    description: 'Name the Country shown by a flag.',
     emptyStateLabel: 'Choose at least one Subregion',
     skill: 'flag-to-country',
   },
   'flags-from-countries': {
-    label: 'Flags from Countries',
-    heading: 'Flags from Countries quiz',
-    description: 'Given a Country, select its flag.',
+    label: 'Match Flags',
+    description: 'Choose the matching flag for a Country.',
     emptyStateLabel: 'At least two distinct flags are needed',
     skill: 'country-to-flag',
   },
   neighbours: {
     label: 'Neighbours',
-    heading: 'Neighbours quiz',
-    description: 'Given a Country, name every Country that shares a land border with it.',
+    description: 'Name every Country sharing a land border.',
     emptyStateLabel: 'No eligible target Countries',
   },
 }
@@ -164,18 +157,19 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
 
   const startQuiz = useCallback(() => {
     if (setupQuestionTargetCount === 0 || !isPracticeQuestionCountValid(normalizedQuestionCount, setupQuestionTargetCount)) return
+    const scopeLabel = getQuizScopeSummary(normalizedSelection, activeCountries, selectionMetadata, worldOrder)
     if (quizSkill) {
-      const run = createPracticeQuizRun({ scopeCountries: setupScopeCountries, activeCountries, questionCount: normalizedQuestionCount, skill: quizSkill })
+      const run = createPracticeQuizRun({ scopeCountries: setupScopeCountries, activeCountries, questionCount: normalizedQuestionCount, skill: quizSkill, scopeLabel, fuzzyMatching: settings.worldCountriesFuzzyAnswerMatching })
       if (!run) return
       setActiveRun({ type: 'recall', run, session: run.session, answers: [] })
     } else {
-      const run = createNeighboursQuizRun({ scopeCountries: setupScopeCountries, activeCountries, questionCount: normalizedQuestionCount, fuzzyMatching: settings.worldCountriesFuzzyAnswerMatching })
+      const run = createNeighboursQuizRun({ scopeCountries: setupScopeCountries, activeCountries, questionCount: normalizedQuestionCount, scopeLabel, fuzzyMatching: settings.worldCountriesFuzzyAnswerMatching })
       if (!run) return
       setActiveRun({ type: 'neighbours', run, session: createNeighboursQuizSession(run) })
     }
     setPhase('session')
     setHoveredGroupId(null)
-  }, [activeCountries, normalizedQuestionCount, quizSkill, settings.worldCountriesFuzzyAnswerMatching, setupQuestionTargetCount, setupScopeCountries])
+  }, [activeCountries, normalizedQuestionCount, quizSkill, selectionMetadata, settings.worldCountriesFuzzyAnswerMatching, setupQuestionTargetCount, setupScopeCountries, normalizedSelection, worldOrder])
 
   const recallRun = activeRun?.type === 'recall' ? activeRun.run : null
   const submitAnswer = useCallback((answer: PracticeRecallAnswer) => {
@@ -234,6 +228,13 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
     setPhase('setup')
     setHoveredGroupId(null)
   }, [])
+  const startNewQuiz = useCallback(() => {
+    if (setupQuestionTargetCount === 0 || !isPracticeQuestionCountValid(normalizedQuestionCount, setupQuestionTargetCount)) {
+      changeSetup()
+      return
+    }
+    startQuiz()
+  }, [changeSetup, normalizedQuestionCount, setupQuestionTargetCount, startQuiz])
 
   if (phase === 'setup') return <QuizSetupPhase
     activeCountries={activeCountries}
@@ -243,6 +244,7 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
     subregionOrder={subregionOrder}
     setupContinent={setupContinent}
     quizType={quizType}
+    scopeLabel={getQuizScopeSummary(normalizedSelection, activeCountries, selectionMetadata, worldOrder)}
     hoveredGroupId={hoveredGroupId}
     normalizedQuestionCount={normalizedQuestionCount}
     setupQuestionTargetCount={setupQuestionTargetCount}
@@ -262,15 +264,15 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
     navigation={navigation}
   />
 
-  if (phase === 'session' && activeRun?.type === 'recall') return <RecallQuizSession run={activeRun.run} session={activeRun.session} fuzzyMatching={settings.worldCountriesFuzzyAnswerMatching} correctCount={activeRun.answers.filter(answer => isPracticeRecallCorrect(answer.outcome)).length} onAnswer={submitAnswer} onAdvance={advanceQuiz} onExit={onExit} />
-  if (phase === 'session' && activeRun?.type === 'neighbours') return <NeighboursQuizSession run={activeRun.run} session={activeRun.session} onSessionChange={updateNeighboursSession} onAdvance={advanceNeighbours} onExit={onExit} />
-  if (phase === 'results' && activeRun?.type === 'recall') return <QuizResults run={activeRun.run} answers={activeRun.answers} onRetryMissed={retryMissed} onNewQuiz={startQuiz} onChangeSetup={changeSetup} />
-  if (phase === 'results' && activeRun?.type === 'neighbours') return <NeighboursQuizResults run={activeRun.run} session={activeRun.session} onRetryMissed={retryMissed} onNewQuiz={startQuiz} onChangeSetup={changeSetup} />
+  if (phase === 'session' && activeRun?.type === 'recall') return <RecallQuizSession run={activeRun.run} session={activeRun.session} fuzzyMatching={activeRun.run.fuzzyMatching} correctCount={activeRun.answers.filter(answer => isPracticeRecallCorrect(answer.outcome)).length} onAnswer={submitAnswer} onAdvance={advanceQuiz} onExit={changeSetup} />
+  if (phase === 'session' && activeRun?.type === 'neighbours') return <NeighboursQuizSession run={activeRun.run} session={activeRun.session} onSessionChange={updateNeighboursSession} onAdvance={advanceNeighbours} onExit={changeSetup} />
+  if (phase === 'results' && activeRun?.type === 'recall') return <QuizResults run={activeRun.run} quizLabel={QUIZ_TYPE_DEFINITIONS[quizType].label} answers={activeRun.answers} onRetryMissed={retryMissed} onNewQuiz={startNewQuiz} onChangeSetup={changeSetup} />
+  if (phase === 'results' && activeRun?.type === 'neighbours') return <NeighboursQuizResults run={activeRun.run} quizLabel={QUIZ_TYPE_DEFINITIONS.neighbours.label} session={activeRun.session} onRetryMissed={retryMissed} onNewQuiz={startNewQuiz} onChangeSetup={changeSetup} />
   return null
 }
 
 function QuizSetupPhase({
-  activeCountries, normalizedSelection, selectionMetadata, worldOrder, subregionOrder, setupContinent, quizType,
+  activeCountries, normalizedSelection, selectionMetadata, worldOrder, subregionOrder, setupContinent, quizType, scopeLabel,
   hoveredGroupId, normalizedQuestionCount, setupQuestionTargetCount, setupScopeCountryCount,
   onQuizTypeChange, onQuestionCountChange, onStart, onHoverGroup, onWorld, onSelectContinent,
   onToggleContinent, onToggleWorld, onToggleSubregion, onSelectEntireContinent, onExit, returnLabel, navigation,
@@ -282,6 +284,7 @@ function QuizSetupPhase({
   subregionOrder: ReturnType<typeof getSubregionsForContinentInEffectiveOrder>
   setupContinent: Continent | null
   quizType: QuizType
+  scopeLabel: string
   hoveredGroupId: string | null
   normalizedQuestionCount: PracticeQuestionCount
   setupQuestionTargetCount: number
@@ -301,29 +304,82 @@ function QuizSetupPhase({
   navigation?: ReactNode
 }) {
   const quizTypeDefinition = QUIZ_TYPE_DEFINITIONS[quizType]
+  const [mapOpen, setMapOpen] = useState(false)
+  const canStart = setupQuestionTargetCount > 0 && isPracticeQuestionCountValid(normalizedQuestionCount, setupQuestionTargetCount)
+  const startButtonLabel = canStart ? 'Start Quiz' : quizTypeDefinition.emptyStateLabel
   const rails = useMemo(() => ({
     left: <GeographySelectionRail level={setupContinent ? 'continent' : 'world'} setupContinent={setupContinent} selection={normalizedSelection} selectionMetadata={selectionMetadata} worldOrder={worldOrder} subregionOrder={subregionOrder} entries={activeCountries} hoveredGroupId={hoveredGroupId} onHoverGroup={onHoverGroup} onWorld={onWorld} onSelectContinent={onSelectContinent} onToggleContinent={onToggleContinent} onToggleWorld={onToggleWorld} onToggleSubregion={onToggleSubregion} onSelectEntireContinent={onSelectEntireContinent} headingId="world-countries-quiz-geography-heading" />,
-    right: <QuizSetupControls quizType={quizType} onQuizTypeChange={onQuizTypeChange} questionCount={normalizedQuestionCount} targetCount={setupQuestionTargetCount} hasScope={setupScopeCountryCount > 0} onQuestionCountChange={onQuestionCountChange} canStart={setupQuestionTargetCount > 0} onStart={onStart} onExit={onExit} returnLabel={returnLabel} />,
     leftLabel: 'Geography',
-    rightLabel: 'Quiz',
-  }), [activeCountries, hoveredGroupId, normalizedQuestionCount, normalizedSelection, onExit, onHoverGroup, onQuestionCountChange, onQuizTypeChange, onSelectContinent, onSelectEntireContinent, onStart, onToggleContinent, onToggleSubregion, onToggleWorld, onWorld, quizType, returnLabel, selectionMetadata, setupContinent, setupQuestionTargetCount, setupScopeCountryCount, subregionOrder, worldOrder])
+  }), [activeCountries, hoveredGroupId, normalizedSelection, onHoverGroup, onSelectContinent, onSelectEntireContinent, onToggleContinent, onToggleSubregion, onToggleWorld, onWorld, selectionMetadata, setupContinent, subregionOrder, worldOrder])
   useRails(rails)
 
-  return <>{navigation}<section className="space-y-3 animate-fade-in" aria-labelledby="world-countries-quiz-heading">
-    <div className="space-y-1 text-center"><p className="text-xs font-semibold uppercase tracking-wider text-cyan-400">World Countries / Quiz</p><h1 id="world-countries-quiz-heading" className="text-2xl font-black text-zinc-100">{quizTypeDefinition.heading}</h1><p className="text-sm text-zinc-500">{quizTypeDefinition.description}</p></div>
-    <GeographyOverviewMap level={setupContinent ? 'continent' : 'world'} continent={setupContinent ?? undefined} selectedSubregionIds={setupContinent ? normalizedSelection.subregionIds : undefined} hoveredGroupId={hoveredGroupId} onHoverGroup={onHoverGroup} onCountryClick={country => setupContinent ? onToggleSubregion(country.subregionId) : onSelectContinent(country.continent)} ariaLabel={setupContinent ? `${setupContinent} map for ${quizTypeDefinition.label} Quiz setup` : `World map for ${quizTypeDefinition.label} Quiz setup`} />
-    <p className="px-1 text-xs text-zinc-500">{quizType === 'neighbours' ? setupQuestionTargetCount > 0 ? `${setupQuestionTargetCount} eligible target Countries` : 'No selected target Country has an active land-border neighbour' : setupScopeCountryCount > 0 ? `${setupScopeCountryCount} Countries in current scope` : 'Select at least one Subregion to begin'}</p>
-  </section></>
+  return <>
+    {navigation}
+    <section className="mx-auto w-full max-w-3xl space-y-5 py-5 animate-fade-in" aria-labelledby="world-countries-quiz-heading">
+      <header className="space-y-2 text-center">
+        <p className="text-xs font-semibold uppercase tracking-wider text-violet-400">World Countries / Quiz</p>
+        <h1 id="world-countries-quiz-heading" className="text-3xl font-black text-zinc-100">Quiz</h1>
+        <p className="text-sm text-zinc-500">Choose a focused geography challenge.</p>
+      </header>
+      <fieldset className="space-y-2" aria-label="Quiz challenge">
+        <legend className="text-sm font-semibold text-zinc-200">Choose a challenge</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {QUIZ_TYPES.map(candidate => {
+            const definition = QUIZ_TYPE_DEFINITIONS[candidate]
+            return <label key={candidate} className={'flex cursor-pointer items-start gap-3 rounded-xl border p-3 text-left transition-colors ' + (quizType === candidate ? 'border-violet-400 bg-violet-500/10 text-violet-50' : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-violet-500')}>
+              <input type="radio" name="world-countries-quiz-type" value={candidate} checked={quizType === candidate} onChange={() => onQuizTypeChange(candidate)} className="mt-1 accent-violet-500" />
+              <span><span className="block font-semibold">{definition.label}</span><span className="mt-1 block text-xs leading-relaxed text-zinc-500">{definition.description}</span></span>
+            </label>
+          })}
+        </div>
+      </fieldset>
+      <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4" aria-label="Quiz geographic scope">
+        <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Geographic scope</p>
+        <p className="mt-1 text-lg font-bold text-zinc-100">{scopeLabel}</p>
+        <p className="mt-1 text-sm text-zinc-400">{setupScopeCountryCount} active {setupScopeCountryCount === 1 ? 'Country' : 'Countries'} available.</p>
+      </section>
+      <fieldset className="space-y-2">
+        <legend className="text-sm font-semibold text-zinc-200">Question count</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {PRACTICE_QUESTION_COUNTS.map(candidate => {
+            const disabled = candidate !== 'all' && candidate > setupQuestionTargetCount
+            return <label key={candidate} className={'flex cursor-pointer items-center justify-center rounded-lg border px-3 py-2.5 text-sm font-semibold ' + questionCountClass(normalizedQuestionCount, candidate, disabled)}>
+              <input type="radio" name="world-countries-quiz-question-count" value={candidate} checked={normalizedQuestionCount === candidate} disabled={disabled} onChange={() => onQuestionCountChange(candidate)} className="sr-only" />
+              {candidate === 'all' ? 'All' : candidate}
+            </label>
+          })}
+        </div>
+        <p className="text-xs text-zinc-500">{setupQuestionTargetCount > 0 ? (Math.min(normalizedQuestionCount === 'all' ? setupQuestionTargetCount : normalizedQuestionCount, setupQuestionTargetCount) + ' eligible questions for this challenge.') : quizTypeDefinition.emptyStateLabel}</p>
+      </fieldset>
+      <p className="text-xs leading-relaxed text-zinc-500">Quiz is a finite, randomized challenge and does not affect mastery or scheduling.</p>
+      {setupQuestionTargetCount === 0 && <p className="text-sm text-amber-300" role="alert">{quizTypeDefinition.emptyStateLabel}</p>}
+      <button type="button" data-primary-action disabled={!canStart} onClick={onStart} className="w-full rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-40">{startButtonLabel}</button>
+      {onExit && <button type="button" onClick={onExit} className="w-full rounded-lg border border-zinc-700 px-3 py-2.5 text-sm font-semibold text-zinc-300 hover:border-cyan-500 hover:text-zinc-100">{returnLabel}</button>}
+      <button type="button" aria-expanded={mapOpen} onClick={() => setMapOpen(open => !open)} className="w-full rounded-lg border border-zinc-800 px-3 py-2 text-sm font-semibold text-zinc-400 hover:border-violet-500 hover:text-zinc-100">{mapOpen ? 'Hide map and geography editor' : 'View map and edit geography'}</button>
+      {mapOpen && <div className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-950/40 p-2">
+        <GeographyOverviewMap level={setupContinent ? 'continent' : 'world'} continent={setupContinent ?? undefined} selectedSubregionIds={setupContinent ? normalizedSelection.subregionIds : undefined} hoveredGroupId={hoveredGroupId} onHoverGroup={onHoverGroup} onCountryClick={country => setupContinent ? onToggleSubregion(country.subregionId) : onSelectContinent(country.continent)} ariaLabel={setupContinent ? setupContinent + ' map for ' + quizTypeDefinition.label + ' Quiz setup' : 'World map for ' + quizTypeDefinition.label + ' Quiz setup'} />
+        <p className="px-1 text-xs text-zinc-500">Use the geography rail or map to edit the selected scope.</p>
+      </div>}
+    </section>
+  </>
 }
 
-function QuizSetupControls({ quizType, onQuizTypeChange, questionCount, targetCount, hasScope, onQuestionCountChange, canStart, onStart, onExit, returnLabel }: { quizType: QuizType; onQuizTypeChange: (value: QuizType) => void; questionCount: PracticeQuestionCount; targetCount: number; hasScope: boolean; onQuestionCountChange: (value: PracticeQuestionCount) => void; canStart: boolean; onStart: () => void; onExit?: () => void; returnLabel: string }) {
-  const quizTypeDefinition = QUIZ_TYPE_DEFINITIONS[quizType]
-  const startButtonLabel = canStart
-    ? 'Start Quiz'
-    : quizType === 'flags-from-countries' && !hasScope
-      ? 'Choose at least one Subregion'
-      : quizTypeDefinition.emptyStateLabel
-  return <WorldCountriesPanel className="space-y-4" aria-labelledby="world-countries-quiz-controls-heading"><div><p className="text-xs font-semibold uppercase tracking-wider text-violet-400">Quiz</p><h2 id="world-countries-quiz-controls-heading" className="mt-1 text-lg font-bold text-zinc-100">Quiz type</h2></div><fieldset className="grid gap-2"><legend className="sr-only">Quiz type</legend>{QUIZ_TYPES.map(candidate => { const candidateDefinition = QUIZ_TYPE_DEFINITIONS[candidate]; return <label key={candidate} className={`flex cursor-pointer items-center justify-center rounded-lg border px-3 py-3 text-sm font-semibold ${quizType === candidate ? 'border-cyan-500 bg-cyan-500/15 text-cyan-100' : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-cyan-600'}`}><input type="radio" name="world-countries-quiz-type" value={candidate} checked={quizType === candidate} onChange={() => onQuizTypeChange(candidate)} className="sr-only" />{candidateDefinition.label}</label> })}</fieldset><div><h3 className="text-sm font-semibold text-zinc-200">Question count</h3><fieldset className="mt-2 grid grid-cols-2 gap-2"><legend className="sr-only">Question count</legend>{PRACTICE_QUESTION_COUNTS.map(candidate => { const disabled = candidate !== 'all' && candidate > targetCount; return <label key={candidate} className={`flex cursor-pointer items-center justify-center rounded-lg border px-3 py-3 text-sm font-semibold ${questionCount === candidate ? 'border-cyan-500 bg-cyan-500/15 text-cyan-100' : 'border-zinc-800 bg-zinc-900 text-zinc-300'} ${disabled ? 'cursor-not-allowed opacity-40' : 'hover:border-cyan-600'}`}><input type="radio" name="world-countries-quiz-question-count" value={candidate} checked={questionCount === candidate} disabled={disabled} onChange={() => onQuestionCountChange(candidate)} className="sr-only" />{candidate === 'all' ? 'All' : candidate}</label> })}</fieldset></div><p className="text-xs leading-relaxed text-zinc-500">Quiz is Practice: it is randomized, finite, and does not record learner progress.</p><button type="button" disabled={!canStart} onClick={onStart} className="w-full rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-40">{startButtonLabel}</button>{onExit && <button type="button" onClick={onExit} className="w-full rounded-lg border border-zinc-700 px-3 py-2 text-sm font-semibold text-zinc-300 hover:border-cyan-500 hover:text-zinc-100">{returnLabel}</button>}</WorldCountriesPanel>
+function questionCountClass(selected: PracticeQuestionCount, candidate: PracticeQuestionCount, disabled: boolean): string {
+  if (disabled) return 'cursor-not-allowed border-zinc-800 bg-zinc-900 text-zinc-600 opacity-40'
+  return selected === candidate ? 'border-cyan-500 bg-cyan-500/15 text-cyan-100' : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-cyan-600'
+}
+
+function getQuizScopeSummary(scope: WorldCountriesSubregionScope, activeCountries: readonly Country[], metadata: ReturnType<typeof readWorldCountriesGeography>['metadata'], worldOrder: readonly Continent[]): string {
+  if (getWorldScopeState(scope, activeCountries, metadata) === 'all') return 'World'
+  const selectedIds = new Set(scope.subregionIds)
+  if (scope.subregionIds.length === 1) return getSubregionDefinition(scope.subregionIds[0]!)?.label ?? 'Selected Subregion'
+  const completeContinent = worldOrder.find(continent => {
+    const ids = getAllSubregionIdsForScopeContinent(continent, activeCountries, metadata)
+    return ids.length === scope.subregionIds.length && ids.every(id => selectedIds.has(id))
+  })
+  if (completeContinent) return completeContinent
+  const counts = getSubregionScopeCounts(scope, activeCountries, metadata)
+  return counts.continents === 1 ? counts.subregions + ' Subregions' : counts.subregions + ' Subregions across ' + counts.continents + ' Continents'
 }
 
 function sameIds(left: readonly SubregionId[], right: readonly SubregionId[]): boolean {

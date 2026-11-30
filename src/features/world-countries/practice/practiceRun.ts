@@ -49,6 +49,8 @@ export interface PracticeQuizRun {
   countryIds: readonly CountryId[]
   skill: PracticeQuizDirection
   questionCount: PracticeQuestionCount
+  scopeLabel: string
+  fuzzyMatching: boolean
   session: RecallSessionState<PracticeQuizDirection>
   flagSelection: PracticeFlagSelection | null
 }
@@ -102,11 +104,15 @@ export function createPracticeQuizRun({
   skill,
   countryIds,
   random = Math.random,
+  scopeLabel,
+  fuzzyMatching = false,
 }: {
   scopeCountries: readonly Country[]
   activeCountries?: readonly Country[]
   questionCount: PracticeQuestionCount
   skill: PracticeQuizDirection
+  scopeLabel?: string
+  fuzzyMatching?: boolean
   /** Supplied only by Retry missed; it bypasses the configured count. */
   countryIds?: readonly CountryId[]
   random?: () => number
@@ -154,6 +160,8 @@ export function createPracticeQuizRun({
     countryIds: selectedIds,
     skill,
     questionCount: countryIds ? 'all' : questionCount,
+    scopeLabel: scopeLabel ?? inferPracticeScopeLabel(scopeSnapshot),
+    fuzzyMatching,
     session,
     flagSelection,
   }
@@ -170,6 +178,8 @@ export function createPracticeQuizRetryRun(
     skill: run.skill,
     questionCount: 'all',
     countryIds: countryIds.filter(id => run.countryIds.includes(id)),
+    scopeLabel: run.scopeLabel,
+    fuzzyMatching: run.fuzzyMatching,
     random,
   })
 }
@@ -200,4 +210,9 @@ export function summarizePracticeResultAnswers(
   answers: readonly PracticeResultAnswer[],
 ): RecallResultSummary {
   return summarizeRecallAnswers(answers)
+}
+
+function inferPracticeScopeLabel(countries: readonly Country[]): string {
+  const continents = [...new Set(countries.map(country => country.continent))]
+  return continents.length === 1 ? continents[0]! : 'World'
 }

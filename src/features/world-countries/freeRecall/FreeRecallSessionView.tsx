@@ -1,43 +1,59 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import type { Country, CountryId } from '@/features/world-countries/data/countries'
+import type { Continent, Country, CountryId } from '@/features/world-countries/data/countries'
 import { resolveCountryName } from '@/features/world-countries/learning/answerMatching'
 import { classifyRecallAnswer, getRecallAnswerKindMistakeMessage } from '@/features/world-countries/learning/recallAnswerMatching'
 import { GeographyOverviewMap } from '@/features/world-countries/maps/GeographyOverviewMap'
 import { TaskDock } from '@/features/world-countries/ui/MapSurface'
 import { useWorldCountriesAnswerFeedback, type WorldCountriesAnswerFeedbackResult } from '@/features/world-countries/ui/WorldCountriesAnswerFeedback'
 import { WorldCountriesMapActivitySurface, type WorldCountriesActivityTask } from '@/features/world-countries/ui/WorldCountriesActivity'
+import { FreeRecallSessionRails } from './FreeRecallSessionRails'
 import { getFreeRecallModeLabel } from './freeRecallPresentation'
-import { finishFreeRecall, getFreeRecallMissingCapitalIds, getFreeRecallMissingCountryIds, getFreeRecallRecalledCapitalIds, getFreeRecallRecalledCountryIds, submitFreeRecallCapital, submitFreeRecallCountry, type FreeRecallRun, type FreeRecallSessionState } from './freeRecallSession'
+import { beginFreeRecallCapital, finishFreeRecall, getFreeRecallMissingCapitalIds, getFreeRecallMissingCountryIds, getFreeRecallRecalledCapitalIds, getFreeRecallRecalledCountryIds, submitFreeRecallCapital, submitFreeRecallCountry, type FreeRecallRun, type FreeRecallSessionState } from './freeRecallSession'
 
 const RECALLED_COUNTRY_COLOR = '#22c55e'
 const MISSED_COUNTRY_COLOR = '#f59e0b'
 
-export function FreeRecallSessionView({ run, onSessionChange, onFinish }: {
+export function FreeRecallSessionView({ run, onSessionChange, onSessionComplete, onBackToSetup }: {
   run: FreeRecallRun
   onSessionChange: (session: FreeRecallSessionState) => void
-  onFinish: () => void
+  onSessionComplete: () => void
+  onBackToSetup: () => void
 }) {
   const [answer, setAnswer] = useState('')
   const [feedback, setFeedback] = useState<WorldCountriesAnswerFeedbackResult | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const sessionRef = useRef(run.session)
+  const pendingCapitalTransitionRef = useRef(false)
+  const pendingCompletionRef = useRef(false)
+  sessionRef.current = run.session
   const pendingTarget = run.session.pendingCapitalCountryId ?? ''
   const answerPhase = `${run.session.phase}:${pendingTarget}`
   const countryById = useMemo(() => new Map(run.scopeCountries.map(country => [country.id, country])), [run.scopeCountries])
 
   useEffect(() => {
     setAnswer('')
-    inputRef.current?.focus()
   }, [answerPhase])
-
   const clearFeedback = useCallback(() => {
     setFeedback(null)
-    inputRef.current?.focus()
-  }, [])
+    if (pendingCapitalTransitionRef.current) {
+      pendingCapitalTransitionRef.current = false
+      onSessionChange(beginFreeRecallCapital(sessionRef.current))
+    }
+    if (pendingCompletionRef.current) {
+      pendingCompletionRef.current = false
+      onSessionComplete()
+    }
+  }, [onSessionChange, onSessionComplete])
   const { feedbackOverlay, feedbackActive } = useWorldCountriesAnswerFeedback({
     result: feedback,
     onContinue: clearFeedback,
     allowFuzzySpellingPractice: false,
   })
+
+  useEffect(() => {
+    if (feedbackActive || run.session.phase === 'complete') return
+    inputRef.current?.focus()
+  }, [answerPhase, feedbackActive, run.session.phase])
 
   const submit = useCallback((event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -56,6 +72,7 @@ export function FreeRecallSessionView({ run, onSessionChange, onFinish }: {
       const outcome: FreeRecallFeedbackOutcome = match === 'exact' || match === 'fuzzy' ? match : match === 'wrong-kind' ? 'wrong-kind' : 'incorrect'
       if (outcome === 'exact' || outcome === 'fuzzy') {
         const next = submitFreeRecallCapital(session, 'recalled')
+        if (next.state.phase === 'complete') pendingCompletionRef.current = true
         onSessionChange(next.state)
         setFeedback(createFeedback(outcome, target.capital, outcome === 'fuzzy' ? `Correct. The canonical answer is ${target.capital}.` : `Correct. ${target.capital}`, submittedAnswer))
       } else {
@@ -89,6 +106,8 @@ export function FreeRecallSessionView({ run, onSessionChange, onFinish }: {
       return
     }
     if (result.outcome !== 'accepted') return
+    if (run.mode === 'countries-capitals') pendingCapitalTransitionRef.current = true
+    else if (result.state.phase === 'complete') pendingCompletionRef.current = true
     onSessionChange(result.state)
     const outcome: FreeRecallFeedbackOutcome = resolution.kind === 'fuzzy' ? 'fuzzy' : 'exact'
     setFeedback(createFeedback(outcome, resolution.country.country, outcome === 'fuzzy' ? `Correct. The canonical answer is ${resolution.country.country}.` : `Correct. ${resolution.country.country}`, submittedAnswer))
@@ -100,20 +119,25 @@ export function FreeRecallSessionView({ run, onSessionChange, onFinish }: {
     const result = submitFreeRecallCapital(run.session, 'skipped')
     if (result.outcome === 'skipped') {
       onSessionChange(result.state)
+      if (result.state.phase === 'complete') onSessionComplete()
       setAnswer('')
-      inputRef.current?.focus()
     }
-  }, [feedbackActive, onSessionChange, run.session])
+  }, [feedbackActive, onSessionChange, onSessionComplete, run.session])
 
   const finish = useCallback(() => {
     if (feedbackActive || run.session.phase === 'complete') return
     onSessionChange(finishFreeRecall(run.session))
-    onFinish()
-  }, [feedbackActive, onFinish, onSessionChange, run.session])
+    onSessionComplete()
+  }, [feedbackActive, onSessionChange, onSessionComplete, run.session])
 
-  const map = <FreeRecallActiveMap run={run} />
   const target = run.session.phase === 'capital' ? countryById.get(run.session.pendingCapitalCountryId ?? '') : undefined
   const answerKind = target ? 'capital' : 'country'
+  const mapViewOptions = useMemo(() => getFreeRecallMapViewOptions(run), [run])
+  const [mapView, setMapView] = useState<FreeRecallMapView>(() => getInitialFreeRecallMapView(mapViewOptions))
+  useEffect(() => {
+    if (mapView !== 'world' && !mapViewOptions.includes(mapView)) setMapView(getInitialFreeRecallMapView(mapViewOptions))
+  }, [mapView, mapViewOptions])
+  const map = <div className="space-y-2"><FreeRecallMapViewSelector options={mapViewOptions} value={mapView} onChange={setMapView} /><FreeRecallActiveMap run={run} mapView={mapView} /></div>
   const task: WorldCountriesActivityTask = {
     direction: 'Free Recall',
     cue: target ? `What is the capital of ${target.country}?` : 'Name a Country in the selected scope',
@@ -124,10 +148,11 @@ export function FreeRecallSessionView({ run, onSessionChange, onFinish }: {
   const dock = (
     <TaskDock variant="form" answerKind={feedbackActive ? undefined : answerKind}>
       <div className="space-y-3">
+        {!feedbackActive && run.session.phase !== 'complete' && <button type="button" onClick={finish} data-primary-action className="w-full rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2.5 text-sm font-semibold text-amber-200 hover:bg-amber-500/20">Finish &amp; reveal missing answers</button>}
         <form onSubmit={submit} className="flex gap-2" autoComplete="off" data-np-autofill="off">
           <label className="sr-only" htmlFor="world-countries-free-recall-answer">{target ? 'Capital answer' : 'Country answer'}</label>
-          <input ref={inputRef} id="world-countries-free-recall-answer" name="free-recall-answer" aria-describedby="world-countries-task-cue" value={answer} onChange={event => setAnswer(event.target.value)} autoComplete="off" data-np-autofill="off" spellCheck={false} autoCorrect="off" placeholder={target ? 'Type the Capital…' : 'Type a Country…'} disabled={feedbackActive} className="min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-base text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/30 disabled:opacity-50" />
-          <button type="submit" data-primary-action disabled={!answer.trim() || feedbackActive} className="rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-40">Check</button>
+          <input ref={inputRef} id="world-countries-free-recall-answer" name="free-recall-answer" aria-describedby="world-countries-task-cue" value={answer} onChange={event => setAnswer(event.target.value)} autoComplete="off" data-np-autofill="off" spellCheck={false} autoCorrect="off" placeholder={target ? 'Type the Capital…' : 'Type a Country…'} disabled={feedbackActive || run.session.phase === 'complete'} className="min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-base text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/30 disabled:opacity-50" />
+          <button type="submit" data-primary-action disabled={!answer.trim() || feedbackActive || run.session.phase === 'complete'} className="rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-40">Check</button>
         </form>
         {target && <button type="button" onClick={skipCapital} disabled={feedbackActive} className="rounded-lg border border-zinc-700 px-3 py-2 text-sm font-semibold text-zinc-300 hover:border-cyan-500 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-40">Skip capital</button>}
       </div>
@@ -136,15 +161,21 @@ export function FreeRecallSessionView({ run, onSessionChange, onFinish }: {
 
   return (
     <section className="space-y-3 animate-fade-in">
+      <FreeRecallSessionRails run={run} onBackToSetup={onBackToSetup} />
       <FreeRecallSessionMapSurface task={task} map={map} feedbackOverlay={feedbackOverlay} dock={dock} mapMeta={<FreeRecallProgressMeta run={run} />} />
     </section>
   )
 }
 
-export function FreeRecallResultsView({ run }: { run: FreeRecallRun }) {
+export function FreeRecallResultsView({ run, onRecallAgain, onChangeSetup, onExit }: { run: FreeRecallRun; onRecallAgain: () => void; onChangeSetup: () => void; onExit?: () => void }) {
   const missingCountries = getFreeRecallMissingCountryIds(run.session)
   const recalledCapitalIds = getFreeRecallRecalledCapitalIds(run.session)
   const missingCapitalIds = getFreeRecallMissingCapitalIds(run.session)
+  const mapViewOptions = useMemo(() => getFreeRecallMapViewOptions(run), [run])
+  const [mapView, setMapView] = useState<FreeRecallMapView>(() => getInitialFreeRecallMapView(mapViewOptions))
+  useEffect(() => {
+    if (mapView !== 'world' && !mapViewOptions.includes(mapView)) setMapView(getInitialFreeRecallMapView(mapViewOptions))
+  }, [mapView, mapViewOptions])
   const task: WorldCountriesActivityTask = {
     direction: 'Free Recall',
     cue: 'Free Recall results',
@@ -157,12 +188,17 @@ export function FreeRecallResultsView({ run }: { run: FreeRecallRun }) {
         <p>Countries recalled: {run.session.recalledCountryIds.length} / {run.scopeCountries.length}</p>
         {run.mode === 'countries-capitals' && <p>Capitals recalled: {recalledCapitalIds.length} / {run.scopeCountries.length}</p>}
         <p className="text-xs text-zinc-400">Missing answers are now revealed on the map and in the Results rail.</p>
+        <div className="mt-3 space-y-2">
+          <button type="button" data-primary-action onClick={onRecallAgain} className="w-full rounded-xl bg-cyan-600 px-3 py-2.5 text-sm font-semibold text-white hover:bg-cyan-500">Recall again</button>
+          <button type="button" onClick={onChangeSetup} className="w-full rounded-lg border border-zinc-700 px-3 py-2.5 text-sm font-semibold text-zinc-300 hover:border-cyan-500 hover:text-zinc-100">Change setup</button>
+          {onExit && <button type="button" onClick={onExit} className="w-full rounded-lg border border-zinc-700 px-3 py-2.5 text-sm font-semibold text-zinc-300 hover:border-cyan-500 hover:text-zinc-100">Back to Playground</button>}
+        </div>
       </div>
     </TaskDock>
   )
   return (
     <section className="space-y-3 animate-fade-in" aria-labelledby="world-countries-free-recall-results-heading">
-      <FreeRecallSessionMapSurface task={{ ...task, cue: <span id="world-countries-free-recall-results-heading">Free Recall results</span> }} map={<FreeRecallResultsMap run={run} />} mapMeta={<span>Countries recalled: {run.session.recalledCountryIds.length} / {run.scopeCountries.length}{run.mode === 'countries-capitals' ? ` · Capitals recalled: ${recalledCapitalIds.length} / ${run.scopeCountries.length}` : ''}</span>} dock={summary} />
+      <FreeRecallSessionMapSurface task={{ ...task, cue: <span id="world-countries-free-recall-results-heading">Free Recall results</span> }} map={<div className="space-y-2"><FreeRecallMapViewSelector options={mapViewOptions} value={mapView} onChange={setMapView} /><FreeRecallResultsMap run={run} mapView={mapView} /></div>} mapMeta={<span>Countries recalled: {run.session.recalledCountryIds.length} / {run.scopeCountries.length}{run.mode === 'countries-capitals' ? ` · Capitals recalled: ${recalledCapitalIds.length} / ${run.scopeCountries.length}` : ''}</span>} dock={summary} />
       <div className="sr-only">{missingCountries.length} Countries missed. {run.mode === 'countries-capitals' ? `${missingCapitalIds.length} Capitals missed.` : ''}</div>
     </section>
   )
@@ -172,12 +208,12 @@ function FreeRecallSessionMapSurface({ task, map, mapMeta, feedbackOverlay, dock
   return <WorldCountriesMapActivitySurface task={task} map={map} mapMeta={mapMeta} feedbackOverlay={feedbackOverlay} dock={dock} dockPlacement="stacked" />
 }
 
-function FreeRecallActiveMap({ run }: { run: FreeRecallRun }) {
-  const mapContinent = getSingleContinent(run.scopeCountries)
+function FreeRecallActiveMap({ run, mapView }: { run: FreeRecallRun; mapView: FreeRecallMapView }) {
+  const mapContinent = mapView === 'world' ? undefined : mapView
   const recalledIds = getFreeRecallRecalledCountryIds(run.session)
   const recalledSet = new Set(recalledIds)
   const hiddenCountryIds = run.population.filter(country => !recalledSet.has(country.id)).map(country => country.id)
-    const colors = new Map(recalledIds.map(countryId => [countryId, RECALLED_COUNTRY_COLOR] as const))
+  const colors = new Map(recalledIds.map(countryId => [countryId, RECALLED_COUNTRY_COLOR] as const))
   const descriptions = new Map(recalledIds.map(countryId => [countryId, 'Recalled Country'] as const))
   return (
     <GeographyOverviewMap
@@ -197,8 +233,8 @@ function FreeRecallActiveMap({ run }: { run: FreeRecallRun }) {
   )
 }
 
-function FreeRecallResultsMap({ run }: { run: FreeRecallRun }) {
-  const mapContinent = getSingleContinent(run.scopeCountries)
+function FreeRecallResultsMap({ run, mapView }: { run: FreeRecallRun; mapView: FreeRecallMapView }) {
+  const mapContinent = mapView === 'world' ? undefined : mapView
   const recalled = new Set(getFreeRecallRecalledCountryIds(run.session))
   const scopeIds = run.scopeCountries.map(country => country.id)
   const colors = new Map(run.scopeCountries.map(country => [country.id, recalled.has(country.id) ? RECALLED_COUNTRY_COLOR : MISSED_COUNTRY_COLOR] as const))
@@ -225,9 +261,20 @@ function FreeRecallProgressMeta({ run }: { run: FreeRecallRun }) {
   return <span>Countries recalled: {run.session.recalledCountryIds.length} / {run.scopeCountries.length}{run.mode === 'countries-capitals' ? ` · Capitals recalled: ${recalledCapitalIds.length} / ${run.scopeCountries.length}` : ''}</span>
 }
 
-function getSingleContinent(countries: readonly Country[]): Country['continent'] | undefined {
-  const continents = [...new Set(countries.map(country => country.continent))]
-  return continents.length === 1 ? continents[0] : undefined
+type FreeRecallMapView = 'world' | Continent
+
+function getFreeRecallMapViewOptions(run: FreeRecallRun): readonly FreeRecallMapView[] {
+  const continents = [...new Set(run.scopeCountries.map(country => country.continent))]
+  return continents.length > 1 ? ['world', ...continents] : continents
+}
+
+function getInitialFreeRecallMapView(options: readonly FreeRecallMapView[]): FreeRecallMapView {
+  return options.length === 1 ? options[0]! : 'world'
+}
+
+function FreeRecallMapViewSelector({ options, value, onChange }: { options: readonly FreeRecallMapView[]; value: FreeRecallMapView; onChange: (value: FreeRecallMapView) => void }) {
+  if (options.length < 2) return null
+  return <fieldset className="flex flex-wrap items-center justify-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950/40 p-1" aria-label="Free Recall map view"><legend className="sr-only">Map view</legend>{options.map(option => <label key={option} className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold ${value === option ? 'bg-cyan-500/15 text-cyan-100' : 'text-zinc-400 hover:text-zinc-100'}`}><input type="radio" name="free-recall-map-view" value={option} checked={value === option} onChange={() => onChange(option)} className="sr-only" />{option === 'world' ? 'World' : option}</label>)}</fieldset>
 }
 
 type FreeRecallFeedbackOutcome = 'exact' | 'fuzzy' | 'incorrect' | 'wrong-kind'

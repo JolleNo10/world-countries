@@ -356,3 +356,7 @@ tests, including uncontrolled clients and delayed activation.
 # Step 3 Free Recall edits
 
 - A direct-edit attempt used unavailable Python and shell-escaped multiline replacements, so the first documentation command failed before changing files. Prefer the host Node toolchain on this Windows workspace, use literal here-strings, and inspect each changed region immediately.
+# Step 4 Quiz and Free Recall edits
+
+- A scripted architecture replacement accidentally omitted the new Free Recall section and inserted the section-index number before Source anchors. Rebuild document sections with explicit anchors and inspect the complete resulting region before testing.
+- Direct text rewrites temporarily changed line endings and dropped a UTF-8 BOM in an edited test. Compare edited-file encoding and newline bytes with the repository blob before handoff.

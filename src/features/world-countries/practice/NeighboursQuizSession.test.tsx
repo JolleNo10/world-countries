@@ -189,6 +189,7 @@ describe('Neighbours Quiz session', () => {
       type: 'neighbours',
       countries: [germany, countries.find(country => country.id === 'PL')!, duplicatePoland],
       targetIds: ['DE'],
+      scopeLabel: 'World',
       questionCount: 'all',
       fuzzyMatching: false,
       questions: [{ targetId: 'DE', requiredNeighbourIds: ['PL'] }],

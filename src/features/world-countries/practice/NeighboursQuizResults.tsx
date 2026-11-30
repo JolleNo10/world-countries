@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import type { CountryId } from '@/features/world-countries/data/countries'
+import { QuizResultActions } from './QuizResultActions'
 import {
   deriveNeighboursTargetProgress,
   isNeighboursTargetPerfect,
@@ -9,8 +10,9 @@ import {
   type NeighboursTargetState,
 } from './neighboursRun'
 
-export function NeighboursQuizResults({ run, session, onRetryMissed, onNewQuiz, onChangeSetup }: {
+export function NeighboursQuizResults({ run, quizLabel = 'Neighbours', session, onRetryMissed, onNewQuiz, onChangeSetup }: {
   run: NeighboursQuizRun
+  quizLabel?: string
   session: NeighboursQuizSessionState
   onRetryMissed: () => void
   onNewQuiz: () => void
@@ -23,8 +25,8 @@ export function NeighboursQuizResults({ run, session, onRetryMissed, onNewQuiz, 
   return (
     <section className="mx-auto w-full max-w-4xl space-y-6 py-8" aria-labelledby="world-countries-neighbours-quiz-results-heading">
       <div className="space-y-2 text-center">
-        <p className="text-xs font-semibold uppercase tracking-wider text-green-400">Neighbours quiz complete</p>
-        <h1 id="world-countries-neighbours-quiz-results-heading" className="text-3xl font-black text-zinc-100">Neighbours results</h1>
+        <p className="text-xs font-semibold uppercase tracking-wider text-violet-300">{quizLabel} / {run.scopeLabel ?? 'World'}</p>
+        <h1 id="world-countries-neighbours-quiz-results-heading" className="text-3xl font-black text-zinc-100">Quiz complete</h1>
       </div>
       <div className="grid gap-3 sm:grid-cols-4" aria-label="Neighbours quiz score">
         <ResultStat label="Neighbours named" value={`${summary.named} / ${summary.totalRequired}`} />
@@ -32,6 +34,7 @@ export function NeighboursQuizResults({ run, session, onRetryMissed, onNewQuiz, 
         <ResultStat label="Wrong guesses" value={String(summary.incorrectGuesses)} />
         <ResultStat label="Hint uses" value={String(summary.hintUses)} />
       </div>
+      <QuizResultActions missedCount={summary.imperfectTargetIds.length} onRetryMissed={onRetryMissed} onNewQuiz={onNewQuiz} onChangeSetup={onChangeSetup} />
       {summary.imperfectTargetIds.length > 0 && (
         <section className="space-y-3" aria-labelledby="world-countries-neighbours-quiz-review-heading">
           <div>
@@ -48,11 +51,6 @@ export function NeighboursQuizResults({ run, session, onRetryMissed, onNewQuiz, 
           </ol>
         </section>
       )}
-      <div className="space-y-2">
-        <button type="button" autoFocus={summary.imperfectTargetIds.length > 0} hidden={summary.imperfectTargetIds.length === 0} onClick={onRetryMissed} className="w-full rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">Retry missed</button>
-        <button type="button" autoFocus={summary.imperfectTargetIds.length === 0} onClick={onNewQuiz} className="w-full rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">New quiz</button>
-        <button type="button" onClick={onChangeSetup} className="w-full rounded-xl bg-zinc-800 px-4 py-3 text-sm font-semibold text-zinc-300 hover:bg-zinc-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">Change setup</button>
-      </div>
     </section>
   )
 }

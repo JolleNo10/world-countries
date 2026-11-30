@@ -91,13 +91,30 @@ before external navigation.
 
 ## Quiz
 
-Capitals randomizes Country → Capital and Countries from Capitals randomizes
-Capital → Country. Countries from Flags shows a flag for typed Country
-recall. Flags from Countries asks the learner to select the flag of a named
-Country. All four are non-recording and share the finite Country/direction
-cursor, Geography setup, scoring, miss review, Retry missed, New quiz and
-Change setup. Flag-to-Country uses its atomic recall skill. Country-to-Flag
-selection has no separate durable mastery identity.
+Quiz is the independent finite, randomized, non-recording destination. Its five
+product challenges retain the existing type IDs and execution directions:
+**Capitals** (Country → Capital), **Reverse Capitals** (Capital → Country),
+**Identify Flags** (flag → Country), **Match Flags** (Country → flag), and
+**Neighbours** (multi-answer land-border recall). The product labels are owned
+by `QUIZ_TYPE_DEFINITIONS`; no separate challenge registry or durable
+`map-challenge` identity is introduced.
+
+The Quiz coordinator opens directly into a challenge-first setup. Native
+challenge selection, question count and a compact scope summary are central;
+`GeographySelectionRail` remains the owner of geographic membership and
+an optional map disclosure is only a supporting editor. World and Continent
+entry are contextual, while all selection remains transient and editable.
+Question eligibility and count normalization use the selected concrete type,
+active population and land-border/flag rules. Quiz runs snapshot Countries,
+scope, generated flag options, question order and the current fuzzy-matching
+setting. Active sessions use that committed configuration; retry preserves the
+relevant snapshot, while a new quiz samples again from current valid setup.
+
+Ordinary recall and Neighbours keep their separate session engines. Quiz exits
+from an active run to its local setup, and results expose Retry missed, New quiz
+and Change setup in that order when misses exist (New quiz first when none do).
+Results summarize the finite run and never present accuracy or review as
+mastery. Quiz writes no evidence, milestones, schedules, scores or history.
 
 Flag targets come from active Countries in the selected launch scope
 independently of map applicability. Quiz owns target sampling, run snapshots,
@@ -127,25 +144,34 @@ membership and map presentation from that state.
 
 Countries may be entered in any order. Answers resolve against the committed
 active population before scope membership is checked; duplicate, outside-scope,
-ambiguous, unrecognized and fuzzy outcomes remain distinct. In combined mode an
-accepted Country opens its Capital question, which can be answered, retried or
-skipped before unrestricted Country recall resumes. A skipped Capital is not
-recalled and never prevents another Country answer.
+ambiguous, unrecognized and fuzzy outcomes remain distinct. In combined mode
+an accepted Country enters the Capital phase only after its accepted Country
+feedback dwell; the Capital can be answered, retried or skipped before
+unrestricted Country recall resumes. A skipped Capital is not recalled and
+never prevents another Country answer. The active view owns the feedback and
+focus lifecycle, while the coordinator owns the single session-to-results
+transition after the final accepted feedback has settled. Explicit Finish is
+guarded by that same lifecycle.
 
-The active map progressively reveals recalled Countries while hiding unrecalled
-geometry and keeping the committed scope authoritative. It uses a stable World
-or single-Continent overview and never supplies an authored order, target
-location, expected answer or historical status. Results reveal missed Countries
-and Capitals only after completion or explicit Finish & reveal missing answers.
-Recall again creates a fresh run from revalidated setup; Change setup preserves
-the editable configuration. Free Recall writes no evidence, milestones,
-schedules, history or new progress records.
+The active map progressively reveals recalled Countries while hiding
+unrecalled geometry and keeping the committed scope authoritative. It uses a
+stable World or Continent overview and never supplies an authored order, target
+location, expected answer or historical status. A multi-Continent run defaults
+to World; its transient map-view control can inspect participating Continents
+without changing committed membership, matching candidates, outcomes or answer
+entry. Results use the same independent view choice and reveal missed
+Countries and Capital associations only after completion or explicit Finish &
+reveal missing answers. Recall again creates a fresh run from revalidated
+setup; if the configured active scope is empty it returns to setup. Change
+setup preserves the editable configuration. Free Recall writes no evidence,
+milestones, schedules, history or new progress records.
 
 A sequential prompt queue was rejected as the session authority: it would
 constrain the learner's valid recall order and create a second expected-answer
 state. The membership sets and pending Capital above are the sole transient
 session authority. The old world-countries-recite-progress record is retained
 only as historical transfer data and is not read or written by Free Recall.
+
 ## Source anchors
 
 - `src/features/world-countries/drill/WorldCountriesDrill.tsx`
@@ -156,4 +182,8 @@ only as historical transfer data and is not read or written by Free Recall.
 - `src/features/world-countries/practice/WorldCountriesQuiz.tsx`
 - `src/features/world-countries/learning/recallSession.ts`
 - `src/features/world-countries/freeRecall/WorldCountriesFreeRecall.tsx`
+- `src/features/world-countries/freeRecall/FreeRecallSessionView.tsx`
+- `src/features/world-countries/freeRecall/FreeRecallSessionRails.tsx`
 - `src/features/world-countries/freeRecall/freeRecallSession.ts`
+- `src/features/world-countries/practice/QuizResults.tsx`
+- `src/features/world-countries/practice/NeighboursQuizResults.tsx`

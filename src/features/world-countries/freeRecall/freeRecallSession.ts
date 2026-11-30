@@ -58,6 +58,11 @@ export function createFreeRecallSession(
   }
 }
 
+export function beginFreeRecallCapital(state: FreeRecallSessionState): FreeRecallSessionState {
+  if (state.phase !== 'countries' || !state.pendingCapitalCountryId) return state
+  return { ...state, phase: 'capital' }
+}
+
 export function submitFreeRecallCountry(
   state: FreeRecallSessionState,
   countryId: CountryId,
@@ -82,7 +87,7 @@ export function submitFreeRecallCountry(
       ...state,
       recalledCountryIds,
       pendingCapitalCountryId: countryId,
-      phase: 'capital',
+      phase: 'countries',
     },
   }
 }
