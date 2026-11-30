@@ -4,7 +4,7 @@
       "command": "repowise",
       "args": [
         "mcp",
-        "F:/repo/major-system-app",
+        "F:/repo/world-countries",
         "--transport",
         "stdio"
       ],
