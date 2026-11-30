@@ -22,7 +22,7 @@ export function deriveRecallTaskPresentation(
     case 'location-to-country': return { ...presentation, cue: 'Name the highlighted country' }
     case 'country-to-capital': return { ...presentation, cue: country.country }
     case 'capital-to-country': return { ...presentation, cue: country.capital }
-    case 'flag-to-country': return { ...presentation, cue: 'Which country does this flag belong to?' }
+    case 'flag-to-country': return { ...presentation, cue: 'Identify the flag' }
     case 'shape-to-country': return { ...presentation, cue: 'Name this country' }
   }
 }

@@ -307,7 +307,7 @@ describe('World Countries Quiz', () => {
     clickAriaButton(mount, 'Select Europe')
     startQuiz(mount)
 
-    expect(mount.querySelector('#world-countries-recall-quiz-question')?.textContent).toBe('Which country does this flag belong to?')
+    expect(mount.querySelector('#world-countries-recall-quiz-question')?.textContent).toBe('Identify the flag')
     expect(mount.querySelector('img')?.getAttribute('alt')).toBe('Flag to identify')
     expect(mount.querySelector('input')?.getAttribute('aria-describedby')).toBe('world-countries-recall-quiz-question')
     expect(mount.textContent).not.toContain(britain.country)

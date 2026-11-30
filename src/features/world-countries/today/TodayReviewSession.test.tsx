@@ -250,7 +250,7 @@ describe('recorded Flag Review and Strengthen', () => {
     const { mount, railMount, onDone } = renderSession([candidate('GB', 'flag-to-country')])
     expect(mount.querySelector('img')?.getAttribute('alt')).toBe('Flag to identify')
     expect(mount.querySelector('input')?.getAttribute('aria-describedby')).toBe('world-countries-task-cue')
-    expect(mount.querySelector('h1')?.textContent).toBe('Which country does this flag belong to?')
+    expect(mount.querySelector('h1')?.textContent).toBe('Identify the flag')
     expect(mount.textContent).toContain('Flag → Country')
     expect(mount.textContent).not.toContain('United Kingdom')
     expect(railMount.textContent).not.toContain('United Kingdom')

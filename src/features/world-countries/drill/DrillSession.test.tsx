@@ -263,7 +263,7 @@ describe('DrillSession map presentation', () => {
     })
 
     expect(mount.querySelector('[data-world-countries-flag-activity]')).not.toBeNull()
-    expect(mount.querySelector('[data-world-countries-task-cue]')?.textContent).toContain('Which country does this flag belong to?')
+    expect(mount.querySelector('[data-world-countries-task-cue]')?.textContent).toContain('Identify the flag')
     expect(mount.querySelector('input')).not.toBeNull()
     expect(mount.querySelector('[data-task-dock] button')?.textContent).toContain('Check')
     expect(mount.querySelector('img')?.getAttribute('alt')).toBe('Flag to identify')

@@ -5,6 +5,7 @@ import { CountryFlag } from '@/features/world-countries/ui/CountryFlag'
 import { FlagSelectionQuestion, type FlagSelectionResult } from '@/features/world-countries/ui/FlagSelectionQuestion'
 import { TaskDock } from '@/features/world-countries/ui/MapSurface'
 import { evaluateRecallAnswer } from '../recallAnswerEvaluation'
+import { deriveRecallTaskPresentation } from '../recallTaskPresentation'
 import type { LearningSchedulerSettings } from '../schedulerLearningSession'
 import { canRecognizeStagedLearningSet, type StagedLearningPhase } from '../stagedLearningFlow'
 import {
@@ -164,6 +165,7 @@ export function FlagLearningFlow({
       const ordered = flow.phase === 'final-recall' ? flow.ordered : null
       const currentId = ordered ? ordered.order[ordered.currentIndex] : flow.practice?.currentKey
       const country = stageEntries.find(entry => entry.id === currentId)
+      const presentation = country ? deriveRecallTaskPresentation('flag-to-country', country) : null
       const promptKey = ordered
         ? `final-${ordered.promptSequence}`
         : `${flow.phase}-${flow.practice?.round.seq}`
@@ -196,7 +198,7 @@ export function FlagLearningFlow({
                 <span>{phaseLabel}</span>
                 {ordered && <span>{ordered.currentIndex + 1} / {ordered.order.length}</span>}
               </div>
-              <h1 id={cueId} className="text-2xl font-bold text-zinc-100">Name the country</h1>
+              <h1 id={cueId} className="text-2xl font-bold text-zinc-100">{presentation?.cue}</h1>
               <div className="relative">
                 <CountryFlag countryId={country.id} alt="Flag to identify" className="mx-auto h-48 w-full max-w-sm sm:h-64" />
                 {typed.feedbackOverlay && <div className="pointer-events-none absolute inset-0 grid place-items-center p-2">{typed.feedbackOverlay}</div>}
