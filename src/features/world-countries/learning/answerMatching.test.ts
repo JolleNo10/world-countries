@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { countries, type Country } from '@/features/world-countries/data/countries'
 import { classifyPlaceName, matchesCountryName, matchesPlaceName, normalizePlaceName, resolveCountryName } from './answerMatching'
+import { classifyRecallAnswer } from './recallAnswerMatching'
 
 describe('World Countries answer matching', () => {
   it('normalizes case, whitespace, punctuation, accents, and aliases', () => {
@@ -13,7 +14,7 @@ describe('World Countries answer matching', () => {
     expect(matchesCountryName('England', unitedKingdom)).toBe(false)
   })
 
-  it('keeps normalized country and capital answers unambiguous', () => {
+  it('keeps Country answers and primary Capital prompts unambiguous', () => {
     const countryOwners = new Map<string, string>()
     for (const country of countries) {
       for (const value of [country.country, ...(country.countryAliases ?? [])]) {
@@ -28,15 +29,21 @@ describe('World Countries answer matching', () => {
 
     const capitalOwners = new Map<string, string>()
     for (const country of countries) {
-      for (const value of [country.capital, ...(country.capitalAliases ?? [])]) {
-        const normalized = normalizePlaceName(value)
-        const owner = capitalOwners.get(normalized)
-        if (owner && owner !== country.id) {
-          throw new Error(`Capital answer ${value} resolves to both ${owner} and ${country.id}`)
-        }
-        capitalOwners.set(normalized, country.id)
+      const normalized = normalizePlaceName(country.capital)
+      const owner = capitalOwners.get(normalized)
+      if (owner && owner !== country.id) {
+        throw new Error(`Capital prompt ${country.capital} resolves to both ${owner} and ${country.id}`)
       }
+      capitalOwners.set(normalized, country.id)
     }
+  })
+
+  it('accepts a shared Capital alias in its Country-specific prompt', () => {
+    const israel = countries.find(country => country.id === 'IL')!
+    const palestine = countries.find(country => country.id === 'PS')!
+
+    expect(classifyRecallAnswer('country-to-capital', 'Jerusalem', israel)).toBe('exact')
+    expect(classifyRecallAnswer('country-to-capital', 'Jerusalem', palestine)).toBe('exact')
   })
 
   it('only applies controlled fuzzy matching when enabled', () => {

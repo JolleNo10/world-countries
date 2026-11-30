@@ -106,6 +106,14 @@ describe('current-state documentation citations', () => {
     expect(scanArchiveLinks(repoRoot)).toEqual([])
   })
 
+  it('resolves source citations with line references against the underlying path', () => {
+    const citations: DocCitation[] = [
+      { doc: 'a.md', target: 'src/core/present.ts:19-32', kind: 'file' },
+    ]
+
+    expect(findCitationViolations(citations, target => target === 'src/core/present.ts' ? 'file' : 'missing')).toEqual([])
+  })
+
   it('reports deleted, renamed, and re-shaped citation targets', () => {
     const citations: DocCitation[] = [
       { doc: 'a.md', target: 'src/core/present.ts', kind: 'file' },

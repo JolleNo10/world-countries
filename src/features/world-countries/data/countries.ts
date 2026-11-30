@@ -81,7 +81,7 @@ export const COUNTRY_RECORDS: CountryRecordInput[] = [
   { id: 'SY', country: "Syria", capital: "Damascus", subregionId: 'west-asia' },
   { id: 'LB', country: "Lebanon", capital: "Beirut", subregionId: 'west-asia' },
   { id: 'IL', country: "Israel", capital: "Jerusalem", subregionId: 'west-asia' },
-  { id: 'PS', country: "Palestine", capital: "Jerusalem", subregionId: 'west-asia', countryAliases: ["State of Palestine"] },
+  { id: 'PS', country: "Palestine", capital: "East Jerusalem", subregionId: 'west-asia', countryAliases: ["State of Palestine"], capitalAliases: ["Jerusalem"] },
   { id: 'JO', country: "Jordan", capital: "Amman", subregionId: 'west-asia' },
   { id: 'SA', country: "Saudi Arabia", capital: "Riyadh", subregionId: 'west-asia' },
   { id: 'YE', country: "Yemen", capital: "Sana'a", subregionId: 'west-asia' },

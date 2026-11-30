@@ -80,7 +80,8 @@ export function findArchiveLinks(links: readonly DocCitation[]): DocCitation[] {
 export function findCitationViolations(citations: readonly DocCitation[], resolve: (target: string) => TargetKind): CitationViolation[] {
   const violations: CitationViolation[] = []
   for (const citation of citations) {
-    const actual = resolve(citation.target.replace(/\/$/, ''))
+    const targetPath = citation.target.replace(/\/$/, '').replace(/:\d+(?:-\d+)?$/, '')
+    const actual = resolve(targetPath)
     if (actual === 'missing') violations.push({ ...citation, reason: 'missing' })
     else if (actual !== citation.kind) violations.push({ ...citation, reason: actual === 'directory' ? 'expected-file' : 'expected-directory' })
   }
