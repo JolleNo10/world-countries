@@ -4,6 +4,7 @@ import { act, createElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { deriveRecallProgress } from '@/features/world-countries/learning/recallProgress'
+import { countries } from '@/features/world-countries/data/countries'
 import { recallTargetIdFor, RECALL_SKILLS } from '@/features/world-countries/learning/recallTargets'
 import { createDrillSelection, selectAllDrillSubregions } from './drillSelection'
 import { DrillSetup } from './DrillSetup'
@@ -301,6 +302,32 @@ describe('DrillSetup activity boundary', () => {
     expect([...mount.querySelectorAll<HTMLInputElement>('input[type="radio"]')].every(input => input.dataset.scopeSource)).toBe(true)
   })
 
+  it('selects the Flag cue and shows eligible launch membership for setup', () => {
+    const onPracticeModeChange = vi.fn()
+    const flagEntries = countries.filter(country => country.id === 'NL' || country.id === 'LU')
+    const mount = renderSetup({
+      entries: flagEntries, selection: createDrillSelection(['western-europe'], flagEntries),
+      activity: { kind: 'practice', mode: 'countries-from-flags' }, onPracticeModeChange,
+    })
+    expect(dockDescription(mount)).toContain('No Countries remain eligible for this Flag cue.')
+    expect(startButton(mount)?.disabled).toBe(true)
+    renderLatestRight()
+    expect(mount.textContent).toContain('2 Countries with indistinguishable flags excluded.')
+    const selector = [...mount.querySelectorAll<HTMLInputElement>('input[type="radio"]')].filter(input => input.name.startsWith('world-countries-map-cue-'))
+    expect(selector.map(input => input.value)).toEqual(['locate-countries', 'countries-from-capitals', 'countries-from-flags'])
+    expect(onPracticeModeChange).not.toHaveBeenCalled()
+  })
+  it('shows eligible Flag proficiency counts and disables an empty proficiency launch', async () => {
+    const flagEntries = countries.filter(country => country.id === 'NL' || country.id === 'LU')
+    proficiencyScopeMock.mockReturnValue({ counts: { weak: 2, developing: 0 }, countryIds: ['NL', 'LU'], countries: flagEntries } as never)
+    const mount = renderSetup({ activity: { kind: 'practice', mode: 'countries-from-flags' }, entries: flagEntries, scopeSource: 'proficiency', proficiencySelection: ['weak'] })
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(startButton(mount)?.disabled).toBe(true)
+    expect(dockDescription(mount)).toContain('No Countries currently match the selected proficiency.')
+    renderLatestRight()
+    expect(mount.textContent).toContain('Weak0 Countries')
+    expect(mount.textContent).toContain('2 Countries with indistinguishable flags excluded.')
+  })
   it('keeps fixed Practice start enabled for a matching proficiency scope', async () => {
     proficiencyScopeMock.mockReturnValue({ counts: { weak: 1, developing: 0 }, countryIds: ['albania'], countries: [{}] } as never)
     const onStart = vi.fn()
@@ -334,14 +361,13 @@ describe('DrillSetup activity boundary', () => {
 
   it('offers Map Challenge cue selection without an answer-mode selector', () => {
     const onPracticeModeChange = vi.fn()
-    const mount = renderSetup({ activity: { kind: 'practice', mode: 'countries-from-capitals' }, onPracticeModeChange })
+    const mount = renderSetup({ activity: { kind: 'practice', mode: 'locate-countries' }, onPracticeModeChange })
     renderLatestRight()
 
-    const options = mount.querySelector('[role="radiogroup"][aria-label="Identify countries by"]')
-    expect(options).not.toBeNull()
-    expect([...options!.querySelectorAll('button')].map(button => button.textContent)).toEqual(['Country name', 'Capital'])
-    act(() => [...options!.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Country name')?.click())
-    expect(onPracticeModeChange).toHaveBeenCalledWith('locate-countries')
+    const options = [...mount.querySelectorAll<HTMLInputElement>('input[type="radio"]')].filter(input => input.name.startsWith('world-countries-map-cue-'))
+    expect(options.map(input => input.value)).toEqual(['locate-countries', 'countries-from-capitals', 'countries-from-flags'])
+    act(() => options.find(input => input.value === 'countries-from-flags')?.click())
+    expect(onPracticeModeChange).toHaveBeenCalledWith('countries-from-flags')
     expect(mount.querySelector('[role="radiogroup"][aria-label="Answer with"]')).toBeNull()
   })
 

@@ -3,6 +3,7 @@ import type { RecallSkill } from '@/features/world-countries/learning/recallTarg
 export type WorldCountriesPracticeMode =
   | 'locate-countries'
   | 'countries-from-capitals'
+  | 'countries-from-flags'
   | 'country-from-shape'
 
 /** How the learner answers: typing / choosing, or clicking the map. */
@@ -15,12 +16,14 @@ export interface WorldCountriesPracticeModeDefinition {
   skill: RecallSkill
   /** The one answer interaction supported by this concrete mode. */
   interaction: WorldCountriesPracticeInteraction
+  /** Short cue label when this mode appears in Map Challenge setup. */
+  mapChallengeCueLabel?: string
 }
 
 /**
  * Non-recording Playground activities.
  *
- * Map Challenge groups the two existing location-click modes at the product
+ * Map Challenge groups the location-click modes at the product
  * level; their concrete mode IDs and recall skills remain distinct.
  */
 export const WORLD_COUNTRIES_PRACTICE_MODES: readonly WorldCountriesPracticeModeDefinition[] = [
@@ -30,6 +33,7 @@ export const WORLD_COUNTRIES_PRACTICE_MODES: readonly WorldCountriesPracticeMode
     description: 'Identify countries from their names on the map.',
     skill: 'location-to-country',
     interaction: 'location-click',
+    mapChallengeCueLabel: 'Country name',
   },
   {
     id: 'countries-from-capitals',
@@ -37,6 +41,15 @@ export const WORLD_COUNTRIES_PRACTICE_MODES: readonly WorldCountriesPracticeMode
     description: 'Identify countries from their Capitals on the map.',
     skill: 'capital-to-country',
     interaction: 'location-click',
+    mapChallengeCueLabel: 'Capital',
+  },
+  {
+    id: 'countries-from-flags',
+    label: 'Countries from Flags',
+    description: 'Locate countries from their flags on the map.',
+    skill: 'flag-to-country',
+    interaction: 'location-click',
+    mapChallengeCueLabel: 'Flag',
   },
   {
     id: 'country-from-shape',
@@ -65,4 +78,8 @@ export function getPracticeModeSkill(mode: WorldCountriesPracticeMode): RecallSk
 
 export function getPracticeModeInteraction(mode: WorldCountriesPracticeMode): WorldCountriesPracticeInteraction {
   return getPracticeModeDefinition(mode).interaction
+}
+
+export function getMapChallengePracticeModes(): readonly WorldCountriesPracticeModeDefinition[] {
+  return WORLD_COUNTRIES_PRACTICE_MODES.filter(mode => mode.interaction === 'location-click')
 }

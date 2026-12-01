@@ -13,6 +13,7 @@ import { getCountriesForDrillSelectionInEffectiveOrder, getDrillSelectionScopeLa
 import { resolveDrillProficiencyScope, type WorldCountriesProficiencySelection } from './drillProficiencyScope'
 import type { PracticeSessionInteraction } from '@/features/world-countries/practice/PracticeSession'
 import type { WorldCountriesDrillPreferences } from './drillPreferences'
+import { resolvePracticeCountryEligibility } from '@/features/world-countries/practice/practiceEligibility'
 
 export interface ResolveDrillSessionLaunchOptions {
   startPreferences: WorldCountriesDrillPreferences
@@ -80,15 +81,18 @@ export function resolveDrillSessionLaunch({
     )
 
   const finish = (resolvedEntries: readonly Country[]): WorldCountriesDrillSessionLaunch | null => {
-    if (resolvedEntries.length === 0) return null
+    const eligibleEntries = activity === 'practice'
+      ? resolvePracticeCountryEligibility(selectedPracticeMode!, resolvedEntries).countries
+      : resolvedEntries
+    if (eligibleEntries.length === 0) return null
 
-    const resolvedCountryIds = resolvedEntries.map(entry => entry.id)
+    const resolvedCountryIds = eligibleEntries.map(entry => entry.id)
     return {
       selection,
       scopeLabel: proficiencySelection.length > 0
         ? proficiencyContinent ?? 'World'
         : getDrillSelectionScopeLabel(selection, activeCountries),
-      entries: resolvedEntries,
+      entries: eligibleEntries,
       countryIds: resolvedCountryIds,
       countryOrder: createDrillCountryOrder(
         resolvedCountryIds,

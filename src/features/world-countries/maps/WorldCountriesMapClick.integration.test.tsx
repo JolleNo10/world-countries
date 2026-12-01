@@ -98,12 +98,12 @@ function mapPoint(svg: SVGSVGElement, x: number, y: number): { clientX: number; 
   }
 }
 
-async function renderAndorraDrill(skill: 'location-to-country' | 'capital-to-country') {
+async function renderAndorraDrill(skill: 'location-to-country' | 'capital-to-country' | 'flag-to-country', targetCountryId: 'AD' | 'FR' = 'AD') {
   const onAnswer = vi.fn()
   const state = createDrillSession({
     mode: 'countries',
     skills: [skill],
-    countryIds: [andorra.id],
+    countryIds: targetCountryId === 'AD' ? [andorra.id, france.id] : [france.id, andorra.id],
   })
   const mount = document.createElement('div')
   document.body.append(mount)
@@ -114,8 +114,8 @@ async function renderAndorraDrill(skill: 'location-to-country' | 'capital-to-cou
       fuzzyMatching: false,
       interaction: 'location-click',
       state,
-      selection: createDrillSelection(['southern-europe']),
-      entries: [andorra],
+      selection: createDrillSelection(['southern-europe', 'western-europe']),
+      entries: [andorra, france],
       onAnswer,
       onContinue: vi.fn(),
       onExit: vi.fn(),
@@ -455,6 +455,36 @@ describe('real bundled-map tiny Country selection', () => {
     }))
   })
 
+  it('uses a neutral Flag cue and accepts one tiny-Country map answer with Flag identity', async () => {
+    const { mount, onAnswer } = await renderAndorraDrill('flag-to-country')
+    expect(mount.textContent).toContain('Locate the Country shown by this flag.')
+    expect(mount.querySelector('img')?.getAttribute('alt')).toBe('Flag shown in this question')
+    expect(mount.textContent).not.toContain('Andorra')
+    expect(mount.querySelector('[data-svg-map-task-representative-target="Andorra"]')).toBeNull()
+    expect(mount.querySelector('[aria-label="Map for locating the Country represented by the shown flag"]')?.getAttribute('aria-label')).toBe('Map for locating the Country represented by the shown flag')
+    const marker = mount.querySelector<SVGCircleElement>('[data-svg-map-tiny-marker="Andorra"]')
+    const hit = mount.querySelector<SVGCircleElement>('[data-svg-map-tiny-hit-target="Andorra"]')
+    expect(marker).not.toBeNull()
+    expect(hit).not.toBeNull()
+    await act(async () => { clickOutsideSourceWithinForgivingTarget(); clickOutsideSourceWithinForgivingTarget() })
+    expect(onAnswer).toHaveBeenCalledTimes(1)
+    expect(onAnswer).toHaveBeenCalledWith(expect.objectContaining({ countryId: 'AD', skill: 'flag-to-country', answer: 'Andorra', correct: true }))
+    expect(mount.textContent).toContain('Correct location.')
+    expect(mount.querySelector('img')?.getAttribute('alt')).toBe('Flag shown in this question')
+    expect(mount.querySelector('[data-svg-map-task-representative-target="Andorra"]')?.getAttribute('visibility')).toBe('visible')
+  })
+  it('reveals the correct Country after an incorrect Flag map click and keeps the flag visible', async () => {
+    const { mount, onAnswer } = await renderAndorraDrill('flag-to-country', 'FR')
+    expect(mount.textContent).toContain('Locate the Country shown by this flag.')
+    expect(mount.textContent).not.toContain('France')
+    await act(async () => clickOutsideSourceWithinForgivingTarget())
+    expect(onAnswer).toHaveBeenCalledWith(expect.objectContaining({ countryId: 'FR', skill: 'flag-to-country', answer: 'Andorra', correct: false }))
+    expect(mount.textContent).toContain('That was Andorra')
+    expect(mount.textContent).toContain('France is highlighted.')
+    expect(mount.querySelector('[aria-label="Map with France highlighted for Practice recall"]')).not.toBeNull()
+    expect(mount.querySelector<SVGPathElement>('path#France')?.style.fill).toBe('#0891b2')
+    expect(mount.querySelector('img')?.getAttribute('alt')).toBe('Flag shown in this question')
+  })
   it('routes Guided Learning location practice through LearningMapSurface and the same target', async () => {
     vi.useFakeTimers()
     const onSelect = vi.fn()

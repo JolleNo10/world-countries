@@ -8,12 +8,12 @@ const INDISTINGUISHABLE_FLAG_PAIRS: readonly (readonly CountryId[])[] = [
   ['NL', 'LU'],
 ]
 
-function canPairFlags(left: CountryId, right: CountryId): boolean {
+export function areFlagsVisuallyDistinguishable(left: CountryId, right: CountryId): boolean {
   return left !== right && !INDISTINGUISHABLE_FLAG_PAIRS.some(pair => pair.includes(left) && pair.includes(right))
 }
 
 export function hasFlagDistractor(targetId: CountryId, candidateIds: readonly CountryId[]): boolean {
-  return candidateIds.some(id => canPairFlags(targetId, id))
+  return candidateIds.some(id => areFlagsVisuallyDistinguishable(targetId, id))
 }
 
 /** Use populations with artwork. A usable question requires at least one distractor. */
@@ -26,7 +26,7 @@ export function createFlagOptions(
   const options = [targetId]
   for (const id of [...shuffleItems(preferredIds, random), ...shuffleItems(fallbackIds, random)]) {
     if (options.length === 4) break
-    if (options.every(option => canPairFlags(option, id))) options.push(id)
+    if (options.every(option => areFlagsVisuallyDistinguishable(option, id))) options.push(id)
   }
   return options.length >= 2 ? shuffleItems(options, random) : null
 }

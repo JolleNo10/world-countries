@@ -63,16 +63,9 @@ establishment. Setup and launch use the same membership-aware eligibility
 rules; the primary Country-and-Capital status map is omitted from Flags-only
 results because it does not represent Flag performance.
 
-Playground Practice is non-recording and offers Map Challenge and Country Shapes; Free Recall is the separate unordered memory-reconstruction activity. Map Challenge is the product-facing
-grouping of the existing `locate-countries` and `countries-from-capitals`
-concrete modes. Both use the shared geography/proficiency setup, always answer
-by clicking the map, and retain their existing atomic skills:
-`location-to-country` for a Country-name cue and `capital-to-country` for a
-Capital cue. The selected concrete mode is transient coordinator state; it
-controls setup copy, proficiency membership, launch, interaction and restart.
-The cue is not saved and Map Challenge does not create a `map-challenge`
-identity. This rejects adding a third execution engine or persisting a
-product-level preference merely to represent the grouping.
+Playground Practice is non-recording and offers Map Challenge and Country Shapes; Free Recall is the separate unordered memory-reconstruction activity. Map Challenge groups the existing `locate-countries`, `countries-from-capitals` and `countries-from-flags` concrete modes. All three use the shared geography/proficiency setup and always answer by clicking the map. Their atomic skills are `location-to-country` for Country name, `capital-to-country` for Capital and the existing `flag-to-country` skill for Flag. The Flag cue remains non-recording and creates no new mastery track or identity. Proficiency-backed Flag scope uses independently established Flags and atomic Flag proficiency without requiring Country or Capital establishment.
+
+The selected concrete mode is transient coordinator state; it controls setup copy, proficiency membership, launch, interaction and restart. The cue is not saved and Map Challenge does not create a `map-challenge` identity. Flag targets use shared artwork and ambiguity rules: targets without bundled artwork are ineligible, and both indistinguishable targets are excluded when they share a Continent in the resolved answer population. Practice owns this transient eligibility; it changes neither geography nor other Flag activities. This rejects a third execution engine or a persisted product-level preference for the grouping.
 
 Country Shapes uses the fixed `shape-to-country` mode and preserves the global
 answer-mode behavior, including typed and multiple-choice recall. It fits
@@ -82,7 +75,7 @@ Capital Practice are no longer Playground activities: country-to-capital and
 capital-to-country recall remain available through recorded Home Drill and
 Quiz respectively. The earlier choice to keep typed and map-click interactions
 under Countries from Capitals is retired because Map Challenge is now
-map-click only; the two map cues remain separate concrete modes.
+map-click only; the three map cues remain separate concrete modes.
 
 Practice, Quiz and Free Recall keep answers, progress, accuracy, retries and results
 transient. Free Recall writes no durable progress; the legacy Recite record remains untouched and transfer-compatible. Practice

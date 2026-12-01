@@ -12,7 +12,7 @@ import { WORLD_COUNTRIES_MAIN_DRILL_MODE, WORLD_COUNTRIES_SUB_DRILL_MODES, type 
 import { getDrillSelectionCounts, type DrillSelectionMetadata, type WorldCountriesDrillSelection } from './drillSelection'
 import type { WorldCountriesDrillOrder } from './drillOrder'
 import { formatCountryCount } from './drillSetupScope'
-import { getPracticeModeDefinition, type WorldCountriesPracticeMode } from '@/features/world-countries/practice/practiceModes'
+import { getMapChallengePracticeModes, getPracticeModeDefinition, type WorldCountriesPracticeMode } from '@/features/world-countries/practice/practiceModes'
 import { WORLD_COUNTRIES_PROFICIENCY_FILTERS, type WorldCountriesDrillScopeSource, type WorldCountriesProficiencyScope, type WorldCountriesProficiencySelection, type WorldCountriesProficiencyFilter } from './drillProficiencyScope'
 import type { WorldCountriesSetupActivity } from './setupActivity'
 
@@ -30,6 +30,9 @@ export function DrillSetupRails({
   proficiencySelection,
   proficiencyScope,
   proficiencyLoading,
+  geographyEligibilityMessage,
+  proficiencyEligibilityMessage,
+  eligibleGeographyCountryCount,
   hoveredGroupId,
   onHoverGroup,
   onWorld,
@@ -67,6 +70,9 @@ export function DrillSetupRails({
   proficiencySelection: WorldCountriesProficiencySelection
   proficiencyScope: WorldCountriesProficiencyScope
   proficiencyLoading: boolean
+  geographyEligibilityMessage?: string
+  proficiencyEligibilityMessage?: string
+  eligibleGeographyCountryCount: number
   hoveredGroupId: string | null
   onHoverGroup: (groupId: string | null) => void
   onWorld: () => void
@@ -99,12 +105,13 @@ export function DrillSetupRails({
   const countryScope = useMemo<CountryScopeSectionProps>(() => ({
     source: scopeSource,
     onSourceChange: onScopeSourceChange,
-    geographyCountryCount: selectionCounts.countries,
+    geographyCountryCount: eligibleGeographyCountryCount,
     selection: proficiencySelection,
     scope: proficiencyScope,
     loading: proficiencyLoading,
+    eligibilityMessage: proficiencyEligibilityMessage,
     onChange: onProficiencySelectionChange,
-  }), [onProficiencySelectionChange, onScopeSourceChange, proficiencyLoading, proficiencyScope, proficiencySelection, scopeSource, selectionCounts.countries])
+  }), [eligibleGeographyCountryCount, onProficiencySelectionChange, onScopeSourceChange, proficiencyEligibilityMessage, proficiencyLoading, proficiencyScope, proficiencySelection, scopeSource])
 
   const rails = useMemo(() => ({
     left: (
@@ -134,10 +141,10 @@ export function DrillSetupRails({
         />
       </section>
     ),
-    right: <div className="space-y-3"><WorldCountriesPanel className="space-y-3">{activity.kind === 'drill' ? <CurrentDrillPanel mode={mode} order={order} groupName={modeGroupName} onModeChange={onModeChange} onOrderChange={onOrderChange} countryScope={countryScope} /> : <FixedPracticePanel mode={activity.mode} onModeChange={onPracticeModeChange} countryScope={countryScope} />}</WorldCountriesPanel>{onExit && <button type="button" onClick={onExit} className="w-full rounded-lg border border-zinc-700 px-3 py-2 text-sm font-semibold text-zinc-300 hover:border-cyan-500 hover:text-zinc-100">{returnLabel}</button>}</div>,
+    right: <div className="space-y-3"><WorldCountriesPanel className="space-y-3">{activity.kind === 'drill' ? <CurrentDrillPanel mode={mode} order={order} groupName={modeGroupName} onModeChange={onModeChange} onOrderChange={onOrderChange} countryScope={countryScope} /> : <FixedPracticePanel mode={activity.mode} onModeChange={onPracticeModeChange} countryScope={countryScope} eligibilityMessage={scopeSource === 'geography' ? geographyEligibilityMessage : proficiencyEligibilityMessage} />}</WorldCountriesPanel>{onExit && <button type="button" onClick={onExit} className="w-full rounded-lg border border-zinc-700 px-3 py-2 text-sm font-semibold text-zinc-300 hover:border-cyan-500 hover:text-zinc-100">{returnLabel}</button>}</div>,
     leftLabel: 'Geography',
     rightLabel: activity.kind === 'drill' ? 'Drill' : 'Practice',
-  }), [activity, continent, countryScope, returnLabel, onPracticeModeChange, editingOrder, entries, hoveredGroupId, level, mode, modeGroupName, onBeginOrderEdit, onCancelOrderEdit, onDraftSubregionOrder, onDraftWorldOrder, onExit, onHoverGroup, onModeChange, onOrderChange, onSaveSubregionOrder, onSaveWorldOrder, onSelectContinent, onSelectEntireContinent, onToggleContinent, onToggleSubregion, onToggleWorld, onWorld, order, proficiencySelected, selection, selectionMetadata, subregions, worldOrder])
+  }), [activity, continent, countryScope, returnLabel, onPracticeModeChange, editingOrder, entries, geographyEligibilityMessage, proficiencyEligibilityMessage, eligibleGeographyCountryCount, scopeSource, hoveredGroupId, level, mode, modeGroupName, onBeginOrderEdit, onCancelOrderEdit, onDraftSubregionOrder, onDraftWorldOrder, onExit, onHoverGroup, onModeChange, onOrderChange, onSaveSubregionOrder, onSaveWorldOrder, onSelectContinent, onSelectEntireContinent, onToggleContinent, onToggleSubregion, onToggleWorld, onWorld, order, proficiencySelected, selection, selectionMetadata, subregions, worldOrder])
   useRails(rails)
   return null
 }
@@ -149,15 +156,16 @@ function CurrentDrillPanel({ mode, order, groupName, onModeChange, onOrderChange
 
 
 
-function FixedPracticePanel({ mode, onModeChange, countryScope }: { mode: WorldCountriesPracticeMode; onModeChange?: (mode: WorldCountriesPracticeMode) => void; countryScope: CountryScopeSectionProps }) {
+function FixedPracticePanel({ mode, onModeChange, countryScope, eligibilityMessage }: { mode: WorldCountriesPracticeMode; onModeChange?: (mode: WorldCountriesPracticeMode) => void; countryScope: CountryScopeSectionProps; eligibilityMessage?: string }) {
+  const cueGroupName = 'world-countries-map-cue-' + useId()
   const definition = getPracticeModeDefinition(mode)
-  const isMapChallenge = mode === 'locate-countries' || mode === 'countries-from-capitals'
+  const isMapChallenge = definition.interaction === 'location-click'
   const label = isMapChallenge ? 'Map Challenge' : definition.label
-  const description = isMapChallenge ? 'Locate countries using their names or capitals.' : definition.description
-  const cueLabel = mode === 'countries-from-capitals' ? 'Capital' : 'Country name'
-  return <section className="space-y-3" aria-labelledby="world-countries-practice-heading"><div><p className="text-xs font-semibold uppercase tracking-wider text-violet-400">Practice</p><h2 id="world-countries-practice-heading" className="mt-1 text-lg font-bold text-zinc-100">{label}</h2><p className="mt-1 text-sm leading-relaxed text-zinc-400">{description}</p></div>{isMapChallenge && onModeChange && <fieldset className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-3"><legend className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Identify countries by:</legend><div className="mt-2 inline-flex max-w-full rounded-md border border-zinc-800 bg-zinc-950/60 p-0.5" role="radiogroup" aria-label="Identify countries by"><button type="button" role="radio" aria-checked={mode === 'locate-countries'} onClick={() => onModeChange('locate-countries')} className={`rounded px-2 py-1 text-xs font-semibold ${mode === 'locate-countries' ? 'bg-cyan-600/40 text-cyan-100' : 'text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200'}`}>Country name</button><button type="button" role="radio" aria-checked={mode === 'countries-from-capitals'} onClick={() => onModeChange('countries-from-capitals')} className={`rounded px-2 py-1 text-xs font-semibold ${mode === 'countries-from-capitals' ? 'bg-cyan-600/40 text-cyan-100' : 'text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200'}`}>Capital</button></div><p className="mt-2 text-xs leading-relaxed text-zinc-500">Current cue: {cueLabel}. Answers are always selected on the map.</p></fieldset>}<p className="text-xs leading-relaxed text-zinc-500">Practice is non-recording and does not affect Learning, recall status, or evidence.</p><CountryScopeSection {...countryScope} /></section>
+  const description = isMapChallenge ? 'Locate countries using their names, capitals, or flags.' : definition.description
+  const cueLabel = definition.mapChallengeCueLabel
+  const mapChallengeModes = getMapChallengePracticeModes()
+  return <section className="space-y-3" aria-labelledby="world-countries-practice-heading"><div><p className="text-xs font-semibold uppercase tracking-wider text-violet-400">Practice</p><h2 id="world-countries-practice-heading" className="mt-1 text-lg font-bold text-zinc-100">{label}</h2><p className="mt-1 text-sm leading-relaxed text-zinc-400">{description}</p></div>{isMapChallenge && onModeChange && <fieldset className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-3"><legend className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Identify countries by:</legend><div className="mt-2 flex max-w-full flex-wrap gap-1 rounded-md border border-zinc-800 bg-zinc-950/60 p-0.5">{mapChallengeModes.map(candidate => <label key={candidate.id} className={'cursor-pointer rounded px-2 py-1 text-xs font-semibold focus-within:ring-2 focus-within:ring-cyan-400/70 ' + (mode === candidate.id ? 'bg-cyan-600/40 text-cyan-100' : 'text-zinc-500 hover:bg-zinc-800 hover:text-zinc-200')}><input type="radio" name={cueGroupName} value={candidate.id} checked={mode === candidate.id} onChange={() => onModeChange(candidate.id)} className="sr-only" />{candidate.mapChallengeCueLabel}</label>)}</div><p className="mt-2 text-xs leading-relaxed text-zinc-500">Current cue: {cueLabel}. Answers are always selected on the map.</p>{eligibilityMessage && <p className="mt-2 text-xs leading-relaxed text-amber-300">{eligibilityMessage}</p>}</fieldset>}<p className="text-xs leading-relaxed text-zinc-500">Practice is non-recording and does not affect Learning, recall status, or evidence.</p><CountryScopeSection {...countryScope} /></section>
 }
-
 interface CountryScopeSectionProps {
   source: WorldCountriesDrillScopeSource
   onSourceChange: (source: WorldCountriesDrillScopeSource) => void
@@ -165,6 +173,7 @@ interface CountryScopeSectionProps {
   selection: WorldCountriesProficiencySelection
   scope: WorldCountriesProficiencyScope
   loading: boolean
+  eligibilityMessage?: string
   onChange: (selection: WorldCountriesProficiencySelection) => void
 }
 
@@ -173,10 +182,10 @@ interface CountryScopeSectionProps {
  * settings. The two sources are exclusive, so they read as one choice here
  * rather than as a second scope picker competing with the geography rail.
  */
-function CountryScopeSection({ source, onSourceChange, geographyCountryCount, selection, scope, loading, onChange }: CountryScopeSectionProps) {
+function CountryScopeSection({ source, onSourceChange, geographyCountryCount, selection, scope, loading, eligibilityMessage, onChange }: CountryScopeSectionProps) {
   const groupName = `world-countries-scope-source-${useId()}`
   const toggle = (filter: WorldCountriesProficiencyFilter) => onChange(selection.includes(filter) ? selection.filter(value => value !== filter) : [...selection, filter])
-  return <div className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-3"><fieldset className="space-y-2"><legend className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Countries</legend><SourceOption candidate="geography" label="Selected regions" trailing={formatCountryCount(geographyCountryCount)} selected={source === 'geography'} groupName={groupName} onSelect={onSourceChange} /><SourceOption candidate="proficiency" label="Only what needs work" selected={source === 'proficiency'} groupName={groupName} onSelect={onSourceChange} />{source === 'proficiency' && <div className="space-y-2 pl-3"><fieldset className="space-y-2"><legend className="sr-only">Proficiency filters</legend>{WORLD_COUNTRIES_PROFICIENCY_FILTERS.map(filter => <label key={filter} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm transition-colors focus-within:ring-2 focus-within:ring-cyan-400/70 ${selection.includes(filter) ? 'border-cyan-500 bg-cyan-500/15 text-cyan-100' : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-cyan-600'}`}><input type="checkbox" checked={selection.includes(filter)} onChange={() => toggle(filter)} className="h-4 w-4 accent-cyan-500" /><span className="min-w-0 flex-1 font-semibold">{filter === 'weak' ? 'Weak' : 'Developing'}</span><span className="text-xs tabular-nums text-zinc-500">{loading ? '…' : formatCountryCount(scope.counts[filter])}</span></label>)}</fieldset>{selection.length === 0 && <p className="text-xs leading-relaxed text-zinc-500">Pick Weak, Developing, or both.</p>}</div>}</fieldset></div>
+  return <div className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-3"><fieldset className="space-y-2"><legend className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Countries</legend><SourceOption candidate="geography" label="Selected regions" trailing={formatCountryCount(geographyCountryCount)} selected={source === 'geography'} groupName={groupName} onSelect={onSourceChange} /><SourceOption candidate="proficiency" label="Only what needs work" selected={source === 'proficiency'} groupName={groupName} onSelect={onSourceChange} />{source === 'proficiency' && <div className="space-y-2 pl-3"><fieldset className="space-y-2"><legend className="sr-only">Proficiency filters</legend>{WORLD_COUNTRIES_PROFICIENCY_FILTERS.map(filter => <label key={filter} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-3 py-2 text-sm transition-colors focus-within:ring-2 focus-within:ring-cyan-400/70 ${selection.includes(filter) ? 'border-cyan-500 bg-cyan-500/15 text-cyan-100' : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-cyan-600'}`}><input type="checkbox" checked={selection.includes(filter)} onChange={() => toggle(filter)} className="h-4 w-4 accent-cyan-500" /><span className="min-w-0 flex-1 font-semibold">{filter === 'weak' ? 'Weak' : 'Developing'}</span><span className="text-xs tabular-nums text-zinc-500">{loading ? '…' : formatCountryCount(scope.counts[filter])}</span></label>)}</fieldset>{selection.length === 0 && <p className="text-xs leading-relaxed text-zinc-500">Pick Weak, Developing, or both.</p>}{eligibilityMessage && <p className="text-xs leading-relaxed text-amber-300">{eligibilityMessage}</p>}</div>}</fieldset></div>
 }
 
 function SourceOption({ candidate, label, trailing, selected, groupName, onSelect }: { candidate: WorldCountriesDrillScopeSource; label: string; trailing?: string; selected: boolean; groupName: string; onSelect: (source: WorldCountriesDrillScopeSource) => void }) {

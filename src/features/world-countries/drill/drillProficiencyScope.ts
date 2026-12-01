@@ -74,12 +74,12 @@ export function resolveDrillProficiencyScope({
     : selectAllDrillSubregions(entries, selectionMetadata)
   const countriesInOrder = getCountriesForDrillSelectionInEffectiveOrder(searchSelection, entries, selectionMetadata)
   const skills = getActivitySkills(activity)
-  const isFlagMode = activity.kind === 'drill' && activity.mode === 'flags'
-  const establishedFlags = isFlagMode
+  const usesIndependentFlagProficiency = skills.includes('flag-to-country')
+  const establishedFlags = usesIndependentFlagProficiency
     ? getWorldCountriesEstablishedCountryIds(entries, learningStates, recallProgress).flags
     : null
   const stateByCountry = new Map<CountryId, RecallProficiency | null>(countriesInOrder.map(country => {
-    if (isFlagMode) {
+    if (usesIndependentFlagProficiency) {
       if (!establishedFlags?.has(country.id)) return [country.id, null]
       return [country.id, recallProgress.get(recallTargetIdFor(country.id, 'flag-to-country'))?.proficiency ?? null]
     }

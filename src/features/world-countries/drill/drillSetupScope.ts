@@ -27,6 +27,7 @@ export interface DrillSetupLaunchState {
   disabledButtonLabel: string
   /** The resolved scope, or undefined while nothing resolves yet. */
   scopeSummary?: string
+  eligibilityMessage?: string
 }
 
 export interface DrillSetupLaunchStateInput {
@@ -39,6 +40,8 @@ export interface DrillSetupLaunchStateInput {
   entries: readonly Country[]
   selectionMetadata: DrillSelectionMetadata
   worldOrder: readonly Continent[]
+  eligibleGeographyCountryCount?: number
+  eligibilityMessage?: string
 }
 
 /**
@@ -58,22 +61,29 @@ export function deriveDrillSetupLaunchState({
   entries,
   selectionMetadata,
   worldOrder,
+  eligibleGeographyCountryCount,
+  eligibilityMessage,
 }: DrillSetupLaunchStateInput): DrillSetupLaunchState {
   const usesProficiency = scopeSource === 'proficiency'
+  const geographyCountryCount = eligibleGeographyCountryCount ?? selectionCounts.countries
   const proficiencySelected = usesProficiency && proficiencySelection.length > 0
   const canStart = usesProficiency
     ? proficiencySelected && !proficiencyLoading && proficiencyScope.countries.length > 0
-    : selectionCounts.countries > 0
-  const noMatching = proficiencySelected && !proficiencyLoading && proficiencyScope.countries.length === 0
+    : geographyCountryCount > 0
+  const noMatching = usesProficiency
+    ? proficiencySelected && !proficiencyLoading && proficiencyScope.countries.length === 0
+    : selectionCounts.countries > 0 && geographyCountryCount === 0
   const disabledButtonLabel = usesProficiency
     ? !proficiencySelected
       ? 'Choose Weak or Developing'
       : proficiencyLoading
         ? 'Loading proficiency…'
         : noMatching
-          ? 'No matching Countries'
+          ? 'No eligible Countries'
           : 'Start Drill'
-    : canStart
+    : noMatching
+      ? 'No eligible Countries'
+      : canStart
       ? 'Start Drill'
       : SELECTION_PROMPT
   const scopeSummary = proficiencySelected
@@ -81,10 +91,10 @@ export function deriveDrillSetupLaunchState({
       ? formatProficiencyScopeSummary(proficiencySelection, proficiencyScope.countries.length)
       : undefined
     : !usesProficiency && selectionCounts.countries > 0
-      ? formatGeographyScopeSummary(selection, selectionCounts, entries, selectionMetadata, worldOrder)
+      ? formatGeographyScopeSummary(selection, { ...selectionCounts, countries: geographyCountryCount }, entries, selectionMetadata, worldOrder)
       : undefined
 
-  return { canStart, noMatching, disabledButtonLabel, ...(scopeSummary ? { scopeSummary } : {}) }
+  return { canStart, noMatching, disabledButtonLabel, ...(scopeSummary ? { scopeSummary } : {}), ...(eligibilityMessage ? { eligibilityMessage } : {}) }
 }
 
 export function formatCountryCount(count: number): string {
@@ -109,9 +119,10 @@ export function describeDrillSetupRun({
   order: WorldCountriesDrillOrder
 }): string {
   if (activity.kind === 'practice') {
-    if (activity.mode === 'locate-countries') return 'Map Challenge · Country name'
-    if (activity.mode === 'countries-from-capitals') return 'Map Challenge · Capital'
-    return getPracticeModeDefinition(activity.mode).label
+    const definition = getPracticeModeDefinition(activity.mode)
+    return definition.interaction === 'location-click'
+      ? `Map Challenge \u00b7 ${definition.mapChallengeCueLabel}`
+      : definition.label
   }
   const skills = getSkillsForDrillMode(mode).map(getRecallSkillLabel).join(', then ')
   return `${skills} · ${order === 'random' ? 'Random order' : 'In order'}`

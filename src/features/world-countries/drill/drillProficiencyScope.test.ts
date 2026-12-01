@@ -153,6 +153,27 @@ describe('World Countries Drill proficiency scope', () => {
     expect(scope.countryIds).toEqual(['NO'])
   })
 
+  it('uses independently established Flag proficiency for Flag Map Challenge without primary readiness', () => {
+    const progress = deriveRecallProgress({ countryIds: ['NO', 'SE'], skills: ['flag-to-country'] }, [
+      progressFor('NO', 'flag-to-country', false),
+      progressFor('SE', 'flag-to-country', true),
+    ])
+    const input = {
+      continent: 'Europe' as const,
+      selection: ['weak', 'developing'] as const,
+      recallProgress: progress,
+      activity: { kind: 'practice' as const, mode: 'countries-from-flags' as const },
+      entries: [norway, sweden],
+      learningStates: [{ subregionId: 'northern-europe' as const, flagsLearnedAt: 1 }],
+      readinessByCountry: new Map(),
+    }
+    const scope = resolveDrillProficiencyScope(input)
+
+    expect(scope.counts).toEqual({ weak: 1, developing: 1 })
+    expect(scope.countryIds).toEqual(['NO', 'SE'])
+    expect(resolveDrillProficiencyScope({ ...input, selection: ['weak'] }).countryIds).toEqual(['NO'])
+    expect(resolveDrillProficiencyScope({ ...input, selection: ['developing'] }).countryIds).toEqual(['SE'])
+  })
   it('uses independently established Flag proficiency without Country or Capital readiness', () => {
     const progress = deriveRecallProgress({ countryIds: ['NO', 'SE'], skills: ['flag-to-country'] }, [
       progressFor('NO', 'flag-to-country', false),

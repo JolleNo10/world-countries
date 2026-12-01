@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { AnswerMode } from '@/core/types'
 import { MultipleChoice } from '@/core/ui/MultipleChoice'
 import { RecallFeedback } from '@/core/ui/RecallFeedback'
@@ -12,6 +12,7 @@ import type { RecallSkill } from '@/features/world-countries/learning/recallTarg
 import type { WorldCountriesSubregionScope } from '@/features/world-countries/geography/subregionScope'
 import type { WorldCountriesPracticeInteraction } from './practiceModes'
 import { CountryLearningMap } from '@/features/world-countries/learning/CountryLearningMap'
+import { CountryFlag } from '@/features/world-countries/ui/CountryFlag'
 import { PracticeSessionRails } from './PracticeSessionRails'
 import { TaskDock } from '@/features/world-countries/ui/MapSurface'
 import { WorldCountriesMapActivitySurface, type WorldCountriesActivityTask } from '@/features/world-countries/ui/WorldCountriesActivity'
@@ -59,10 +60,12 @@ export function PracticeSession({ answerMode, fuzzyMatching, state, selection, s
 }) {
   const step = getCurrentRecallStep(state)
   const [feedback, setFeedback] = useState<StepFeedback | null>(null)
+  const answeredMapStepKey = useRef<string | null>(null)
   const stepKey = step ? `${step.countryId}-${step.skill}` : null
 
   useEffect(() => {
     setFeedback(null)
+    answeredMapStepKey.current = null
   }, [stepKey])
 
   useEffect(() => {
@@ -91,6 +94,7 @@ export function PracticeSession({ answerMode, fuzzyMatching, state, selection, s
   const isLocationQuestion = step.skill === 'location-to-country'
   const isCapitalQuestion = step.skill === 'capital-to-country'
   const isShapeQuestion = step.skill === 'shape-to-country'
+  const isFlagQuestion = step.skill === 'flag-to-country'
   const isMapClickPractice = interaction === 'location-click'
   const isTypedRecall = answerMode === 'typing' && !isMapClickPractice
   const resolvedScopeLabel = scopeLabel ?? 'World'
@@ -106,19 +110,22 @@ export function PracticeSession({ answerMode, fuzzyMatching, state, selection, s
   }
 
   const submitLocation = (countryId: string) => {
-    if (feedback) return
+    if (feedback || answeredMapStepKey.current === stepKey) return
     const selectedCountry = scopeCountries.find(entry => entry.id === countryId)
     if (!selectedCountry) return
     const correct = selectedCountry.id === country.id
+    answeredMapStepKey.current = stepKey
     setFeedback({ answer: selectedCountry.country, correct, match: 'exact', expectedAnswer: country.country, answerKind: 'country' })
-    onAnswer({ countryId: country.id, skill: isCapitalQuestion ? 'capital-to-country' : 'location-to-country', answer: selectedCountry.country, correct })
+    onAnswer({ countryId: country.id, skill: step.skill, answer: selectedCountry.country, correct })
   }
 
   const activityTask: WorldCountriesActivityTask = {
     direction: isMapClickPractice ? 'Map Challenge' : task.direction,
-    cue: isMapClickPractice
-      ? isCapitalQuestion ? `Find the Country whose Capital is ${country.capital}` : `Find the Country: ${country.country}`
-      : task.cue,
+    cue: isFlagQuestion
+      ? <span className="flex flex-col items-center gap-2 sm:flex-row sm:justify-center"><span>Locate the Country shown by this flag.</span><CountryFlag countryId={country.id} alt="Flag shown in this question" className="h-16 w-28 shrink-0 sm:h-20 sm:w-36" /></span>
+      : isMapClickPractice
+        ? isCapitalQuestion ? `Find the Country whose Capital is ${country.capital}` : `Find the Country: ${country.country}`
+        : task.cue,
     sessionContext: <><span className="text-zinc-300">{resolvedScopeLabel}</span> · Practice</>,
     answerKind: task.answerKind,
     progress: { label: 'Country', current: Math.min(state.countryIndex + 1, state.countryOrder.length), total: state.countryOrder.length, percent: state.countryOrder.length ? Math.round((state.countryIndex / state.countryOrder.length) * 100) : 0 },
@@ -133,7 +140,7 @@ export function PracticeSession({ answerMode, fuzzyMatching, state, selection, s
     const cameraIntent: WorldCountriesMapCameraIntent = isShapeQuestion
       ? { kind: 'fit-countries', countryIds: shapeCountryIds }
       : { kind: 'subregion-learning', subregionId: country.subregionId }
-    return <div className="relative"><CountryLearningMap continent={country.continent} scopeCountries={continentMapCountries} cameraIntent={cameraIntent} visibleCountryIds={isShapeQuestion ? shapeCountryIds : undefined} highlightFill={getWorldCountriesTaskHighlightFill(task.answerKind)} answerSelectionCountryIds={isMapClickPractice ? scopeCountries.map(entry => entry.id) : undefined} taskTargetCountryId={(!isMapClickPractice && isLocationQuestion) || (isMapClickPractice && revealed) ? country.id : null} highlightedCountryId={revealedCountryId} namedCountryId={revealedCountryId} showHighlightedNames={revealed} onCountryClick={isMapClickPractice ? submitLocation : undefined} ariaLabel={getPracticeMapAriaLabel({ isShapeQuestion, isMapClickPractice, isCapitalQuestion, revealed, countryName: country.country })} />{feedback && <RecallFeedback correct={feedback.correct} message={isMapClickPractice ? practiceFeedbackText : feedbackText} />}</div>
+    return <div className="relative"><CountryLearningMap continent={country.continent} scopeCountries={continentMapCountries} cameraIntent={cameraIntent} visibleCountryIds={isShapeQuestion ? shapeCountryIds : undefined} highlightFill={getWorldCountriesTaskHighlightFill(task.answerKind)} answerSelectionCountryIds={isMapClickPractice ? scopeCountries.map(entry => entry.id) : undefined} taskTargetCountryId={(!isMapClickPractice && isLocationQuestion) || (isMapClickPractice && revealed) ? country.id : null} highlightedCountryId={revealedCountryId} namedCountryId={revealedCountryId} showHighlightedNames={revealed} onCountryClick={isMapClickPractice ? submitLocation : undefined} ariaLabel={getPracticeMapAriaLabel({ isShapeQuestion, isMapClickPractice, isCapitalQuestion, isFlagQuestion, revealed, countryName: country.country })} />{feedback && <RecallFeedback correct={feedback.correct} message={isMapClickPractice ? practiceFeedbackText : feedbackText} />}</div>
   }
   const map = renderMap(feedback ? (feedback.correct ? 'correct' : 'incorrect') : null)
   const dock = isMapClickPractice ? <p className="sr-only">Click a Country on the map to answer.</p> : <TaskDock variant={answerMode === 'typing' ? 'form' : 'navigation'}><section className="space-y-3">{answerMode === 'multiple-choice' ? <MultipleChoice key={stepKey} options={answerOptions} correctAnswer={expectedAnswer} onAnswer={submit} answered={feedback?.answer ?? null} /> : null}</section></TaskDock>
@@ -152,9 +159,9 @@ function toPracticeMapOutcome(outcome: string | null): PracticeMapOutcome {
   return outcome === 'incorrect' ? 'incorrect' : 'correct'
 }
 
-function getPracticeMapAriaLabel({ isShapeQuestion, isMapClickPractice, isCapitalQuestion, revealed, countryName }: { isShapeQuestion: boolean; isMapClickPractice: boolean; isCapitalQuestion: boolean; revealed: boolean; countryName: string }): string {
+function getPracticeMapAriaLabel({ isShapeQuestion, isMapClickPractice, isCapitalQuestion, isFlagQuestion, revealed, countryName }: { isShapeQuestion: boolean; isMapClickPractice: boolean; isCapitalQuestion: boolean; isFlagQuestion: boolean; revealed: boolean; countryName: string }): string {
   if (isShapeQuestion && !revealed) return 'Map showing the isolated Country shape without the Country name revealed'
-  if (isMapClickPractice && !revealed) return isCapitalQuestion ? 'Map for clicking the Country whose Capital is shown' : 'Map for clicking the target Country'
+  if (isMapClickPractice && !revealed) return isFlagQuestion ? 'Map for locating the Country represented by the shown flag' : isCapitalQuestion ? 'Map for clicking the Country whose Capital is shown' : 'Map for clicking the target Country'
   if (isCapitalQuestion && !revealed) return 'Map of the selected geographic scope without the target Country revealed'
   return `Map with ${countryName} highlighted for Practice recall`
 }
