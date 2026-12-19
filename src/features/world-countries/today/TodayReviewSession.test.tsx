@@ -397,9 +397,15 @@ describe('previous answer facts', () => {
     renderRails(railMount)
     expect(railMount.textContent).toContain('Previous answer')
     expect(railMount.textContent).toContain(getCountryFacts('NO', 'country')[0].text)
+    const factsPanel = railMount.querySelector('[aria-labelledby="world-countries-previous-answer-heading"]')!
+    expect(factsPanel.querySelector('a[href]')).toBeNull()
+    expect(factsPanel.textContent).not.toContain(getCountryFacts('NO', 'capital')[0].text)
     const moreFacts = [...railMount.querySelectorAll('button')].find(button => button.textContent === 'More facts')!
     act(() => moreFacts.click())
     expect(railMount.querySelector('button[aria-expanded="true"]')).not.toBeNull()
+    expect(factsPanel.textContent).toContain(getCountryFacts('NO', 'capital')[0].text)
+    expect(factsPanel.textContent).toContain(getCountryFacts('NO', 'flag')[0].text)
+    expect(factsPanel.querySelector('a[href]')).toBeNull()
 
     submitAnswer(mount, 'Stockholm')
     await elapse(500)
