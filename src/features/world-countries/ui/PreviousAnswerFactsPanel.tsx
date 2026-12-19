@@ -16,8 +16,9 @@ const CATEGORIES: readonly { id: CountryFactCategory; label: string }[] = [
   { id: 'flag', label: 'Flag' },
 ]
 
-export function PreviousAnswerFactsPanel({ previousAnswer }: {
+export function PreviousAnswerFactsPanel({ previousAnswer, heading }: {
   previousAnswer: PreviousAnswerReference
+  heading?: string
 }) {
   const [expanded, setExpanded] = useState(false)
   const country = countries.find(entry => entry.id === previousAnswer.countryId)
@@ -34,7 +35,7 @@ export function PreviousAnswerFactsPanel({ previousAnswer }: {
   return (
     <WorldCountriesPanel className="space-y-3" aria-labelledby="world-countries-previous-answer-heading">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-cyan-400">Previous answer</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-cyan-400">{heading ?? 'Previous answer'}</p>
         <h2 id="world-countries-previous-answer-heading" className="mt-1 text-lg font-bold text-zinc-100">{answerTitle}</h2>
         {previousAnswer.category === 'capital' && <p className="mt-1 text-sm text-zinc-400">Capital of {country.country}</p>}
       </div>

@@ -245,6 +245,7 @@ export function FlagLearningFlow({
         stagePresentation={stagePresentation}
         phase={flow.phase}
         track="flags"
+        walkthroughCountryId={flow.phase === 'walkthrough' ? walkthroughCountry?.id ?? null : null}
         practiceProgress={practiceProgress}
         onExit={exit}
         onBack={canGoBack ? actions.back : undefined}

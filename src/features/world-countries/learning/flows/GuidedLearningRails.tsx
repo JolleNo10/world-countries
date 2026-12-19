@@ -11,6 +11,7 @@ import { CountryCapitalMnemonicPanel } from '@/features/world-countries/mnemonic
 import type { LearningPracticeProgress } from '@/features/world-countries/learning/learningPracticeProgress'
 import { InlineOrderEditor, type InlineOrderClickState } from '@/features/world-countries/ui/InlineOrderEditor'
 import { WorldCountriesPanel } from '@/features/world-countries/ui/WorldCountriesPanel'
+import { PreviousAnswerFactsPanel } from '@/features/world-countries/ui/PreviousAnswerFactsPanel'
 import { formatLearningScopeCount, LEARNING_TRACK_LABELS, type LearningPresentationTrack, type LearningStagePresentation } from '@/features/world-countries/learning/stagedLearningPlan'
 import { SchedulerPracticeProgress } from './SchedulerPracticeProgress'
 import type { StagedLearningPhase } from '@/features/world-countries/learning/stagedLearningFlow'
@@ -71,6 +72,7 @@ export function GuidedLearningRails({
   const clearsAuthoring = !flags && !walkthroughPhase
   const visiblePracticeProgress = flags ? practiceProgress : null
   const walkthroughCountry = walkthroughCountryId ? entries.find(entry => entry.id === walkthroughCountryId) ?? null : null
+  const factCategory = track === 'countries' ? 'country' : track === 'capitals' ? 'capital' : 'flag'
   const learningScopeLabel = scopeLabel ?? (subregion ? getSubregionDefinition(subregion).label : 'Learning scope')
   const currentSetIds = useMemo(() => new Set(stagePresentation?.currentSetIds ?? []), [stagePresentation])
   const previousSetIds = useMemo(() => new Set(stagePresentation?.previousSetIds ?? []), [stagePresentation])
@@ -137,6 +139,7 @@ export function GuidedLearningRails({
             {walkthroughStageScopeLabel && <p data-learning-stage-scope className="text-xs text-zinc-400">{walkthroughStageScopeLabel}</p>}
           </div>
           {!subregion && <p className="rounded-lg border border-violet-500/20 bg-violet-500/5 p-3 text-xs leading-relaxed text-violet-200">Temporary proficiency scope. Completing this run does not change your guided journey.</p>}
+          {walkthroughCountry && <PreviousAnswerFactsPanel key={`${walkthroughCountry.id}-${track}`} heading={`${LEARNING_TRACK_LABELS[track]} fact`} previousAnswer={{ countryId: walkthroughCountry.id, category: factCategory, occurrence: 0 }} />}
           {!flags && <LearningOrderSection
             entries={entries}
             activeCountries={activeCountries}
@@ -169,6 +172,7 @@ export function GuidedLearningRails({
             {stageScopeLabel && <p data-learning-stage-scope className="text-xs text-zinc-400">{stageScopeLabel}</p>}
           </div>
           <SchedulerPracticeProgress progress={visiblePracticeProgress} />
+          {walkthroughCountry && <PreviousAnswerFactsPanel key={`${walkthroughCountry.id}-${track}`} heading={`${LEARNING_TRACK_LABELS[track]} fact`} previousAnswer={{ countryId: walkthroughCountry.id, category: factCategory, occurrence: 0 }} />}
           {!flags && <LearningOrderSection
             entries={entries}
             activeCountries={activeCountries}
@@ -200,7 +204,7 @@ export function GuidedLearningRails({
       ) : undefined,
       leftLabel: walkthroughPhase ? 'Learning' : finalPhase || flags ? 'Learning context' : 'Learning order',
       rightLabel: showMemoryAid && (onBack || onExit || onSkip || onJumpToFinalRecall) ? 'Learning tools' : showMemoryAid ? 'Memory aid' : onBack || onExit || onSkip || onJumpToFinalRecall ? 'Learning actions' : undefined,
-    }), [activeCountries, backLabel, beginOrderEdit, cancelOrder, completePhase, continent, currentSetIds, editingMnemonic, editingOrder, entries, finalPhase, flags, introducedIds, learningScopeLabel, mnemonicAction, onBack, onClickOrderStateChange, onClickOrderToggle, onCountryHover, onExit, onJumpToFinalRecall, onOrderDraftChanged, onSkip, previousSetIds, saveOrder, showCapitalMnemonic, showMemoryAid, showSubregionMnemonic, skipLabel, stageKind, stageLabel, stageScopeLabel, subregion, track, visiblePracticeProgress, walkthroughCountry, walkthroughPhase, walkthroughStageLabel, walkthroughStageScopeLabel])
+    }), [activeCountries, backLabel, beginOrderEdit, cancelOrder, completePhase, continent, currentSetIds, editingMnemonic, editingOrder, entries, factCategory, finalPhase, flags, introducedIds, learningScopeLabel, mnemonicAction, onBack, onClickOrderStateChange, onClickOrderToggle, onCountryHover, onExit, onJumpToFinalRecall, onOrderDraftChanged, onSkip, previousSetIds, saveOrder, showCapitalMnemonic, showMemoryAid, showSubregionMnemonic, skipLabel, stageKind, stageLabel, stageScopeLabel, subregion, track, visiblePracticeProgress, walkthroughCountry, walkthroughPhase, walkthroughStageLabel, walkthroughStageScopeLabel])
   useRails(rails)
 
   return null

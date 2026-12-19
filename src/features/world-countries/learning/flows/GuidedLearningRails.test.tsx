@@ -4,6 +4,7 @@ import { act, createElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Country } from '@/features/world-countries/data/countries'
+import { getCountryFacts } from '@/features/world-countries/data/countryFacts'
 import type { LearningPracticeProgress } from '@/features/world-countries/learning/learningPracticeProgress'
 import type { LearningStagePresentation } from '@/features/world-countries/learning/stagedLearningPlan'
 import type { StagedLearningPhase } from '@/features/world-countries/learning/stagedLearningFlow'
@@ -72,7 +73,7 @@ afterEach(() => {
   useRailsMock.mockReset()
 })
 
-function renderRails(phase: StagedLearningPhase = 'walkthrough', track: 'countries' | 'capitals' = 'countries', walkthroughCountryId?: string, practiceProgress?: LearningPracticeProgress, onBack?: () => void, stagePresentation: LearningStagePresentation = defaultStagePresentation, scopeLabel = 'Northern Europe', temporaryScope = false) {
+function renderRails(phase: StagedLearningPhase = 'walkthrough', track: 'countries' | 'capitals' | 'flags' = 'countries', walkthroughCountryId?: string, practiceProgress?: LearningPracticeProgress, onBack?: () => void, stagePresentation: LearningStagePresentation = defaultStagePresentation, scopeLabel = 'Northern Europe', temporaryScope = false) {
   const mount = document.createElement('div')
   document.body.append(mount)
   const onOrderDraftChanged = vi.fn()
@@ -403,5 +404,14 @@ describe('GuidedLearningRails contextual authoring visibility', () => {
 
     expect(mount.querySelector('#scheduler-practice-progress-heading')).toBeNull()
     expect(actionsHeading).not.toBeNull()
+  })
+})
+
+describe('guided learning fact panel', () => {
+  it('shows the current Flag walkthrough item fact in the left rail', () => {
+    const { mount, config } = renderRails('walkthrough', 'flags', 'NO')
+    act(() => root?.render(createElement('div', null, config.left)))
+    expect(mount.textContent).toContain('Flags fact')
+    expect(mount.textContent).toContain(getCountryFacts('NO', 'flag')[0].text)
   })
 })

@@ -112,6 +112,8 @@ disabled actions and timer-owned feedback. Ready/gate status uses polite
 accessible semantics and focuses the primary action after transition.
 
 
+Guided Learning may show an optional fact for the Country currently being introduced in the context rail; its fact category follows the active Countries, Capitals or Flags track.
+
 Previous-answer facts in Review and Strengthen remain optional, transient session context. They may describe only the most recently resolved prior answer and must be suppressed whenever that Country is the current prompt, so they never disclose its answer.
 ## Flag presentation
 
