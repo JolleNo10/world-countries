@@ -4,6 +4,7 @@ import { act, createElement, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { countries } from '@/features/world-countries/data/countries'
+import { getCountryFacts } from '@/features/world-countries/data/countryFacts'
 import type { CurriculumRecallSkill } from '@/features/world-countries/learning/recallTargets'
 import { deriveWorldCountriesReviewSchedule } from '@/features/world-countries/learning/reviewSchedule'
 
@@ -33,7 +34,7 @@ let railRoot: Root | null = null
 function renderRails(mount: HTMLElement): void {
   const config = useRailsMock.mock.calls[useRailsMock.mock.calls.length - 1]?.[0] as { left?: ReactNode; right?: ReactNode } | undefined
   act(() => {
-    railRoot = createRoot(mount)
+    if (!railRoot) railRoot = createRoot(mount)
     railRoot.render(createElement('div', null, config?.left, config?.right))
   })
 }
@@ -381,5 +382,50 @@ describe('recorded Review return lifecycle', () => {
     await act(async () => exitButton(railMount).click())
     expect(onDone).toHaveBeenCalledTimes(1)
     expect(onExit).not.toHaveBeenCalled()
+  })
+})
+
+describe('previous answer facts', () => {
+  it('publishes canonical facts after resolution, maps each curriculum skill, suppresses same-country prompts, and resets expansion', async () => {
+    const { mount, railMount } = renderSession([
+      candidate('NO'), candidate('SE', 'country-to-capital'), candidate('FI', 'flag-to-country'), candidate('GB'),
+    ])
+    expect(railMount.textContent).not.toContain('Previous answer')
+
+    submitAnswer(mount, 'Norway')
+    await elapse(500)
+    renderRails(railMount)
+    expect(railMount.textContent).toContain('Previous answer')
+    expect(railMount.textContent).toContain(getCountryFacts('NO', 'country')[0].text)
+    const moreFacts = [...railMount.querySelectorAll('button')].find(button => button.textContent === 'More facts')!
+    act(() => moreFacts.click())
+    expect(railMount.querySelector('button[aria-expanded="true"]')).not.toBeNull()
+
+    submitAnswer(mount, 'Stockholm')
+    await elapse(500)
+    renderRails(railMount)
+    expect(railMount.textContent).toContain(getCountryFacts('SE', 'capital')[0].text)
+    expect(railMount.textContent).toContain('Stockholm')
+    expect(railMount.querySelector('button[aria-expanded="false"]')?.textContent).toBe('More facts')
+
+    submitAnswer(mount, 'Finland')
+    await elapse(500)
+    renderRails(railMount)
+    expect(railMount.textContent).toContain(getCountryFacts('FI', 'flag')[0].text)
+    expect(railMount.querySelector('img[alt="Flag of Finland"]')).not.toBeNull()
+  })
+
+  it('publishes canonical facts after incorrect resolution and suppresses a delayed same-country retry', async () => {
+    const { mount, railMount } = renderSession([candidate('NO'), candidate('SE'), candidate('FI')])
+    submitAnswer(mount, 'Sweden')
+    await elapse(1800)
+    renderRails(railMount)
+    expect(railMount.textContent).toContain(getCountryFacts('NO', 'country')[0].text)
+    expect(railMount.textContent).not.toContain('Sweden')
+
+    submitAnswer(mount, 'Finland')
+    await elapse(1800)
+    renderRails(railMount)
+    expect(railMount.textContent).toContain(getCountryFacts('SE', 'country')[0].text)
   })
 })

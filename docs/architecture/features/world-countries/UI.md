@@ -111,6 +111,8 @@ modifiers, repeated keys, editable controls, overlays, unavailable or
 disabled actions and timer-owned feedback. Ready/gate status uses polite
 accessible semantics and focuses the primary action after transition.
 
+
+Previous-answer facts in Review and Strengthen remain optional, transient session context. They may describe only the most recently resolved prior answer and must be suppressed whenever that Country is the current prompt, so they never disclose its answer.
 ## Flag presentation
 
 `CountryFlag` renders bundled artwork for a Country in the space supplied

@@ -26,6 +26,10 @@ would mix product policy into reference data. Per-workflow interpretation would
 allow active populations to diverge. A Country-set change preserves atomic
 target identities and evidence. Map definitions own asset applicability.
 
+
+## Supplementary educational facts
+
+`data/countryFacts.json` is bundled, read-only educational content keyed by canonical `CountryId`. `COUNTRY_RECORDS` remains authoritative for geographical identity, membership, answer names and flag selection; supplementary facts have no authority over those decisions. Local content keeps facts available offline and behavior deterministic, independent of external service availability. The typed `data/countryFacts.ts` access module exposes category lookup without introducing Capital or Flag identities.
 ## Effective order and scope
 
 `geography/` projects the active population through effective World Continent,

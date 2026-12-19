@@ -4,6 +4,8 @@ import { evaluateRecallAnswer } from '@/features/world-countries/learning/recall
 import { recordCountryRecallAttempt } from '@/features/world-countries/learning/recallProgress'
 import { deriveRecallTaskPresentation } from '@/features/world-countries/learning/recallTaskPresentation'
 import { CountryLearningMap } from '@/features/world-countries/learning/CountryLearningMap'
+import type { CountryFactCategory } from '@/features/world-countries/data/countryFacts'
+import type { PreviousAnswerReference } from '@/features/world-countries/ui/PreviousAnswerFactsPanel'
 import { TaskDock } from '@/features/world-countries/ui/MapSurface'
 import { WorldCountriesMapActivitySurface, WorldCountriesTaskContext, type WorldCountriesActivityTask } from '@/features/world-countries/ui/WorldCountriesActivity'
 import { WorldCountriesFlagActivitySurface } from '@/features/world-countries/ui/WorldCountriesFlagActivitySurface'
@@ -56,6 +58,7 @@ export function TodayReviewSession({
 }) {
   const [queue, setQueue] = useState<WorldCountriesTodayReviewQueueState>(() => createWorldCountriesTodayReviewQueue(candidates))
   const [exiting, setExiting] = useState(false)
+  const [previousResolvedAnswer, setPreviousResolvedAnswer] = useState<PreviousAnswerReference | null>(null)
   const lifecycle = useRef<{
     status: 'ready' | 'answered' | 'advancing' | 'exiting' | 'closed'
     cursor: number
@@ -110,6 +113,12 @@ export function TodayReviewSession({
     await session.write
     if (session.status !== 'advancing') return
 
+    if (result !== 'skip') {
+      const category: CountryFactCategory = skill === 'location-to-country'
+        ? 'country'
+        : skill === 'country-to-capital' ? 'capital' : 'flag'
+      setPreviousResolvedAnswer({ countryId: country.id, category, occurrence: session.cursor })
+    }
     const nextQueue = submitWorldCountriesTodayReviewPrompt(queue, result)
     session.write = null
     session.cursor = nextQueue.cursor
@@ -149,6 +158,7 @@ export function TodayReviewSession({
         reviewed={queue.reviewed}
         reviewReason={reviewReason}
         mode={mode}
+        previousAnswer={previousResolvedAnswer?.countryId === country.id ? null : previousResolvedAnswer}
         onExit={() => { void exit() }}
       />
       <WorldCountriesTypedAnswer

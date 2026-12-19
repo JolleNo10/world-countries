@@ -3,6 +3,7 @@ import { useRails } from '@/app/layout/PageLayoutContext'
 import type { Continent } from '@/features/world-countries/data/countries'
 import { GeographyBreadcrumbs } from '@/features/world-countries/ui/GeographyBreadcrumbs'
 import { WorldCountriesPanel } from '@/features/world-countries/ui/WorldCountriesPanel'
+import { PreviousAnswerFactsPanel, type PreviousAnswerReference } from '@/features/world-countries/ui/PreviousAnswerFactsPanel'
 import type { WorldCountriesTodayReviewPromptKind } from './reviewQueue'
 
 export type WorldCountriesGuidedRecallMode = 'review' | 'consolidation'
@@ -17,6 +18,7 @@ export function TodayReviewRails({
   reviewed,
   reviewReason,
   mode = 'review',
+  previousAnswer,
   onExit,
 }: {
   continent: Continent
@@ -28,6 +30,7 @@ export function TodayReviewRails({
   reviewed: number
   reviewReason: string
   mode?: WorldCountriesGuidedRecallMode
+  previousAnswer: PreviousAnswerReference | null
   onExit: () => void
 }) {
   const currentPrompt = Math.min(cursor + 1, promptCount)
@@ -41,6 +44,7 @@ export function TodayReviewRails({
 
   const rails = useMemo(() => ({
     left: (
+      <div className="space-y-4">
       <WorldCountriesPanel className="space-y-4" aria-labelledby="world-countries-today-review-geography-heading">
         <GeographyBreadcrumbs items={[{ label: 'World' }, { label: continent }, { label: subregion, current: true }]} />
         <div>
@@ -49,6 +53,8 @@ export function TodayReviewRails({
           <p className="mt-2 text-sm leading-relaxed text-zinc-400">Current prompt is within this Subregion.</p>
         </div>
       </WorldCountriesPanel>
+      {previousAnswer && <PreviousAnswerFactsPanel key={previousAnswer.occurrence} previousAnswer={previousAnswer} />}
+      </div>
     ),
     right: (
       <WorldCountriesPanel className="space-y-4" aria-labelledby="world-countries-today-review-session-heading">
@@ -74,7 +80,7 @@ export function TodayReviewRails({
     ),
     leftLabel: 'Geography',
     rightLabel: sessionLabel,
-  }), [blockSize, continent, currentPrompt, exitLabel, isConsolidation, onExit, progressCountLabel, promptCount, promptKind, progressLabel, progressPercent, reviewed, reviewReason, sessionLabel, sessionTitle, subregion])
+  }), [blockSize, continent, currentPrompt, exitLabel, isConsolidation, onExit, progressCountLabel, promptCount, promptKind, progressLabel, progressPercent, reviewed, reviewReason, sessionLabel, sessionTitle, subregion, previousAnswer])
   useRails(rails)
 
   return null
