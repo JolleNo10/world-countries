@@ -84,12 +84,12 @@ before external navigation.
 
 ## Quiz
 
-Quiz is the independent finite, randomized, non-recording destination. Its five
-product challenges retain the existing type IDs and execution directions:
+Quiz is the independent finite, randomized, non-recording destination. Its
+six product challenges use these execution directions:
 **Capitals** (Country → Capital), **Reverse Capitals** (Capital → Country),
-**Identify Flags** (flag → Country), **Match Flags** (Country → flag), and
-**Neighbours** (multi-answer land-border recall). The product labels are owned
-by `QUIZ_TYPE_DEFINITIONS`; there is no separate challenge-label registry.
+**Identify Flags** (flag → Country), **Match Flags** and **Similar Flags**
+(both Country → flag), and **Neighbours** (multi-answer land-border recall).
+`QUIZ_TYPE_DEFINITIONS` owns the product labels.
 
 The Quiz coordinator opens directly into a challenge-first setup. Native
 challenge selection, question count and a compact scope summary are central;
@@ -115,6 +115,15 @@ population fallback to the shared Learning flag recognition mechanics and
 commits the generated choices per question. Retry missed preserves that pool
 and generates fresh target and option orders. Quiz translates results from
 the shared flag selection UI into its own answer outcomes.
+
+Similar Flags uses Quiz-owned groups of bundled flags that share visible
+design elements. Geographic scope selects the targets. Every option comes
+from the target's group and the snapshotted active population, so comparisons
+can cross geographic scope. The shared ambiguity check applies to every pair
+in the grid. A target with no usable group partner is ineligible. Adding
+unrelated fallback flags would remove the visual comparison this mode tests.
+The existing flag selection direction, scoring and retry lifecycle serve both
+Match Flags and Similar Flags.
 
 Neighbours has a Practice-owned multi-answer session because one target
 accepts multiple Countries. The shared World-wide Subregion scope supplies

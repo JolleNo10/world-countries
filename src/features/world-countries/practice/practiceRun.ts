@@ -6,6 +6,7 @@ import type { RecallSkill } from '@/features/world-countries/learning/recallTarg
 import { createFlagOptions, hasFlagDistractor } from '@/features/world-countries/learning/flagRecognition'
 import { shuffleItems } from '@/core/shuffleItems'
 import { snapshotPracticeCountries } from './practiceRunUtils'
+import { getActiveSimilarFlagIds } from './similarFlagGroups'
 
 export type PracticeRecallOutcome = 'exact' | 'fuzzy' | 'incorrect' | 'revealed'
 
@@ -13,6 +14,7 @@ type PracticeQuizRecallSkill = Extract<RecallSkill, 'country-to-capital' | 'capi
 
 /** Flag selection is transient and has no durable recall skill. */
 export type PracticeQuizDirection = PracticeQuizRecallSkill | 'country-to-flag'
+export type PracticeFlagOptionMode = 'standard' | 'similar'
 
 export type PracticeFlagSelectionAnswer = {
   countryId: CountryId
@@ -56,6 +58,7 @@ export interface PracticeQuizRun {
 }
 
 interface PracticeFlagSelection {
+  optionMode: PracticeFlagOptionMode
   scopeCountries: readonly Country[]
   activeCountriesById: ReadonlyMap<CountryId, Country>
   optionsByTarget: ReadonlyMap<CountryId, readonly CountryId[]>
@@ -87,13 +90,18 @@ export function getEligiblePracticeFlagTargets(
   scopeCountries: readonly Country[],
   activeCountries: readonly Country[],
   skill: 'flag-to-country' | 'country-to-flag',
+  flagOptionMode: PracticeFlagOptionMode = 'standard',
 ): Country[] {
   const activeFlagIds = new Set(activeCountries.filter(country => getCountryFlagUrl(country.id)).map(country => country.id))
   const eligibleIds = [...activeFlagIds]
-  return scopeCountries.filter(country => (
-    activeFlagIds.has(country.id)
-    && (skill === 'flag-to-country' || hasFlagDistractor(country.id, eligibleIds))
-  ))
+  return scopeCountries.filter(country => {
+    if (!activeFlagIds.has(country.id)) return false
+    if (skill === 'flag-to-country') return true
+    const distractorIds = flagOptionMode === 'similar'
+      ? getActiveSimilarFlagIds(country.id, activeFlagIds)
+      : eligibleIds
+    return hasFlagDistractor(country.id, distractorIds)
+  })
 }
 
 /** Create a randomized, snapshot-based single-direction Practice Quiz run. */
@@ -102,6 +110,7 @@ export function createPracticeQuizRun({
   activeCountries = scopeCountries,
   questionCount,
   skill,
+  flagOptionMode = 'standard',
   countryIds,
   random = Math.random,
   scopeLabel,
@@ -111,6 +120,7 @@ export function createPracticeQuizRun({
   activeCountries?: readonly Country[]
   questionCount: PracticeQuestionCount
   skill: PracticeQuizDirection
+  flagOptionMode?: PracticeFlagOptionMode
   scopeLabel?: string
   fuzzyMatching?: boolean
   /** Supplied only by Retry missed; it bypasses the configured count. */
@@ -118,7 +128,7 @@ export function createPracticeQuizRun({
   random?: () => number
 }): PracticeQuizRun | null {
   const flagQuiz = skill === 'flag-to-country' || skill === 'country-to-flag'
-  const eligibleCountries = flagQuiz ? getEligiblePracticeFlagTargets(scopeCountries, activeCountries, skill) : scopeCountries
+  const eligibleCountries = flagQuiz ? getEligiblePracticeFlagTargets(scopeCountries, activeCountries, skill, flagOptionMode) : scopeCountries
   const scopeSnapshot = snapshotPracticeCountries(eligibleCountries)
   const countriesById = new Map(scopeSnapshot.map(country => [country.id, country]))
 
@@ -135,17 +145,23 @@ export function createPracticeQuizRun({
   let flagSelection: PracticeFlagSelection | null = null
   if (skill === 'country-to-flag') {
     const activeSnapshot = snapshotPracticeCountries(activeCountries.filter(country => getCountryFlagUrl(country.id)))
+    const activeCountriesById = new Map(activeSnapshot.map(country => [country.id, country]))
+    const activeFlagIds = new Set(activeCountriesById.keys())
     const scopeIds = [...countriesById.keys()]
-    const fallbackIds = activeSnapshot.filter(country => !countriesById.has(country.id)).map(country => country.id)
+    const fallbackIds = flagOptionMode === 'similar'
+      ? []
+      : activeSnapshot.filter(country => !countriesById.has(country.id)).map(country => country.id)
     const optionsByTarget = new Map<CountryId, readonly CountryId[]>()
     for (const id of selectedIds) {
-      const options = createFlagOptions(id, scopeIds, fallbackIds, random)
+      const preferredIds = flagOptionMode === 'similar' ? getActiveSimilarFlagIds(id, activeFlagIds) : scopeIds
+      const options = createFlagOptions(id, preferredIds, fallbackIds, random)
       if (!options) return null
       optionsByTarget.set(id, options)
     }
     flagSelection = {
+      optionMode: flagOptionMode,
       scopeCountries: scopeSnapshot,
-      activeCountriesById: new Map(activeSnapshot.map(country => [country.id, country])),
+      activeCountriesById,
       optionsByTarget,
     }
   }
@@ -176,6 +192,7 @@ export function createPracticeQuizRetryRun(
     scopeCountries: run.flagSelection?.scopeCountries ?? run.countries,
     activeCountries: run.flagSelection ? [...run.flagSelection.activeCountriesById.values()] : undefined,
     skill: run.skill,
+    flagOptionMode: run.flagSelection?.optionMode,
     questionCount: 'all',
     countryIds: countryIds.filter(id => run.countryIds.includes(id)),
     scopeLabel: run.scopeLabel,

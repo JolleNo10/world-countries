@@ -1,9 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { countries } from '@/features/world-countries/data/countries'
+import { getCountryFlagUrl } from '@/features/world-countries/data/countryFlags'
+import { areFlagsVisuallyDistinguishable } from '@/features/world-countries/learning/flagRecognition'
+import { SIMILAR_FLAG_GROUPS } from './similarFlagGroups'
 import {
   createPracticeQuizRun,
   createPracticeQuizRetryRun,
   getDefaultPracticeQuestionCount,
+  getEligiblePracticeFlagTargets,
   getPracticeMissedCountryIds,
   normalizePracticeQuestionCount,
   summarizePracticeAnswers,
@@ -111,6 +115,45 @@ describe('World Countries Practice runs', () => {
     const onlyIndistinguishable = countriesWithIds('RO', 'TD')
     expect(createPracticeQuizRun({ scopeCountries: onlyIndistinguishable, questionCount: 'all', skill: 'country-to-flag' })).toBeNull()
     expect(createPracticeQuizRun({ scopeCountries: countriesWithIds('NO'), questionCount: 'all', skill: 'country-to-flag' })).toBeNull()
+  })
+
+  it('gives every curated flag a usable lookalike and only builds distinguishable grids', () => {
+    const curatedIds = SIMILAR_FLAG_GROUPS.flat()
+    expect(new Set(curatedIds).size).toBe(curatedIds.length)
+    expect(curatedIds.every(id => countries.some(country => country.id === id) && getCountryFlagUrl(id))).toBe(true)
+    const run = createPracticeQuizRun({
+      scopeCountries: countries,
+      questionCount: 'all',
+      skill: 'country-to-flag',
+      flagOptionMode: 'similar',
+      random: () => 0,
+    })!
+    expect(new Set(run.countryIds)).toEqual(new Set(curatedIds))
+    for (const [target, options] of run.flagSelection!.optionsByTarget) {
+      const group = SIMILAR_FLAG_GROUPS.find(ids => ids.includes(target))!
+      expect(options).toContain(target)
+      expect(options.length).toBeGreaterThanOrEqual(2)
+      expect(options.length).toBeLessThanOrEqual(4)
+      expect(options.every(id => group.includes(id))).toBe(true)
+      expect(options.every((id, index) => options.slice(index + 1).every(other => areFlagsVisuallyDistinguishable(id, other)))).toBe(true)
+    }
+  })
+
+  it('uses only active lookalikes, even outside the target scope, through a retry', () => {
+    const scopeCountries = countriesWithIds('RO', 'JP', 'IE')
+    const activeCountries = countriesWithIds('RO', 'TD', 'MD', 'JP', 'US')
+    const quiz = { scopeCountries, activeCountries, skill: 'country-to-flag', flagOptionMode: 'similar' } as const
+
+    expect(getEligiblePracticeFlagTargets(scopeCountries, activeCountries, quiz.skill, quiz.flagOptionMode).map(country => country.id)).toEqual(['RO'])
+    const run = createPracticeQuizRun({ ...quiz, questionCount: 'all', random: () => 0 })!
+    expect(run.countryIds).toEqual(['RO'])
+    expect(run.flagSelection?.optionsByTarget.get('RO')).toEqual(['MD', 'RO'])
+
+    activeCountries.splice(2, 1)
+    const retry = createPracticeQuizRetryRun(run, ['RO', 'MD'], () => 0.99)!
+    expect(retry.countryIds).toEqual(['RO'])
+    expect(retry.flagSelection?.optionsByTarget.get('RO')).toEqual(['RO', 'MD'])
+    expect(createPracticeQuizRun({ ...quiz, questionCount: 'all' })).toBeNull()
   })
 
   it('commits the fuzzy-matching setting and scope label for replay', () => {

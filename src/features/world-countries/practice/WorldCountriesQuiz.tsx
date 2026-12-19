@@ -17,7 +17,7 @@ import { RecallQuizSession } from './RecallQuizSession'
 import {
   createPracticeQuizRetryRun, createPracticeQuizRun, getDefaultPracticeQuestionCount, getEligiblePracticeFlagTargets,
   getPracticeMissedCountryIds, isPracticeQuestionCountValid, isPracticeRecallCorrect, normalizePracticeQuestionCount,
-  PRACTICE_QUESTION_COUNTS, type PracticeQuizDirection, type PracticeRecallAnswer, type PracticeQuestionCount, type PracticeQuizRun,
+  PRACTICE_QUESTION_COUNTS, type PracticeFlagOptionMode, type PracticeQuizDirection, type PracticeRecallAnswer, type PracticeQuestionCount, type PracticeQuizRun,
 } from './practiceRun'
 import { QuizResults } from './QuizResults'
 import { NeighboursQuizResults } from './NeighboursQuizResults'
@@ -29,13 +29,14 @@ type QuizPhase = 'setup' | 'session' | 'results'
 export type WorldCountriesQuizInitialScope =
   | { kind: 'world' }
   | { kind: 'continent'; continent: Continent }
-type QuizType = 'capitals' | 'countries-from-capitals' | 'countries-from-flags' | 'flags-from-countries' | 'neighbours'
+type QuizType = 'capitals' | 'countries-from-capitals' | 'countries-from-flags' | 'flags-from-countries' | 'similar-flags' | 'neighbours'
 
 interface QuizTypeDefinition {
   label: string
   description: string
   emptyStateLabel: string
   skill?: PracticeQuizDirection
+  flagOptionMode?: PracticeFlagOptionMode
 }
 
 const QUIZ_TYPE_DEFINITIONS: Record<QuizType, QuizTypeDefinition> = {
@@ -62,6 +63,13 @@ const QUIZ_TYPE_DEFINITIONS: Record<QuizType, QuizTypeDefinition> = {
     description: 'Choose the matching flag for a Country.',
     emptyStateLabel: 'At least two distinct flags are needed',
     skill: 'country-to-flag',
+  },
+  'similar-flags': {
+    label: 'Similar Flags',
+    description: 'Pick the matching flag from lookalike designs.',
+    emptyStateLabel: 'No similar-flag questions are available for this selection.',
+    skill: 'country-to-flag',
+    flagOptionMode: 'similar',
   },
   neighbours: {
     label: 'Neighbours',
@@ -110,14 +118,14 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
   const normalizedSelection = useMemo(() => normalizeSubregionScope(selection, activeCountries, selectionMetadata), [activeCountries, selection, selectionMetadata])
   const setupScopeCountries = useMemo(() => getCountriesForSubregionScopeInEffectiveOrder(normalizedSelection, activeCountries, selectionMetadata), [activeCountries, normalizedSelection, selectionMetadata])
   const eligibleNeighboursTargetCountries = useMemo(() => getEligibleNeighboursTargetCountries(setupScopeCountries, activeCountries), [activeCountries, setupScopeCountries])
-  const quizSkill = QUIZ_TYPE_DEFINITIONS[quizType].skill
+  const { skill: quizSkill, flagOptionMode } = QUIZ_TYPE_DEFINITIONS[quizType]
   const setupQuestionTargetCount = useMemo(() => {
     if (!quizSkill) return eligibleNeighboursTargetCountries.length
     if (quizSkill === 'flag-to-country' || quizSkill === 'country-to-flag') {
-      return getEligiblePracticeFlagTargets(setupScopeCountries, activeCountries, quizSkill).length
+      return getEligiblePracticeFlagTargets(setupScopeCountries, activeCountries, quizSkill, flagOptionMode).length
     }
     return setupScopeCountries.length
-  }, [activeCountries, eligibleNeighboursTargetCountries.length, quizSkill, setupScopeCountries])
+  }, [activeCountries, eligibleNeighboursTargetCountries.length, flagOptionMode, quizSkill, setupScopeCountries])
   const normalizedQuestionCount = useMemo(() => normalizePracticeQuestionCount(questionCount, setupQuestionTargetCount), [questionCount, setupQuestionTargetCount])
   const subregionOrder = useMemo(() => {
     void geographyRevision
@@ -161,7 +169,7 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
     if (setupQuestionTargetCount === 0 || !isPracticeQuestionCountValid(normalizedQuestionCount, setupQuestionTargetCount)) return
     const scopeLabel = getQuizScopeSummary(normalizedSelection, activeCountries, selectionMetadata, worldOrder)
     if (quizSkill) {
-      const run = createPracticeQuizRun({ scopeCountries: setupScopeCountries, activeCountries, questionCount: normalizedQuestionCount, skill: quizSkill, scopeLabel, fuzzyMatching: settings.worldCountriesFuzzyAnswerMatching })
+      const run = createPracticeQuizRun({ scopeCountries: setupScopeCountries, activeCountries, questionCount: normalizedQuestionCount, skill: quizSkill, flagOptionMode, scopeLabel, fuzzyMatching: settings.worldCountriesFuzzyAnswerMatching })
       if (!run) return
       setActiveRun({ type: 'recall', challengeLabel: QUIZ_TYPE_DEFINITIONS[quizType].label, run, session: run.session, answers: [] })
     } else {
@@ -171,7 +179,7 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
     }
     setPhase('session')
     setHoveredGroupId(null)
-  }, [activeCountries, normalizedQuestionCount, quizSkill, quizType, selectionMetadata, settings.worldCountriesFuzzyAnswerMatching, setupQuestionTargetCount, setupScopeCountries, normalizedSelection, worldOrder])
+  }, [activeCountries, flagOptionMode, normalizedQuestionCount, quizSkill, quizType, selectionMetadata, settings.worldCountriesFuzzyAnswerMatching, setupQuestionTargetCount, setupScopeCountries, normalizedSelection, worldOrder])
 
   const recallRun = activeRun?.type === 'recall' ? activeRun.run : null
   const submitAnswer = useCallback((answer: PracticeRecallAnswer) => {

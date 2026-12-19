@@ -361,3 +361,7 @@ tests, including uncontrolled clients and delayed activation.
 
 - A scripted architecture replacement accidentally omitted the new Free Recall section and inserted the section-index number before Source anchors. Rebuild document sections with explicit anchors and inspect the complete resulting region before testing.
 - Direct text rewrites temporarily changed line endings and dropped a UTF-8 BOM in an edited test. Compare edited-file encoding and newline bytes with the repository blob before handoff.
+
+# Similar Flags Quiz tests
+
+- New UI tests destructured the plain Quiz fixture as though it returned the rerenderable fixture object. Check each fixture helper’s return type before writing its callers.

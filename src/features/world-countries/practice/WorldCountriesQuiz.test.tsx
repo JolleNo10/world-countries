@@ -176,16 +176,17 @@ describe('World Countries Quiz', () => {
     expect(mount.querySelector('[data-testid="quiz-map-continent"]')).not.toBeNull()
     expect(mount.querySelector('[data-testid="quiz-map-world"]')).toBeNull()
   })
-  it('offers all five Quiz types with Capitals selected by default', () => {
+  it('offers all six Quiz types with Capitals selected by default', () => {
     const mount = renderQuiz()
 
     expect(mount.textContent).toContain('Capitals')
     expect(mount.textContent).toContain('Reverse Capitals')
     expect(mount.textContent).toContain('Identify Flags')
     expect(mount.textContent).toContain('Match Flags')
+    expect(mount.textContent).toContain('Similar Flags')
     expect(mount.textContent).toContain('Neighbours')
     expect((mount.querySelector('input[name="world-countries-quiz-type"][value="capitals"]') as HTMLInputElement).checked).toBe(true)
-    expect(mount.querySelectorAll('input[name="world-countries-quiz-type"]')).toHaveLength(5)
+    expect(mount.querySelectorAll('input[name="world-countries-quiz-type"]')).toHaveLength(6)
   })
 
   it('selects Reverse Capitals and starts a Capital → Country question', () => {
@@ -421,6 +422,47 @@ describe('World Countries Quiz', () => {
     expect(mount.querySelector('[data-world-countries-session-progress]')).toBeNull()
     expect(questionTarget().id).not.toBe(second.id)
     expect(new Set(choices().map(source))).toEqual(new Set(originalOptions))
+  })
+
+  it('plays and retries a Similar Flags question using a lookalike outside the selected geography', () => {
+    vi.useFakeTimers()
+    const active = ['IE', 'CI', 'JP'].map(id => countries.find(country => country.id === id)!)
+    const mount = renderQuiz(active, { kind: 'continent', continent: 'Europe' })
+    const flagButtons = () => [...mount.querySelectorAll<HTMLButtonElement>('button[aria-label^="Flag option"]')]
+    const flagSource = (button: HTMLButtonElement) => button.querySelector('img')?.getAttribute('src')
+    const expectedFlags = new Set([getCountryFlagUrl('IE'), getCountryFlagUrl('CI')])
+
+    selectQuizType(mount, 'similar-flags')
+    expect(mount.querySelector<HTMLButtonElement>('button[data-primary-action]')?.disabled).toBe(false)
+    startQuiz(mount)
+
+    expect(mount.textContent).toContain('Select the flag of Ireland.')
+    expect(new Set(flagButtons().map(flagSource))).toEqual(expectedFlags)
+    expect(flagButtons().map(button => button.getAttribute('aria-label'))).toEqual(['Flag option 1', 'Flag option 2'])
+    act(() => flagButtons().find(button => flagSource(button) === getCountryFlagUrl('CI'))!.click())
+    act(() => vi.advanceTimersByTime(1800))
+    expect(mount.textContent).toContain('Quiz complete')
+    expect(mount.textContent).toContain('0 / 1')
+    expect(new Set([...mount.querySelectorAll('ol img')].map(img => img.getAttribute('src')))).toEqual(expectedFlags)
+
+    clickButton(mount, 'Retry missed')
+    expect(mount.textContent).toContain('Select the flag of Ireland.')
+    expect(new Set(flagButtons().map(flagSource))).toEqual(expectedFlags)
+    act(() => flagButtons().find(button => flagSource(button) === getCountryFlagUrl('IE'))!.click())
+    act(() => vi.advanceTimersByTime(500))
+    expect(mount.textContent).toContain('1 / 1')
+  })
+
+  it('blocks Similar Flags when a scope has no available lookalike questions', () => {
+    const active = ['RO', 'TD', 'US'].map(id => countries.find(country => country.id === id)!)
+    const mount = renderQuiz(active, { kind: 'continent', continent: 'Europe' })
+
+    selectQuizType(mount, 'similar-flags')
+    expect(mount.querySelector('[role="alert"]')?.textContent).toContain('No similar-flag questions')
+    expect(mount.querySelector<HTMLButtonElement>('button[data-primary-action]')?.disabled).toBe(true)
+
+    selectQuizType(mount, 'flags-from-countries')
+    expect(mount.querySelector<HTMLButtonElement>('button[data-primary-action]')?.disabled).toBe(false)
   })
 
   it('keeps ordinary Quiz fuzzy matching at the committed run setting', () => {
