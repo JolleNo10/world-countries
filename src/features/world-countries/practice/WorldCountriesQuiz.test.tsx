@@ -13,6 +13,7 @@ import { SettingsProvider, useSettings } from '@/app/settings/SettingsContext'
 import { countries, type Country } from '@/features/world-countries/data/countries'
 import { CountryPopulationProvider } from '@/features/world-countries/CountryPopulationContext'
 import { WorldCountriesQuiz, type WorldCountriesQuizInitialScope } from './WorldCountriesQuiz'
+import * as flagPixels from './flagConstructionPixels'
 
 vi.mock('@/features/world-countries/maps/GeographyOverviewMap', () => ({
   GeographyOverviewMap: ({ level, onCountryClick, onMapStateChange }: { level: string; onCountryClick?: (country: Country) => void; onMapStateChange?: (state: 'loading' | 'ready' | 'error') => void }) => {
@@ -176,7 +177,7 @@ describe('World Countries Quiz', () => {
     expect(mount.querySelector('[data-testid="quiz-map-continent"]')).not.toBeNull()
     expect(mount.querySelector('[data-testid="quiz-map-world"]')).toBeNull()
   })
-  it('offers all six Quiz types with Capitals selected by default', () => {
+  it('offers all seven Quiz types with Capitals selected by default', () => {
     const mount = renderQuiz()
 
     expect(mount.textContent).toContain('Capitals')
@@ -186,7 +187,69 @@ describe('World Countries Quiz', () => {
     expect(mount.textContent).toContain('Similar Flags')
     expect(mount.textContent).toContain('Neighbours')
     expect((mount.querySelector('input[name="world-countries-quiz-type"][value="capitals"]') as HTMLInputElement).checked).toBe(true)
-    expect(mount.querySelectorAll('input[name="world-countries-quiz-type"]')).toHaveLength(6)
+    expect(mount.querySelectorAll('input[name="world-countries-quiz-type"]')).toHaveLength(7)
+  })
+
+  it('constructs a flag and retries a wrong outline from a clean draft', async () => {
+    const load = vi.spyOn(flagPixels, 'loadFlagRaster')
+      .mockRejectedValueOnce(new Error('Image unavailable'))
+      .mockResolvedValue({
+        width: 3,
+        height: 1,
+        pixels: new Uint8ClampedArray([5, 20, 64, 255, 236, 25, 32, 255, 255, 255, 255, 255]),
+        labels: new Uint8Array([1, 2, 3]),
+      })
+    const outputs: Uint8ClampedArray[] = []
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      createImageData: () => ({ data: new Uint8ClampedArray(12) }),
+      putImageData: (output: ImageData) => outputs.push(output.data),
+    } as unknown as CanvasRenderingContext2D)
+    const france = countries.find(country => country.id === 'FR')!
+    const mount = renderQuiz([france])
+    selectQuizType(mount, 'construct-the-flag')
+    startQuiz(mount)
+    expect(mount.querySelector('h1')?.textContent).toBe('France')
+    expect(mount.querySelector('img[alt="France flag"]')).toBeNull()
+    expect(load).not.toHaveBeenCalled()
+
+    clickButton(mount, 'Square')
+    expect(mount.textContent).toContain('Square is not the right outline')
+    await act(async () => clickButton(mount, 'Rectangle'))
+    expect(mount.querySelector('[role="alert"]')?.textContent).toContain('could not load')
+    await act(async () => clickButton(mount, 'Retry loading'))
+    expect(document.activeElement?.textContent).toContain('Black')
+    clickButton(mount, 'Blue')
+    expect(outputs[outputs.length - 1]).toEqual(new Uint8ClampedArray([5, 20, 64, 255, 100, 116, 139, 255, 100, 116, 139, 255]))
+    expect(mount.querySelector('img[alt="France flag"]')).toBeNull()
+    clickButton(mount, 'Green')
+    expect(mount.textContent).toContain('Green is not on the flag')
+    clickButton(mount, 'Red')
+    clickButton(mount, 'White')
+    expect(mount.querySelector('img[alt="France flag"]')).not.toBeNull()
+    clickButton(mount, 'See results')
+    expect(mount.textContent).toContain('0 / 1 correct')
+
+    clickButton(mount, 'Retry missed')
+    expect(mount.querySelector('canvas')).toBeNull()
+    expect(mount.querySelector('img[alt="France flag"]')).toBeNull()
+    await act(async () => clickButton(mount, 'Rectangle'))
+    clickButton(mount, 'White')
+    clickButton(mount, 'Red')
+    clickButton(mount, 'Blue')
+    clickButton(mount, 'See results')
+    expect(mount.textContent).toContain('1 / 1 correct')
+    expect(mount.textContent).not.toContain('Retry missed')
+  })
+
+  it('counts revealing before choosing an outline as a miss', () => {
+    const nepal = countries.find(country => country.id === 'NP')!
+    const mount = renderQuiz([nepal])
+    selectQuizType(mount, 'construct-the-flag')
+    startQuiz(mount)
+    clickButton(mount, 'Reveal flag')
+    expect(mount.textContent).toContain('Pennant · Blue, Red, White')
+    clickButton(mount, 'See results')
+    expect(mount.textContent).toContain('0 / 1 correct')
   })
 
   it('selects Reverse Capitals and starts a Capital → Country question', () => {

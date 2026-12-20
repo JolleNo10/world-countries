@@ -42,7 +42,10 @@
 - A retention assertion used `Array.at()`, which ran in Vitest but failed
   TypeScript's configured library check. The Quiz advancement guard repeated
   this mistake. Use indexed access at this target and run the build for
-  changes to shared contracts.
+  changes to shared contracts. The flag construction pass also used
+  `Array.at()` and `Object.hasOwn()` against the older configured library.
+  Check `compilerOptions.lib` before using newer built-ins, even when the
+  host Node runtime supports them.
 - A Flag Quiz test awaited fake IndexedDB transactions with fake feedback
   timers active, stalling the storage scheduler. Use real timers for the
   storage reads before and after advancing the feedback timers.

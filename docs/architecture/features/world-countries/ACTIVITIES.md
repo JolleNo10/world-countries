@@ -85,10 +85,11 @@ before external navigation.
 ## Quiz
 
 Quiz is the independent finite, randomized, non-recording destination. Its
-six product challenges use these execution directions:
+seven product challenges use these execution directions:
 **Capitals** (Country → Capital), **Reverse Capitals** (Capital → Country),
 **Identify Flags** (flag → Country), **Match Flags** and **Similar Flags**
-(both Country → flag), and **Neighbours** (multi-answer land-border recall).
+(both Country → flag), **Construct the Flag** (Country → outline and colours),
+and **Neighbours** (multi-answer land-border recall).
 `QUIZ_TYPE_DEFINITIONS` owns the product labels.
 
 The Quiz coordinator opens directly into a challenge-first setup. Native
@@ -102,7 +103,7 @@ scope, generated flag options, question order and the current fuzzy-matching
 setting. Active sessions use that committed configuration; retry preserves the
 relevant snapshot, while a new quiz samples again from current valid setup.
 
-Ordinary recall and Neighbours keep their separate session engines. Quiz exits
+Ordinary recall, Neighbours and Construct the Flag keep their separate session engines. Quiz exits
 from an active run to its local setup, and results expose Retry missed, New quiz
 and Change setup in that order when misses exist (New quiz first when none do).
 Results summarize the finite run and never present accuracy or review as
@@ -124,6 +125,8 @@ in the grid. A target with no usable group partner is ineligible. Adding
 unrelated fallback flags would remove the visual comparison this mode tests.
 The existing flag selection direction, scoring and retry lifecycle serve both
 Match Flags and Similar Flags.
+
+Construct the Flag owns a Quiz-local answer catalog keyed by canonical Country ID. Its curated colour families determine scoring and its samples map the bundled artwork to progressive colour reveals. Treating each SVG paint value as a separate answer would make grading depend on shading and artwork implementation. The run snapshots eligible targets and their definitions. A wrong guess or reveal counts as a miss, and advancement is explicit after resolution.
 
 Neighbours has a Practice-owned multi-answer session because one target
 accepts multiple Countries. The shared World-wide Subregion scope supplies

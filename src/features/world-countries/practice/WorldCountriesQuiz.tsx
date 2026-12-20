@@ -20,6 +20,8 @@ import {
   PRACTICE_QUESTION_COUNTS, type PracticeFlagOptionMode, type PracticeQuizDirection, type PracticeRecallAnswer, type PracticeQuestionCount, type PracticeQuizRun,
 } from './practiceRun'
 import { QuizResults } from './QuizResults'
+import { FlagConstructionQuestion, FlagConstructionResults } from './FlagConstructionQuiz'
+import { createFlagConstructionRun, getFlagConstructionTargets, type FlagConstructionRun } from './flagConstructionRun'
 import { NeighboursQuizResults } from './NeighboursQuizResults'
 import { NeighboursQuizSession } from './NeighboursQuizSession'
 import { advanceNeighboursTarget, createNeighboursQuizRun, createNeighboursQuizSession, createNeighboursRetryRun, getEligibleNeighboursTargetCountries, summarizeNeighboursRun, type NeighboursQuizRun, type NeighboursQuizSessionState } from './neighboursRun'
@@ -29,7 +31,7 @@ type QuizPhase = 'setup' | 'session' | 'results'
 export type WorldCountriesQuizInitialScope =
   | { kind: 'world' }
   | { kind: 'continent'; continent: Continent }
-type QuizType = 'capitals' | 'countries-from-capitals' | 'countries-from-flags' | 'flags-from-countries' | 'similar-flags' | 'neighbours'
+type QuizType = 'capitals' | 'countries-from-capitals' | 'countries-from-flags' | 'flags-from-countries' | 'similar-flags' | 'neighbours' | 'construct-the-flag'
 
 interface QuizTypeDefinition {
   label: string
@@ -71,6 +73,11 @@ const QUIZ_TYPE_DEFINITIONS: Record<QuizType, QuizTypeDefinition> = {
     skill: 'country-to-flag',
     flagOptionMode: 'similar',
   },
+  'construct-the-flag': {
+    label: 'Construct the Flag',
+    description: 'Recall the outline and colours of a flag.',
+    emptyStateLabel: 'No eligible flags are available in this selection.',
+  },
   neighbours: {
     label: 'Neighbours',
     description: 'Name every Country sharing a land border.',
@@ -95,7 +102,13 @@ interface ActiveNeighboursQuizRun {
   session: NeighboursQuizSessionState
 }
 
-type ActiveQuizRun = ActiveRecallQuizRun | ActiveNeighboursQuizRun
+interface ActiveFlagConstructionRun {
+  type: 'construct-the-flag'
+  run: FlagConstructionRun
+  answers: readonly boolean[]
+}
+
+type ActiveQuizRun = ActiveRecallQuizRun | ActiveNeighboursQuizRun | ActiveFlagConstructionRun
 
 export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabel = 'Back to guided home', initialScope = { kind: 'world' }, navigation }: { answerMode: AnswerMode; onExit?: () => void; returnLabel?: string; initialScope?: WorldCountriesQuizInitialScope; navigation?: ReactNode }) {
   const { settings } = useSettings()
@@ -118,14 +131,16 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
   const normalizedSelection = useMemo(() => normalizeSubregionScope(selection, activeCountries, selectionMetadata), [activeCountries, selection, selectionMetadata])
   const setupScopeCountries = useMemo(() => getCountriesForSubregionScopeInEffectiveOrder(normalizedSelection, activeCountries, selectionMetadata), [activeCountries, normalizedSelection, selectionMetadata])
   const eligibleNeighboursTargetCountries = useMemo(() => getEligibleNeighboursTargetCountries(setupScopeCountries, activeCountries), [activeCountries, setupScopeCountries])
+  const flagConstructionTargets = useMemo(() => getFlagConstructionTargets(setupScopeCountries), [setupScopeCountries])
   const { skill: quizSkill, flagOptionMode } = QUIZ_TYPE_DEFINITIONS[quizType]
   const setupQuestionTargetCount = useMemo(() => {
+    if (quizType === 'construct-the-flag') return flagConstructionTargets.length
     if (!quizSkill) return eligibleNeighboursTargetCountries.length
     if (quizSkill === 'flag-to-country' || quizSkill === 'country-to-flag') {
       return getEligiblePracticeFlagTargets(setupScopeCountries, activeCountries, quizSkill, flagOptionMode).length
     }
     return setupScopeCountries.length
-  }, [activeCountries, eligibleNeighboursTargetCountries.length, flagOptionMode, quizSkill, setupScopeCountries])
+  }, [activeCountries, eligibleNeighboursTargetCountries.length, flagConstructionTargets.length, flagOptionMode, quizSkill, quizType, setupScopeCountries])
   const normalizedQuestionCount = useMemo(() => normalizePracticeQuestionCount(questionCount, setupQuestionTargetCount), [questionCount, setupQuestionTargetCount])
   const subregionOrder = useMemo(() => {
     void geographyRevision
@@ -168,7 +183,11 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
   const startQuiz = useCallback(() => {
     if (setupQuestionTargetCount === 0 || !isPracticeQuestionCountValid(normalizedQuestionCount, setupQuestionTargetCount)) return
     const scopeLabel = getQuizScopeSummary(normalizedSelection, activeCountries, selectionMetadata, worldOrder)
-    if (quizSkill) {
+    if (quizType === 'construct-the-flag') {
+      const run = createFlagConstructionRun(flagConstructionTargets, scopeLabel, normalizedQuestionCount)
+      if (run.targets.length === 0) return
+      setActiveRun({ type: 'construct-the-flag', run, answers: [] })
+    } else if (quizSkill) {
       const run = createPracticeQuizRun({ scopeCountries: setupScopeCountries, activeCountries, questionCount: normalizedQuestionCount, skill: quizSkill, flagOptionMode, scopeLabel, fuzzyMatching: settings.worldCountriesFuzzyAnswerMatching })
       if (!run) return
       setActiveRun({ type: 'recall', challengeLabel: QUIZ_TYPE_DEFINITIONS[quizType].label, run, session: run.session, answers: [] })
@@ -179,7 +198,7 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
     }
     setPhase('session')
     setHoveredGroupId(null)
-  }, [activeCountries, flagOptionMode, normalizedQuestionCount, quizSkill, quizType, selectionMetadata, settings.worldCountriesFuzzyAnswerMatching, setupQuestionTargetCount, setupScopeCountries, normalizedSelection, worldOrder])
+  }, [activeCountries, flagConstructionTargets, flagOptionMode, normalizedQuestionCount, quizSkill, quizType, selectionMetadata, settings.worldCountriesFuzzyAnswerMatching, setupQuestionTargetCount, setupScopeCountries, normalizedSelection, worldOrder])
 
   const recallRun = activeRun?.type === 'recall' ? activeRun.run : null
   const submitAnswer = useCallback((answer: PracticeRecallAnswer) => {
@@ -216,10 +235,21 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
       : current)
   }, [neighboursRun])
 
+  const flagRun = activeRun?.type === 'construct-the-flag' ? activeRun.run : null
+  const advanceFlag = useCallback((index: number, correct: boolean) => {
+    setActiveRun(current => {
+      if (current?.type !== 'construct-the-flag' || current.run !== flagRun ||
+        current.answers.length !== index || !current.run.targets[index]) return current
+      return { ...current, answers: [...current.answers, correct] }
+    })
+  }, [flagRun])
+
+  const complete = activeRun?.type === 'construct-the-flag'
+    ? activeRun.answers.length === activeRun.run.targets.length
+    : activeRun?.session.phase === 'complete'
   useEffect(() => {
-    if (phase !== 'session' || activeRun?.session.phase !== 'complete') return
-    setPhase('results')
-  }, [activeRun?.session.phase, phase])
+    if (phase === 'session' && complete) setPhase('results')
+  }, [complete, phase])
 
   const retryMissed = useCallback(() => {
     if (!activeRun) return
@@ -229,6 +259,11 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
       const run = createPracticeQuizRetryRun(activeRun.run, missedCountryIds)
       if (!run) return
       setActiveRun({ type: 'recall', challengeLabel: activeRun.challengeLabel, run, session: run.session, answers: [] })
+    } else if (activeRun.type === 'construct-the-flag') {
+      const missed = activeRun.run.targets.filter((_, index) => !activeRun.answers[index])
+      if (missed.length === 0) return
+      const run = createFlagConstructionRun(missed, activeRun.run.scopeLabel, 'all')
+      setActiveRun({ type: 'construct-the-flag', run, answers: [] })
     } else {
       const missedTargetIds = summarizeNeighboursRun(activeRun.run, activeRun.session).imperfectTargetIds
       const run = createNeighboursRetryRun(activeRun.run, missedTargetIds)
@@ -280,6 +315,12 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
     navigation={navigation}
   />
 
+  if (activeRun?.type === 'construct-the-flag') {
+    const index = activeRun.answers.length
+    const target = activeRun.run.targets[index]
+    if (phase === 'session' && target) return <FlagConstructionQuestion key={target.id} target={target} position={index + 1} total={activeRun.run.targets.length} correctCount={activeRun.answers.filter(Boolean).length} onAdvance={correct => advanceFlag(index, correct)} onExit={changeSetup} />
+    if (phase === 'results') return <FlagConstructionResults run={activeRun.run} answers={activeRun.answers} onRetryMissed={retryMissed} onNewQuiz={startNewQuiz} onChangeSetup={changeSetup} />
+  }
   if (phase === 'session' && activeRun?.type === 'recall') return <RecallQuizSession challengeLabel={activeRun.challengeLabel} run={activeRun.run} session={activeRun.session} fuzzyMatching={activeRun.run.fuzzyMatching} correctCount={activeRun.answers.filter(answer => isPracticeRecallCorrect(answer.outcome)).length} answeredCount={activeRun.answers.length} onAnswer={submitAnswer} onAdvance={advanceQuiz} onExit={changeSetup} />
   if (phase === 'session' && activeRun?.type === 'neighbours') return <NeighboursQuizSession challengeLabel={activeRun.challengeLabel} run={activeRun.run} session={activeRun.session} onSessionChange={updateNeighboursSession} onAdvance={advanceNeighbours} onExit={changeSetup} />
   if (phase === 'results' && activeRun?.type === 'recall') return <QuizResults run={activeRun.run} quizLabel={activeRun.challengeLabel} answers={activeRun.answers} onRetryMissed={retryMissed} onNewQuiz={startNewQuiz} onChangeSetup={changeSetup} />

@@ -11,7 +11,7 @@ App PageLayout owns layout geometry and responsive presentation. World
 Countries workflows own semantic rail slots. Standard map activity uses
 the left rail for geographic context and the right rail for workflow status
 and tools. The center carries the map, immediate cue and interaction. On the Home/Continent hub, Playground landing page and Quiz setup, World Countries publishes compact product navigation through `useLayoutHeader` and the existing PageLayout header slot. It carries only Home, Playground and Quiz destination choices and an accessible current state. Active Learning, Review, Progress, Drill, Practice, Free Recall and Quiz session/result views do not publish it; workflow titles, breadcrumbs and active-session chrome remain owned by their existing surfaces. A feature-owned slot was retained instead of restoring a duplicate app-level header or adding a router, so navigation does not alter PageLayout geometry or workflow ownership.
-Quiz setup is challenge-first: its native radio cards, scope summary, question count and Start Quiz action are central, while GeographySelectionRail remains the only geographic selection owner and the map is an optional disclosure. The five challenge cards use product labels but retain concrete execution IDs.
+Quiz setup is challenge-first: its native radio cards, scope summary, question count and Start Quiz action are central, while GeographySelectionRail remains the only geographic selection owner and the map is an optional disclosure. The seven challenge cards use product labels and concrete execution IDs.
 
 
 Active Drill, Practice, Free Recall, Today Review and map-backed Learning use
