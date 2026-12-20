@@ -113,7 +113,7 @@ challenge layouts would duplicate the progress, scoring presentation and exit
 controls. The shared quiz session frame hosts feedback over the top of the
 question column. The challenge engines supply outcomes and continuation actions.
 Challenge-local feedback placement was rejected because it can diverge across
-engines. Quiz advances only on explicit continuation after a resolved question.
+engines. Quiz advances after a resolved question through explicit continuation or automatically after feedback with voice answers enabled.
 Quiz exits from an active run to its local setup, and results expose Retry missed, New quiz
 and Change setup in that order when misses exist (New quiz first when none do).
 Results summarize the finite run and never present accuracy or review as

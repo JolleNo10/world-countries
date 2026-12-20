@@ -95,7 +95,7 @@ dwell without a generic Continue/Next action. Free Recall uses a local repeated-
 form: incorrect answers retry without disclosure, accepted Countries return to
 unordered entry, and a Capital can be skipped without ending the run.
 The shared quiz frame hosts a floating feedback card for all challenges.
-Resolved questions require explicit continuation. In multi-answer questions,
+Resolved questions advance after feedback when voice answers are enabled and require explicit continuation otherwise. In multi-answer questions,
 interim feedback stays in the overlay until the next guess or the question
 resolves.
 

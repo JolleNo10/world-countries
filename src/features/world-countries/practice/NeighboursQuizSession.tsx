@@ -1,10 +1,11 @@
+import { useVoiceSession } from '../ui/VoiceAnswerSession'
 import { VoiceAnswer } from '../ui/VoiceAnswer'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { resolveCountryName } from '@/features/world-countries/learning/answerMatching'
 import { GeographyOverviewMap } from '@/features/world-countries/maps/GeographyOverviewMap'
 import { TaskDock } from '@/features/world-countries/ui/MapSurface'
 import { getWorldCountriesTaskHighlightFill } from '@/features/world-countries/ui/WorldCountriesAnswerSemantics'
-import { WorldCountriesAnswerFeedback, WorldCountriesFeedbackOverlay, type WorldCountriesAnswerFeedbackResult } from '@/features/world-countries/ui/WorldCountriesAnswerFeedback'
+import { CORRECTION_FEEDBACK_DURATION_MS, SUCCESS_FEEDBACK_DURATION_MS, WorldCountriesAnswerFeedback, WorldCountriesFeedbackOverlay, type WorldCountriesAnswerFeedbackResult } from '@/features/world-countries/ui/WorldCountriesAnswerFeedback'
 import { WorldCountriesMapActivitySurface, type WorldCountriesActivityTask } from '@/features/world-countries/ui/WorldCountriesActivity'
 import {
   applyNeighboursGuess,
@@ -71,6 +72,15 @@ export function NeighboursQuizSession({ challengeLabel, run, session, onSessionC
       onRevealRemaining={revealRemaining}
     />
   ) : null, [countryById, mapState, revealRemaining, showMap, showNumber, target])
+  const [voiceEnabled] = useVoiceSession()
+  const autoAdvance = voiceEnabled && target != null && target.phase !== 'active'
+  useEffect(() => {
+    if (!autoAdvance || !target) return
+    const duration = isNeighboursTargetPerfect(target) ? SUCCESS_FEEDBACK_DURATION_MS : CORRECTION_FEEDBACK_DURATION_MS
+    const timer = window.setTimeout(onAdvance, duration)
+    return () => window.clearTimeout(timer)
+  }, [autoAdvance, target, onAdvance])
+
   if (!target || !targetCountry) return null
 
   const progress = deriveNeighboursTargetProgress(target)
@@ -174,8 +184,8 @@ export function NeighboursQuizSession({ challengeLabel, run, session, onSessionC
       {answerFeedback && <WorldCountriesAnswerFeedback
         result={answerFeedback}
         allowFuzzySpellingPractice={false}
-        continueLabel={isCheckpoint ? getQuizContinueLabel(session.targetIndex + 1, run.questions.length) : undefined}
-        onContinue={isCheckpoint ? onAdvance : undefined}
+        continueLabel={isCheckpoint && !autoAdvance ? getQuizContinueLabel(session.targetIndex + 1, run.questions.length) : undefined}
+        onContinue={isCheckpoint && !autoAdvance ? onAdvance : undefined}
       />}
       {!isCheckpoint && feedback?.outcome === 'already-found' && (
         <WorldCountriesFeedbackOverlay>

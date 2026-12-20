@@ -1,3 +1,4 @@
+import { useVoiceSession } from '../ui/VoiceAnswerSession'
 import { useCallback, type ReactNode } from 'react'
 import type { CountryId } from '@/features/world-countries/data/countries'
 import { evaluateRecallAnswer } from '@/features/world-countries/learning/recallAnswerEvaluation'
@@ -22,6 +23,7 @@ export function RecallQuizSession({ challengeLabel, run, session, fuzzyMatching,
   onAdvance: (countryId: CountryId) => void
   onExit?: () => void
 }) {
+  const [voiceEnabled] = useVoiceSession()
   const step = getCurrentRecallStep(session)
   const countryId = step?.countryId
   const country = run.countries.find(candidate => candidate.id === countryId)
@@ -91,7 +93,7 @@ export function RecallQuizSession({ challengeLabel, run, session, fuzzyMatching,
         }}
         reveal={{ canonicalAnswer: expectedAnswer, answerKind: task.answerKind, message: `The ${task.answerKind} is ${expectedAnswer}.` }}
         onTransition={advance}
-        continueLabel={continueLabel}
+        continueLabel={voiceEnabled ? undefined : continueLabel}
       >
         {typed => (
           <>
