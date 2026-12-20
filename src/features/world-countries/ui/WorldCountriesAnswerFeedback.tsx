@@ -38,7 +38,7 @@ export function useWorldCountriesAnswerFeedback({
       allowIncorrectSpellingPractice={allowIncorrectSpellingPractice}
       allowFuzzySpellingPractice={allowFuzzySpellingPractice}
       onContinue={onContinue}
-      inline={Boolean(continueLabel)}
+      floating={Boolean(continueLabel)}
       continueLabel={continueLabel}
     />
   ), [allowFuzzySpellingPractice, allowIncorrectSpellingPractice, continueLabel, onContinue, result])
@@ -127,12 +127,13 @@ const iconClass = {
   'wrong-kind': 'border-zinc-400/25 bg-zinc-400/10 text-zinc-200',
 } as const
 
-export function WorldCountriesAnswerFeedback({ result, onContinue, allowIncorrectSpellingPractice = false, allowFuzzySpellingPractice = true, inline = false, continueLabel }: {
+export function WorldCountriesAnswerFeedback({ result, onContinue, allowIncorrectSpellingPractice = false, allowFuzzySpellingPractice = true, inline = false, floating = false, continueLabel }: {
   result: WorldCountriesAnswerFeedbackResult
   onContinue?: () => void
   allowIncorrectSpellingPractice?: boolean
   allowFuzzySpellingPractice?: boolean
   inline?: boolean
+  floating?: boolean
   continueLabel?: string
 }) {
   const { outcome } = result
@@ -166,7 +167,7 @@ export function WorldCountriesAnswerFeedback({ result, onContinue, allowIncorrec
     />
   )
 
-  return (
+  const panel = (
     <section
       data-world-answer-feedback
       data-world-answer-outcome={outcome}
@@ -219,10 +220,18 @@ export function WorldCountriesAnswerFeedback({ result, onContinue, allowIncorrec
           <strong>{result.canonicalAnswer}</strong>
         </div>
       )}
-      {inline && outcome === 'wrong-kind' && <p className="text-sm text-zinc-300">{result.message}</p>}
+      {(inline || floating) && outcome === 'wrong-kind' && <p className="text-sm text-zinc-300">{result.message}</p>}
       {continueLabel && onContinue && !spellingPracticeAvailable && (
         <button type="button" autoFocus data-primary-action onClick={onContinue} className="mt-2 rounded-lg bg-cyan-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-cyan-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">{continueLabel}</button>
       )}
     </section>
+  )
+
+  if (!floating) return panel
+
+  return (
+    <div className="pointer-events-none fixed inset-0 z-40 flex items-end justify-center px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-6">
+      {panel}
+    </div>
   )
 }

@@ -161,7 +161,7 @@ export function WorldCountriesTypedAnswer({
   const neutralFeedbackOverlay = wrongKindResult ? (
     <WorldCountriesAnswerFeedback
       result={wrongKindResult}
-      inline={Boolean(continueLabel)}
+      floating={Boolean(continueLabel)}
       onContinue={() => setWrongKindResult(current => current === wrongKindResult ? null : current)}
     />
   ) : null

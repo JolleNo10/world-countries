@@ -94,7 +94,8 @@ feedback lasts **1800 ms**. Resolved prompts advance after the relevant
 dwell without a generic Continue/Next action. Free Recall uses a local repeated-entry
 form: incorrect answers retry without disclosure, accepted Countries return to
 unordered entry, and a Capital can be skipped without ending the run.
-Quiz requests inline feedback with explicit continuation for resolved questions.
+Ordinary recall Quiz uses a floating feedback card with explicit continuation
+for resolved questions.
 In multi-answer questions, interim feedback stays beside the controls until the
 next guess or the question resolves.
 

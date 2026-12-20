@@ -47,7 +47,6 @@ export function FlagSelectionQuestion({ country, options, countriesById, cueId, 
 
   return (
     <>
-      {continueLabel && feedbackOverlay}
       <div role="group" aria-labelledby={cueId} className="grid grid-cols-2 gap-2 sm:gap-4">
         {options.map((id, index) => {
           const correct = answer !== null && id === country.id
@@ -71,7 +70,7 @@ export function FlagSelectionQuestion({ country, options, countriesById, cueId, 
         })}
       </div>
       {(!continueLabel || !answer) && <button type="button" disabled={answer !== null} onClick={() => resolve()} className={revealButtonClass}>Don&apos;t know</button>}
-      {!continueLabel && feedbackOverlay}
+      {feedbackOverlay}
     </>
   )
 }
