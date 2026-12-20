@@ -1,3 +1,4 @@
+import { VoiceAnswerSession } from '../ui/VoiceAnswerSession'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import type { AnswerMode } from '@/core/types'
 import { useSettings } from '@/app/settings/SettingsContext'
@@ -172,7 +173,7 @@ export function WorldCountriesFreeRecall({ answerMode: _answerMode, onExit, retu
 
   return (
     <>
-      <FreeRecallSessionView run={run} onSessionChange={session => setActiveRun(current => current?.identity === identity ? { ...current, run: { ...current.run, session } } : current)} onSessionComplete={session => completeSession(identity, session)} onBackToSetup={() => changeSetup(identity)} />
+      <VoiceAnswerSession><FreeRecallSessionView run={run} onSessionChange={session => setActiveRun(current => current?.identity === identity ? { ...current, run: { ...current.run, session } } : current)} onSessionComplete={session => completeSession(identity, session)} onBackToSetup={() => changeSetup(identity)} /></VoiceAnswerSession>
     </>
   )
 }

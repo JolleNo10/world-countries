@@ -1,3 +1,4 @@
+import { VoiceAnswerSession } from '../ui/VoiceAnswerSession'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AnswerMode } from '@/core/types'
 import { useSettings } from '@/app/settings/SettingsContext'
@@ -398,9 +399,9 @@ export function WorldCountriesDrill({ answerMode, onExit, returnLabel = 'Back to
   }, [])
   if ((phase === 'recall' || phase === 'practice') && activeRun && activeRunRef.current?.runId === activeRun.runId && launchGeneration.current === activeRun.runId && activeRunMatchesPopulation) {
     if (activeRun.activity === 'practice') {
-      return <PracticeSession answerMode={answerMode} fuzzyMatching={settings.worldCountriesFuzzyAnswerMatching} state={activeRun.session} interaction={activeRun.interaction} learningStates={learningStates} proficiencySelection={effectiveProficiencySelection} selection={activeRun.selection} scopeLabel={activeRun.scopeLabel} entries={sessionEntries} activeCountries={activeCountries} onAnswer={record => answerPractice(record, activeRun.runId)} onContinue={correct => continuePractice(correct, activeRun.runId)} onExit={() => exitActiveRun(activeRun.runId)} />
+      return <VoiceAnswerSession><PracticeSession answerMode={answerMode} fuzzyMatching={settings.worldCountriesFuzzyAnswerMatching} state={activeRun.session} interaction={activeRun.interaction} learningStates={learningStates} proficiencySelection={effectiveProficiencySelection} selection={activeRun.selection} scopeLabel={activeRun.scopeLabel} entries={sessionEntries} activeCountries={activeCountries} onAnswer={record => answerPractice(record, activeRun.runId)} onContinue={correct => continuePractice(correct, activeRun.runId)} onExit={() => exitActiveRun(activeRun.runId)} /></VoiceAnswerSession>
     }
-    return <DrillSession answerMode={answerMode} fuzzyMatching={settings.worldCountriesFuzzyAnswerMatching} state={activeRun.session} selection={activeRun.selection} scopeLabel={activeRun.scopeLabel} entries={sessionEntries} proficiencySelection={effectiveProficiencySelection} onAnswer={record => answer(record, activeRun.runId)} onContinueStep={(correct, stepKey) => continueSession(correct, activeRun.runId, stepKey)} onExit={() => exitActiveRun(activeRun.runId)} />
+    return <VoiceAnswerSession><DrillSession answerMode={answerMode} fuzzyMatching={settings.worldCountriesFuzzyAnswerMatching} state={activeRun.session} selection={activeRun.selection} scopeLabel={activeRun.scopeLabel} entries={sessionEntries} proficiencySelection={effectiveProficiencySelection} onAnswer={record => answer(record, activeRun.runId)} onContinueStep={(correct, stepKey) => continueSession(correct, activeRun.runId, stepKey)} onExit={() => exitActiveRun(activeRun.runId)} /></VoiceAnswerSession>
   }
 
   if (phase === 'results' && activeRun && activeRunRef.current?.runId === activeRun.runId && launchGeneration.current === activeRun.runId) {

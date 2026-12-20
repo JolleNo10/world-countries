@@ -1,3 +1,4 @@
+import { VoiceAnswer } from '../ui/VoiceAnswer'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { TypingInput } from '@/core/ui/TypingInput'
 import { useMapSurfaceFeedbackOverlay } from './MapSurface'
@@ -133,11 +134,12 @@ export function WorldCountriesTypedAnswer({
     )
   }, [clearCompletedResult])
 
-  const submit = (answer: string) => {
+  const submit = (answer: string, voice = false) => {
     if (activeResult || answeredRef.current) return
     answeredRef.current = true
     const latencyMs = Math.max(0, now() - startedAtRef.current)
-    const evaluation = evaluate(answer, latencyMs)
+    const graded = evaluate(answer, latencyMs)
+    const evaluation = voice && graded.outcome === 'fuzzy' ? { ...graded, outcome: 'incorrect' as const, message: 'Incorrect.', detail: undefined } : graded
     const nextResult: WorldCountriesTypedAnswerResult = { ...evaluation, promptKey, latencyMs, submittedAnswer: answer }
     if (evaluation.outcome === 'wrong-kind') {
       resetAttempt()
@@ -165,6 +167,7 @@ export function WorldCountriesTypedAnswer({
     />
   ) : null
   const input = (
+    <>
     <TypingInput
       resetKey={`${promptKey}-${attemptResetKey}`}
       onAnswer={submit}
@@ -176,6 +179,8 @@ export function WorldCountriesTypedAnswer({
       compact
       accent={answerAccent.typingInput}
     />
+    <VoiceAnswer attempt={promptKey} paused={Boolean(activeResult || wrongKindResult)} onAnswer={value => submit(value, true)} />
+    </>
   )
   const handleFeedbackContinue = useCallback(() => {
     if (activeResult?.outcome === 'incorrect' && retryOnIncorrect) {

@@ -1,0 +1,47 @@
+import { useVoiceSession } from './VoiceAnswerSession'
+﻿import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { captureAnswer, transcribe } from '@/core/voiceInput'
+
+// Independent of the prompt and eligible answers.
+const hotwords = "Ouagadougou, N'Djamena, Antananarivo, Naypyidaw, Yamoussoukro, Chișinău, Reykjavík, Ljubljana, Sri Jayawardenepura Kotte"
+
+export function VoiceAnswer({ attempt, paused, onAnswer }: { attempt: unknown; paused: boolean; onAnswer: (text: string) => void }) {
+  const [enabled, setEnabled] = useVoiceSession()
+  const [status, setStatus] = useState('')
+  const [heard, setHeard] = useState('')
+  const [cycle, setCycle] = useState(0)
+  const [covered, setCovered] = useState(false)
+  const submit = useRef(onAnswer)
+  useLayoutEffect(() => { submit.current = onAnswer })
+  useEffect(() => {
+    if (!enabled) return
+    const check = () => setCovered(Boolean(document.querySelector('[aria-modal="true"]')) || document.hidden)
+    const observer = new MutationObserver(check)
+    check()
+    observer.observe(document.body, { childList: true, subtree: true })
+    document.addEventListener('visibilitychange', check)
+    return () => { observer.disconnect(); document.removeEventListener('visibilitychange', check) }
+  }, [enabled])
+  useLayoutEffect(() => {
+    if (!enabled || paused || covered) return
+    const recording = new AbortController()
+    const request = new AbortController()
+    const failed = (error: unknown) => {
+      if (request.signal.aborted) return
+      setEnabled(false)
+      setStatus(error instanceof Error ? error.message : 'Voice input unavailable')
+    }
+    setStatus('Listening')
+    void captureAnswer(recording.signal, audio => {
+      recording.abort()
+      setStatus('Transcribing')
+      void transcribe(audio, request.signal, hotwords).then(text => {
+        if (request.signal.aborted) return
+        if (text) { setHeard(text); submit.current(text) }
+        setCycle(value => value + 1)
+      }).catch(failed)
+    }).catch(failed)
+    return () => { recording.abort(); request.abort() }
+  }, [attempt, paused, enabled, covered, cycle, setEnabled])
+  return <div className="text-sm"><button type="button" aria-pressed={enabled} onClick={() => { setStatus(''); setEnabled(!enabled) }}>Voice answers {enabled ? 'on' : 'off'}</button> <span role="status">{enabled && (paused || covered) ? 'Paused' : status}{heard && ' · Heard “' + heard + '”'}</span></div>
+}

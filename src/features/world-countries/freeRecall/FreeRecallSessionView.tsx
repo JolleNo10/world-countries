@@ -1,4 +1,5 @@
-﻿import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { VoiceAnswer } from '../ui/VoiceAnswer'
+﻿import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { Continent, Country, CountryId } from '@/features/world-countries/data/countries'
 import { resolveCountryName } from '@/features/world-countries/learning/answerMatching'
 import { classifyRecallAnswer, getRecallAnswerKindMistakeMessage } from '@/features/world-countries/learning/recallAnswerMatching'
@@ -50,9 +51,8 @@ export function FreeRecallSessionView({ run, onSessionChange, onSessionComplete,
     inputRef.current?.focus()
   }, [answerPhase, feedbackActive, run.session.phase])
 
-  const submit = useCallback((event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const submittedAnswer = answer.trim()
+  const submit = useCallback((value: string, voice = false) => {
+    const submittedAnswer = value.trim()
     const session = run.session
     if (!submittedAnswer || feedbackActive || interactionLockedRef.current || session.phase === 'complete') return
     interactionLockedRef.current = true
@@ -64,7 +64,7 @@ export function FreeRecallSessionView({ run, onSessionChange, onSessionComplete,
         return
       }
       const match = classifyRecallAnswer('country-to-capital', submittedAnswer, target, {
-        fuzzy: run.fuzzyMatching, countryCandidates: run.population, capitalCandidates: run.population.map(country => country.capital),
+        fuzzy: !voice && run.fuzzyMatching, countryCandidates: run.population, capitalCandidates: run.population.map(country => country.capital),
       })
       const outcome: FreeRecallFeedbackOutcome = match === 'exact' || match === 'fuzzy' ? match : match === 'wrong-kind' ? 'wrong-kind' : 'incorrect'
       if (outcome === 'exact' || outcome === 'fuzzy') {
@@ -78,7 +78,7 @@ export function FreeRecallSessionView({ run, onSessionChange, onSessionComplete,
       return
     }
 
-    const resolution = resolveCountryName(submittedAnswer, run.population, { fuzzy: run.fuzzyMatching })
+    const resolution = resolveCountryName(submittedAnswer, run.population, { fuzzy: !voice && run.fuzzyMatching })
     if (resolution.kind === 'ambiguous') {
       setFeedback(createFeedback('wrong-kind', submittedAnswer, 'That Country answer is ambiguous. Be more specific.', submittedAnswer))
       setAnswer('')
@@ -109,7 +109,7 @@ export function FreeRecallSessionView({ run, onSessionChange, onSessionComplete,
     const outcome: FreeRecallFeedbackOutcome = resolution.kind === 'fuzzy' ? 'fuzzy' : 'exact'
     setFeedback(createFeedback(outcome, resolution.country.country, outcome === 'fuzzy' ? 'Correct. The canonical answer is ' + resolution.country.country + '.' : 'Correct. ' + resolution.country.country, submittedAnswer))
     setAnswer('')
-  }, [answer, countryById, feedbackActive, onSessionChange, run])
+  }, [countryById, feedbackActive, onSessionChange, run])
 
   const skipCapital = useCallback(() => {
     if (feedbackActive || interactionLockedRef.current || run.session.phase !== 'capital') return
@@ -147,11 +147,12 @@ export function FreeRecallSessionView({ run, onSessionChange, onSessionComplete,
   const dock = (
     <TaskDock variant="form" answerKind={feedbackActive ? undefined : answerKind}>
       <div className="space-y-3">
-        <form onSubmit={submit} className="flex gap-2" autoComplete="off" data-np-autofill="off">
+        <form onSubmit={event => { event.preventDefault(); submit(answer) }} className="flex gap-2" autoComplete="off" data-np-autofill="off">
           <label className="sr-only" htmlFor="world-countries-free-recall-answer">{target ? 'Capital answer' : 'Country answer'}</label>
           <input ref={inputRef} id="world-countries-free-recall-answer" name="free-recall-answer" aria-describedby="world-countries-task-cue" value={answer} onChange={event => setAnswer(event.target.value)} autoComplete="off" data-np-autofill="off" spellCheck={false} autoCorrect="off" placeholder={target ? 'Type the Capital…' : 'Type a Country…'} disabled={feedbackActive || run.session.phase === 'complete'} className="min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-base text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/30 disabled:opacity-50" />
           <button type="submit" data-primary-action disabled={!answer.trim() || feedbackActive || run.session.phase === 'complete'} className="rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-40">Check</button>
         </form>
+        <VoiceAnswer attempt={run.session} paused={feedbackActive || run.session.phase === 'complete'} onAnswer={value => submit(value, true)} />
         {target && <button type="button" onClick={skipCapital} disabled={feedbackActive} className="rounded-lg border border-zinc-700 px-3 py-2 text-sm font-semibold text-zinc-300 hover:border-cyan-500 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-40">Skip capital</button>}
         {!feedbackActive && run.session.phase !== 'complete' && <button type="button" onClick={finish} className="w-full rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2.5 text-sm font-semibold text-amber-200 hover:bg-amber-500/20 disabled:cursor-not-allowed disabled:opacity-40">Finish &amp; reveal missing answers</button>}
       </div>

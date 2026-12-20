@@ -1,3 +1,4 @@
+import { VoiceAnswerSession } from '../ui/VoiceAnswerSession'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { AnswerMode } from '@/core/types'
 import { useSettings } from '@/app/settings/SettingsContext'
@@ -437,12 +438,12 @@ export function WorldCountriesToday({
       recordCompletion: purpose === 'curriculum',
       recordFinalRecallEvidence: true,
     }
-    if (track === 'flags') return <FlagLearningFlow key={activity.launchId} {...flowProps} completionHandoff={completionHandoff} />
+    if (track === 'flags') return <VoiceAnswerSession key={activity.launchId}><FlagLearningFlow key={activity.launchId} {...flowProps} completionHandoff={completionHandoff} /></VoiceAnswerSession>
 
     const learningState = learningStates.find(state => state.subregionId === subregionId)
     const countriesEstablished = isWorldCountriesCountryLayerEstablished(countryEntries, subregionId, learningState, recallProgress ?? new Map())
     const LearningFlow = track === 'countries' ? CountryLearningFlow : CapitalLearningFlow
-    return <LearningFlow
+    return <VoiceAnswerSession key={activity.launchId}><LearningFlow
       key={activity.launchId}
       {...flowProps}
       countriesEstablished={countriesEstablished}
@@ -452,18 +453,18 @@ export function WorldCountriesToday({
       regionCompletion={regionCompletion}
       completedRegionAction={completedRegionAction}
       completionCelebration={completionCelebration}
-    />
+    /></VoiceAnswerSession>
   }
 
   if (activity.kind === 'review') {
-    return <TodayReviewSession
+    return <VoiceAnswerSession><TodayReviewSession
       candidates={activity.candidates}
       activeCountries={scopedCountries}
       fuzzyMatching={settings.worldCountriesFuzzyAnswerMatching}
       mode={activity.mode}
       onDone={finishReview}
       onExit={exitReview}
-    />
+    /></VoiceAnswerSession>
   }
 
   const reviewAvailableCount = plan?.reviewOpportunity?.kind === 'review'

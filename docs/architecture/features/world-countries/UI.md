@@ -174,3 +174,9 @@ Country/Capital mnemonic assistance so it cannot disclose the expected answer.
 - `src/features/world-countries/ui/WorldCountriesAnswerSemantics.ts`
 - `src/features/world-countries/learning/flows/GuidedLearningRails.tsx`
 - `src/features/world-countries/learning/flows/LearningMapSurface.tsx`
+
+Typed geography sessions own a transient voice toggle across prompt changes.
+The answer control captures one utterance at a time and submits the transcript
+through its workflow evaluator with fuzzy credit disabled. Transcription uses
+a device-configured English speech service and a fixed geography vocabulary.
+Prompt-specific hotwords were rejected because they favor the expected answer.

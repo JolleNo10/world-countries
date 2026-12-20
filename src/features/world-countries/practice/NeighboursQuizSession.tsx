@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { VoiceAnswer } from '../ui/VoiceAnswer'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { resolveCountryName } from '@/features/world-countries/learning/answerMatching'
 import { GeographyOverviewMap } from '@/features/world-countries/maps/GeographyOverviewMap'
 import { TaskDock } from '@/features/world-countries/ui/MapSurface'
@@ -93,11 +94,10 @@ export function NeighboursQuizSession({ challengeLabel, run, session, onSessionC
         ? { outcome: 'incorrect', canonicalAnswer: '', message: 'All neighbours found, with a hint or wrong guess.' }
         : { outcome: 'revealed', canonicalAnswer: 'Review this target.', message: null }
 
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const submittedAnswer = answer.trim()
+  const submit = (value: string, voice = false) => {
+    const submittedAnswer = value.trim()
     if (!submittedAnswer || isCheckpoint || session.phase === 'complete') return
-    const resolution = resolveCountryName(submittedAnswer, run.countries, { fuzzy: run.fuzzyMatching })
+    const resolution = resolveCountryName(submittedAnswer, run.countries, { fuzzy: !voice && run.fuzzyMatching })
     const result = applyNeighboursGuess(session, {
       countryId: resolution.country?.id,
       submittedAnswer,
@@ -157,11 +157,12 @@ export function NeighboursQuizSession({ challengeLabel, run, session, onSessionC
   const answerDock = (
     <TaskDock variant="form">
       <div className="space-y-3">
-        <form onSubmit={submit} className="flex gap-2" autoComplete="off" data-np-autofill="off">
+        <form onSubmit={event => { event.preventDefault(); submit(answer) }} className="flex gap-2" autoComplete="off" data-np-autofill="off">
           <label className="sr-only" htmlFor="neighbours-answer">Recall answer</label>
           <input ref={inputRef} id="neighbours-answer" name="neighbours-answer" aria-describedby="world-countries-neighbours-quiz-question" value={answer} onChange={event => setAnswer(event.target.value)} autoComplete="off" data-np-autofill="off" spellCheck={false} autoCorrect="off" placeholder="Type your answer…" disabled={isCheckpoint} className="min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-base text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/30 disabled:opacity-50" />
           <button type="submit" disabled={!answer.trim() || isCheckpoint} className="rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-40">Check</button>
         </form>
+        <VoiceAnswer attempt={session} paused={isCheckpoint} onAnswer={value => submit(value, true)} />
       </div>
     </TaskDock>
   )

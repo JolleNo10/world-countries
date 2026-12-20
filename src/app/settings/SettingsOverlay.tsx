@@ -1,3 +1,4 @@
+import { voiceSetting, saveVoiceSetting } from '@/core/voiceInput'
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { CURRENT_DATA_MODEL_VERSION } from '@/app/dataMigrations/migrationRegistry'
 import { IncompleteFullDataRestoreError, restoreFullData, resumeFullDataRestore } from '@/app/dataMigrations/fullDataRestore'
@@ -263,6 +264,14 @@ export function SettingsOverlay({ onClose, pwa, answerMode, onRestoreSuspensionC
                 )
               })}
             </div>
+          </section>
+
+          <section className="space-y-2">
+            <h3 className="font-semibold">Voice answers</h3>
+            {(['server', 'model'] as const).map(key => <label key={key} className="block">
+              {key === 'server' ? 'Transcription server URL' : 'Transcription model'}
+              <input className="block w-full rounded bg-zinc-900 p-2" defaultValue={voiceSetting(key)} onBlur={event => saveVoiceSetting(key, event.target.value)} />
+            </label>)}
           </section>
 
           <section>
