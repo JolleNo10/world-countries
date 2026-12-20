@@ -8,7 +8,7 @@ import { autoOrderSubregionsFromMap } from '@/features/world-countries/maps/mapO
 import { GeographySelectionRail } from '@/features/world-countries/ui/GeographySelectionRail'
 import { InlineOrderEditor } from '@/features/world-countries/ui/InlineOrderEditor'
 import { WorldCountriesPanel } from '@/features/world-countries/ui/WorldCountriesPanel'
-import { WORLD_COUNTRIES_MAIN_DRILL_MODE, WORLD_COUNTRIES_SUB_DRILL_MODES, type WorldCountriesDrillMode } from './drillModes'
+import { DRILL_SKILLS, toggleDrillSkill, type WorldCountriesDrillMode } from './drillModes'
 import { getDrillSelectionCounts, type DrillSelectionMetadata, type WorldCountriesDrillSelection } from './drillSelection'
 import type { WorldCountriesDrillOrder } from './drillOrder'
 import { formatCountryCount } from './drillSetupScope'
@@ -150,7 +150,22 @@ export function DrillSetupRails({
 }
 
 function CurrentDrillPanel({ mode, order, groupName, onModeChange, onOrderChange, countryScope }: { mode: WorldCountriesDrillMode; order: WorldCountriesDrillOrder; groupName: string; onModeChange: (mode: WorldCountriesDrillMode) => void; onOrderChange: (order: WorldCountriesDrillOrder) => void; countryScope: CountryScopeSectionProps }) {
-  return <section className="space-y-4" aria-labelledby="world-countries-current-drill-heading"><h2 id="world-countries-current-drill-heading" className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Drill mode</h2><fieldset className="space-y-2"><legend className="sr-only">Drill mode</legend><ModeOption candidate={WORLD_COUNTRIES_MAIN_DRILL_MODE} selected={WORLD_COUNTRIES_MAIN_DRILL_MODE.id === mode} onSelect={onModeChange} groupName={groupName} /><div className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-3"><h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">One skill at a time</h3><div className="mt-2 space-y-2">{WORLD_COUNTRIES_SUB_DRILL_MODES.map(candidate => <ModeOption key={candidate.id} candidate={candidate} selected={candidate.id === mode} onSelect={onModeChange} groupName={groupName} />)}</div></div></fieldset><div className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-3"><div className="flex items-center justify-between gap-3"><h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Drill order</h3><div className="inline-flex rounded-md border border-zinc-800 bg-zinc-950/60 p-0.5" role="radiogroup" aria-label="Drill order"><OrderOption order="ordered" selected={order === 'ordered'} onSelect={onOrderChange}>In order</OrderOption><OrderOption order="random" selected={order === 'random'} onSelect={onOrderChange}>Random</OrderOption></div></div></div><CountryScopeSection {...countryScope} /></section>
+  const selected = mode.split('-')
+  return <section className="space-y-4">
+    <fieldset className="space-y-2">
+      <legend className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Skills</legend>
+      {DRILL_SKILLS.map(candidate => (
+        <ModeOption
+          key={candidate.id}
+          candidate={candidate}
+          selected={selected.includes(candidate.id)}
+          disabled={selected.length === 1 && selected.includes(candidate.id)}
+          onSelect={() => onModeChange(toggleDrillSkill(mode, candidate.id))}
+          groupName={groupName}
+        />
+      ))}
+    </fieldset>
+    <div className="rounded-xl border border-zinc-800 bg-zinc-950/40 p-3"><div className="flex items-center justify-between gap-3"><h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Drill order</h3><div className="inline-flex rounded-md border border-zinc-800 bg-zinc-950/60 p-0.5" role="radiogroup" aria-label="Drill order"><OrderOption order="ordered" selected={order === 'ordered'} onSelect={onOrderChange}>In order</OrderOption><OrderOption order="random" selected={order === 'random'} onSelect={onOrderChange}>Random</OrderOption></div></div></div><CountryScopeSection {...countryScope} /></section>
 }
 
 
@@ -194,9 +209,9 @@ function SourceOption({ candidate, label, trailing, selected, groupName, onSelec
 
 
 type ModeOption<T extends string> = { id: T; label: string; description: string }
-function ModeOption<T extends string>({ candidate, selected, onSelect, groupName }: { candidate: ModeOption<T>; selected: boolean; onSelect: (mode: T) => void; groupName: string }) {
+function ModeOption<T extends string>({ candidate, selected, disabled, onSelect, groupName }: { disabled: boolean; candidate: ModeOption<T>; selected: boolean; onSelect: (mode: T) => void; groupName: string }) {
   const descriptionId = `${useId()}-description`
-  return <label className={`flex min-h-[40px] w-full cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors focus-within:ring-2 focus-within:ring-cyan-400/70 ${selected ? 'border-cyan-500/70 bg-cyan-500/10 text-cyan-100' : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-cyan-500 hover:text-zinc-100'}`}><input type="radio" name={groupName} value={candidate.id} checked={selected} onChange={() => onSelect(candidate.id)} aria-describedby={descriptionId} className="sr-only" />{selected && <span aria-hidden="true" className="text-cyan-400">✓</span>}<span className="min-w-0 flex-1 font-semibold">{candidate.label}</span><span className="group relative shrink-0"><span tabIndex={0} aria-label={`Explain ${candidate.label} mode`} aria-describedby={descriptionId} title={candidate.description} className="flex h-5 w-5 cursor-help items-center justify-center rounded-full text-sm text-zinc-500 hover:bg-zinc-800 hover:text-cyan-300">ⓘ</span><span id={descriptionId} role="tooltip" className="pointer-events-none invisible absolute right-0 top-[calc(100%+0.5rem)] z-30 w-64 max-w-[calc(100vw-3rem)] rounded-lg border border-zinc-700 bg-zinc-900 p-3 text-left text-xs leading-relaxed text-zinc-300 opacity-0 shadow-xl transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">{candidate.description}</span></span></label>
+  return <label className={`flex min-h-[40px] w-full cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-left text-sm transition-colors focus-within:ring-2 focus-within:ring-cyan-400/70 ${selected ? 'border-cyan-500/70 bg-cyan-500/10 text-cyan-100' : 'border-zinc-800 bg-zinc-900 text-zinc-300 hover:border-cyan-500 hover:text-zinc-100'}`}><input type="checkbox" disabled={disabled} name={groupName} value={candidate.id} checked={selected} onChange={() => onSelect(candidate.id)} aria-describedby={descriptionId} className="h-4 w-4 accent-cyan-500" /><span className="min-w-0 flex-1 font-semibold">{candidate.label}</span><span className="group relative shrink-0"><span tabIndex={0} aria-label={`Explain ${candidate.label} mode`} aria-describedby={descriptionId} title={candidate.description} className="flex h-5 w-5 cursor-help items-center justify-center rounded-full text-sm text-zinc-500 hover:bg-zinc-800 hover:text-cyan-300">ⓘ</span><span id={descriptionId} role="tooltip" className="pointer-events-none invisible absolute right-0 top-[calc(100%+0.5rem)] z-30 w-64 max-w-[calc(100vw-3rem)] rounded-lg border border-zinc-700 bg-zinc-900 p-3 text-left text-xs leading-relaxed text-zinc-300 opacity-0 shadow-xl transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">{candidate.description}</span></span></label>
 }
 
 function OrderOption({ order, selected, onSelect, children }: { order: WorldCountriesDrillOrder; selected: boolean; onSelect: (order: WorldCountriesDrillOrder) => void; children: string }) {

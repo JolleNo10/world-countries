@@ -2,26 +2,20 @@ import { describe, expect, it } from 'vitest'
 import {
   getSkillsForDrillMode,
   isWorldCountriesDrillMode,
-  WORLD_COUNTRIES_DRILL_MODES,
-  WORLD_COUNTRIES_MAIN_DRILL_MODE,
-  WORLD_COUNTRIES_SUB_DRILL_MODES,
+  toggleDrillSkill,
 } from './drillModes'
 
 describe('World Countries Drill modes', () => {
-  it('keeps Countries + Capitals primary and adds Flags as one curriculum skill', () => {
-    expect(WORLD_COUNTRIES_DRILL_MODES.map(mode => mode.label)).toEqual([
-      'Countries + Capitals',
-      'Countries',
-      'Capitals',
-      'Flags',
-    ])
-    expect(WORLD_COUNTRIES_MAIN_DRILL_MODE.id).toBe('countries-capitals')
-    expect(WORLD_COUNTRIES_SUB_DRILL_MODES.map(mode => mode.id)).toEqual(['countries', 'capitals', 'flags'])
-    expect(getSkillsForDrillMode('countries-capitals')).toEqual(['location-to-country', 'country-to-capital'])
-    expect(getSkillsForDrillMode('flags')).toEqual(['flag-to-country'])
-    expect(WORLD_COUNTRIES_DRILL_MODES.find(mode => mode.id === 'flags')).toMatchObject({ tier: 'sub', skills: ['flag-to-country'] })
-    expect(getSkillsForDrillMode('countries')).toEqual(['location-to-country'])
-    expect(getSkillsForDrillMode('capitals')).toEqual(['country-to-capital'])
+  it('keeps curriculum order across selection changes and saved preferences', () => {
+    const pair = toggleDrillSkill('flags', 'capitals')
+    expect(pair).toBe('capitals-flags')
+    const all = toggleDrillSkill(pair, 'countries')
+    expect(getSkillsForDrillMode(all)).toEqual(['location-to-country', 'country-to-capital', 'flag-to-country'])
+    expect(toggleDrillSkill(all, 'flags')).toBe('countries-capitals')
+    expect(toggleDrillSkill(all, 'capitals')).toBe('countries-flags')
+    expect(toggleDrillSkill('flags', 'flags')).toBe('flags')
+    expect(isWorldCountriesDrillMode('flags-flags')).toBe(false)
+    expect(isWorldCountriesDrillMode('')).toBe(false)
   })
 
   it('no longer recognises the Drill modes that moved to Playground Practice', () => {

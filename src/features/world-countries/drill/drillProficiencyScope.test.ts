@@ -174,6 +174,26 @@ describe('World Countries Drill proficiency scope', () => {
     expect(resolveDrillProficiencyScope({ ...input, selection: ['weak'] }).countryIds).toEqual(['NO'])
     expect(resolveDrillProficiencyScope({ ...input, selection: ['developing'] }).countryIds).toEqual(['SE'])
   })
+  it('uses the weakest selected skill in mixed Flag drills', () => {
+    const recallProgress = deriveRecallProgress({
+      countryIds: ['NO', 'SE'], skills: ['location-to-country', 'flag-to-country'],
+    }, [
+      progressFor('NO', 'location-to-country', false),
+      progressFor('NO', 'flag-to-country', true),
+      progressFor('SE', 'location-to-country', true),
+      progressFor('SE', 'flag-to-country', false),
+    ])
+    const scope = resolveDrillProficiencyScope({
+      continent: 'Europe',
+      selection: ['weak'],
+      recallProgress,
+      activity: { kind: 'drill', mode: 'countries-flags' },
+      entries: [norway, sweden],
+      learningStates: [{ subregionId: 'northern-europe', flagsLearnedAt: 1 }],
+    })
+    expect(scope.countryIds).toEqual(['NO', 'SE'])
+  })
+
   it('uses independently established Flag proficiency without Country or Capital readiness', () => {
     const progress = deriveRecallProgress({ countryIds: ['NO', 'SE'], skills: ['flag-to-country'] }, [
       progressFor('NO', 'flag-to-country', false),

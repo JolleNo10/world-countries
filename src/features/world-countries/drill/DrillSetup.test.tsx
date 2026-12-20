@@ -175,17 +175,17 @@ describe('DrillSetup activity boundary', () => {
     expect(loadRecallProgressMock).toHaveBeenCalledTimes(initialLoadCount)
   })
 
-  it('offers Countries + Capitals as the main Drill mode with single-skill sub modes', () => {
-    const mount = renderSetup()
+  it('selects multiple skills and keeps at least one checked', () => {
+    const onModeChange = vi.fn()
+    const mount = renderSetup({ onModeChange })
     const config = useRailsMock.mock.calls[0][0] as { left: ReactNode; right: ReactNode }
     act(() => root?.render(createElement('div', null, config.left, config.right)))
-    expect(mount.textContent).toContain('Countries + Capitals')
-    expect(mount.textContent).toContain('One skill at a time')
-    expect(mount.textContent).not.toContain('Countries from Capitals')
-    expect(mount.textContent).not.toContain('Country for Shape')
-    const modeInputs = [...mount.querySelectorAll<HTMLInputElement>('input[type="radio"]')].filter(input => !input.dataset.scopeSource)
-    expect(modeInputs).toHaveLength(4)
-    expect(modeInputs.map(input => input.value)).toEqual(['countries-capitals', 'countries', 'capitals', 'flags'])
+    const inputs = [...mount.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+    expect(inputs.map(input => input.value)).toEqual(['countries', 'capitals', 'flags'])
+    expect(inputs[0].checked).toBe(true)
+    expect(inputs[0].disabled).toBe(true)
+    act(() => inputs[2].click())
+    expect(onModeChange).toHaveBeenCalledWith('countries-flags')
     expect(mount.textContent).toContain('Edit order')
     // The action lives in the centre dock, not the settings rail.
     expect(mount.textContent).not.toContain('Start Drill')
@@ -430,7 +430,7 @@ describe('DrillSetup activity boundary', () => {
     // The scope choice lives with Drill mode and Drill order.
     expect(mount.textContent).toContain('Countries')
     expect(mount.querySelector('[data-scope-source="proficiency"]')).not.toBeNull()
-    const checkboxes = [...mount.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
+    const checkboxes = [...mount.querySelectorAll<HTMLInputElement>('input[type="checkbox"]:not([name])')]
     expect(checkboxes).toHaveLength(2)
     expect(checkboxes[0].checked).toBe(true)
     act(() => checkboxes[1].click())
@@ -464,7 +464,7 @@ describe('DrillSetup activity boundary', () => {
 
     expect(mount.querySelector('[data-scope-source="geography"]')).not.toBeNull()
     expect(mount.querySelector('[data-scope-source="proficiency"]')).not.toBeNull()
-    expect(mount.querySelectorAll('input[type="checkbox"]')).toHaveLength(2)
+    expect(mount.querySelectorAll('input[type="checkbox"]:not([name])')).toHaveLength(2)
   })
 
   it('keeps the proficiency panel at Continent setup only', () => {

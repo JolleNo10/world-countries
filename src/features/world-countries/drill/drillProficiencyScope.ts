@@ -79,8 +79,8 @@ export function resolveDrillProficiencyScope({
     ? getWorldCountriesEstablishedCountryIds(entries, learningStates, recallProgress).flags
     : null
   const stateByCountry = new Map<CountryId, RecallProficiency | null>(countriesInOrder.map(country => {
-    if (usesIndependentFlagProficiency) {
-      if (!establishedFlags?.has(country.id)) return [country.id, null]
+    if (establishedFlags && !establishedFlags.has(country.id)) return [country.id, null]
+    if (usesIndependentFlagProficiency && skills.length === 1) {
       return [country.id, recallProgress.get(recallTargetIdFor(country.id, 'flag-to-country'))?.proficiency ?? null]
     }
     return [country.id, getWorldCountriesWorstRecallHealth(

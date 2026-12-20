@@ -49,9 +49,9 @@ Random versus ordered Drill scheduling is separate from authored order.
 
 ## Drill and Practice
 
-Recorded Drill has four modes: Countries + Capitals, Countries, Capitals,
-and Flags. It covers the three curriculum recall skills, with Countries +
-Capitals remaining the primary mode. Flags is typed Flag → Country recall and
+Recorded Drill accepts any nonempty selection of Countries, Capitals and Flags,
+in that order per Country. Countries and Capitals are selected by default.
+A separate combined option would duplicate the individual selections. Flags is typed Flag → Country recall and
 is independently learnable. Each answered step writes its atomic skill record.
 Recording Shape → Country or Capital → Country as peer Drill modes would
 misrepresent progress toward the core finish line. Active Drill hides progress

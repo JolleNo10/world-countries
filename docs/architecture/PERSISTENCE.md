@@ -140,8 +140,8 @@ compatibility boundary before normal application composition.
   navigation, derived Continent state, counts, or flattened Country
   membership. Reads accept the legacy `{ continent, subregionIds, mode,
   order }` shape and retain every valid selected Subregion across Continents.
-  Valid modes are `countries-capitals`, `countries`, `capitals` and the
-  additive `flags` value. Invalid or missing modes fall back to
+  Mode joins the selected IDs in curriculum order (`countries`, `capitals`,
+  `flags`) with hyphens. Invalid or missing modes fall back to
   `countries-capitals`; no schema migration is required.
 - World Countries constructs `world-countries:<skill>:<CountryId>` IDs.
   The [atomic recall skills](features/world-countries/LEARNING.md#atomic-identity-and-evidence)
