@@ -36,7 +36,6 @@ export function FlagSelectionQuestion({ country, options, countriesById, cueId, 
     result: feedback,
     onContinue: onFeedbackComplete,
     continueLabel,
-    floating: continueLabel ? 'center' : undefined,
   })
 
   function resolve(selectedCountryId?: CountryId) {
@@ -52,33 +51,30 @@ export function FlagSelectionQuestion({ country, options, countriesById, cueId, 
 
   return (
     <>
-      <div className="relative">
-        <div role="group" aria-labelledby={cueId} className="grid grid-cols-2 gap-2 sm:gap-4">
-          {options.map((id, index) => {
-            const correct = answer !== null && id === country.id
-            const wrong = answer?.kind === 'selected' && !answer.correct && id === answer.selectedCountryId
-            const optionLabel = `Flag option ${index + 1}`
-            const caption = correct ? 'Correct flag' : wrong ? `You selected ${countriesById.get(id)?.country}` : null
-            return (
-              <button
-                key={id}
-                type="button"
-                autoFocus={index === 0}
-                aria-label={caption ? `${optionLabel}. ${caption}` : optionLabel}
-                disabled={answer !== null}
-                onClick={() => resolve(id)}
-                className={`min-w-0 rounded-xl border bg-zinc-900 p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:p-3 ${correct ? 'border-green-400 text-green-300' : wrong ? 'border-rose-400 text-rose-300' : 'border-zinc-700 enabled:hover:border-cyan-500'}`}
-              >
-                <CountryFlag countryId={id} alt="" className="h-24 sm:h-32" />
-                {caption && <span className="mt-2 block text-sm font-semibold">{caption}</span>}
-              </button>
-            )
-          })}
-        </div>
-        {continueLabel && feedbackOverlay}
+      <div role="group" aria-labelledby={cueId} className="grid grid-cols-2 gap-2 sm:gap-4">
+        {options.map((id, index) => {
+          const correct = answer !== null && id === country.id
+          const wrong = answer?.kind === 'selected' && !answer.correct && id === answer.selectedCountryId
+          const optionLabel = `Flag option ${index + 1}`
+          const caption = correct ? 'Correct flag' : wrong ? `You selected ${countriesById.get(id)?.country}` : null
+          return (
+            <button
+              key={id}
+              type="button"
+              autoFocus={index === 0}
+              aria-label={caption ? `${optionLabel}. ${caption}` : optionLabel}
+              disabled={answer !== null}
+              onClick={() => resolve(id)}
+              className={`min-w-0 rounded-xl border bg-zinc-900 p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:p-3 ${correct ? 'border-green-400 text-green-300' : wrong ? 'border-rose-400 text-rose-300' : 'border-zinc-700 enabled:hover:border-cyan-500'}`}
+            >
+              <CountryFlag countryId={id} alt="" className="h-24 sm:h-32" />
+              {caption && <span className="mt-2 block text-sm font-semibold">{caption}</span>}
+            </button>
+          )
+        })}
       </div>
       {(!continueLabel || !answer) && <button type="button" disabled={answer !== null} onClick={() => resolve()} className={revealButtonClass}>Don&apos;t know</button>}
-      {!continueLabel && feedbackOverlay}
+      {feedbackOverlay}
     </>
   )
 }

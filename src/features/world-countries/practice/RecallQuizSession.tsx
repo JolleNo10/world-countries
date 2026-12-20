@@ -95,14 +95,12 @@ export function RecallQuizSession({ challengeLabel, run, session, fuzzyMatching,
       >
         {typed => (
           <>
-            <div className="relative">
-              {typed.input}
-              {typed.feedbackOverlay}
-            </div>
+            {typed.input}
             {(!typed.feedbackActive || typed.outcome === 'wrong-kind') && <button type="button" disabled={!typed.isAnswerable} onClick={() => {
               if (!typed.reveal()) return
               onAnswer({ countryId: country.id, skill, outcome: 'revealed' })
             }} className={revealButtonClass}>Don&apos;t know</button>}
+            {typed.feedbackOverlay}
           </>
         )}
       </WorldCountriesTypedAnswer>
@@ -110,13 +108,15 @@ export function RecallQuizSession({ challengeLabel, run, session, fuzzyMatching,
   }
 
   return (
-    <QuizSessionFrame challenge={challengeLabel} scope={run.scopeLabel} position={questionNumber} total={totalQuestions}
-      completed={answeredCount} correct={correctCount} onExit={onExit}>
-      <h1 id="world-countries-recall-quiz-question" className="text-center text-3xl font-black text-zinc-100">{question}</h1>
-      {skill === 'flag-to-country' && <CountryFlag countryId={country.id} alt="Flag to identify" className="mx-auto h-44 w-full max-w-sm sm:h-60" />}
-      <div className="space-y-3">
-        {controls}
-      </div>
-    </QuizSessionFrame>
+    <div className="relative">
+      <QuizSessionFrame challenge={challengeLabel} scope={run.scopeLabel} position={questionNumber} total={totalQuestions}
+        completed={answeredCount} correct={correctCount} onExit={onExit}>
+        <h1 id="world-countries-recall-quiz-question" className="text-center text-3xl font-black text-zinc-100">{question}</h1>
+        {skill === 'flag-to-country' && <CountryFlag countryId={country.id} alt="Flag to identify" className="mx-auto h-44 w-full max-w-sm sm:h-60" />}
+        <div className="space-y-3">
+          {controls}
+        </div>
+      </QuizSessionFrame>
+    </div>
   )
 }

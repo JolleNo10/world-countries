@@ -1,8 +1,10 @@
 # Quiz answer feedback
 
 - Fixing the feedback card to the viewport bottom separated it from the
-  question and answer, especially on tall screens. Anchor feedback to the
-  active answer controls so it stays nearby without shifting the layout.
+  question and answer, especially on tall screens. The follow-up anchored
+  feedback to the answer controls, which still put it below the requested
+  area. Anchor the card to the top of the recall quiz column so it overlays
+  the progress and prompt region marked in the screenshot.
 
 # Restore startup and settings boundaries
 

@@ -8,22 +8,18 @@ export type WorldCountriesAnswerFeedbackResult = Pick<WorldCountriesTypedAnswerR
 export const SUCCESS_FEEDBACK_DURATION_MS = 500
 export const CORRECTION_FEEDBACK_DURATION_MS = 1800
 
-type FloatingFeedbackPlacement = 'below' | 'center'
-
 export function useWorldCountriesAnswerFeedback({
   result,
   onContinue,
   allowIncorrectSpellingPractice = false,
   allowFuzzySpellingPractice = true,
   continueLabel,
-  floating,
 }: {
   result: WorldCountriesAnswerFeedbackResult | null
   onContinue: () => void
   allowIncorrectSpellingPractice?: boolean
   allowFuzzySpellingPractice?: boolean
   continueLabel?: string
-  floating?: FloatingFeedbackPlacement
 }): {
   feedbackOverlay: ReactNode | null
   feedbackActive: boolean
@@ -42,10 +38,10 @@ export function useWorldCountriesAnswerFeedback({
       allowIncorrectSpellingPractice={allowIncorrectSpellingPractice}
       allowFuzzySpellingPractice={allowFuzzySpellingPractice}
       onContinue={onContinue}
-      floating={floating}
+      floating={Boolean(continueLabel)}
       continueLabel={continueLabel}
     />
-  ), [allowFuzzySpellingPractice, allowIncorrectSpellingPractice, continueLabel, floating, onContinue, result])
+  ), [allowFuzzySpellingPractice, allowIncorrectSpellingPractice, continueLabel, onContinue, result])
 
   return { feedbackOverlay, feedbackActive: result !== null }
 }
@@ -71,7 +67,7 @@ const feedbackShellClass = `
   overflow-y-auto
   rounded-[22px]
   border
-  px-5 py-[18px]
+  px-5
   text-center
   backdrop-blur-[18px]
   backdrop-saturate-125
@@ -137,7 +133,7 @@ export function WorldCountriesAnswerFeedback({ result, onContinue, allowIncorrec
   allowIncorrectSpellingPractice?: boolean
   allowFuzzySpellingPractice?: boolean
   inline?: boolean
-  floating?: FloatingFeedbackPlacement
+  floating?: boolean
   continueLabel?: string
 }) {
   const { outcome } = result
@@ -176,10 +172,10 @@ export function WorldCountriesAnswerFeedback({ result, onContinue, allowIncorrec
       data-world-answer-feedback
       data-world-answer-outcome={outcome}
       aria-label={`${title} answer feedback`}
-      className={`${inline ? 'w-full rounded-xl border px-4 py-3 text-left' : feedbackShellClass} ${interactive ? 'pointer-events-auto' : ''} ${feedbackToneClass[outcome]}`}
+      className={`${inline ? 'w-full rounded-xl border px-4 py-3 text-left' : feedbackShellClass + (floating ? ' py-3' : ' py-[18px]')} ${interactive ? 'pointer-events-auto' : ''} ${feedbackToneClass[outcome]}`}
     >
       <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{statusText}</span>
-      {!inline && <div aria-hidden="true" className={`mx-auto mb-2 grid size-12 place-items-center rounded-full border text-2xl font-black animate-world-answer-feedback-icon ${iconClass[outcome]}`}>
+      {!inline && <div aria-hidden="true" className={`mx-auto grid place-items-center rounded-full border font-black animate-world-answer-feedback-icon ${floating ? 'mb-1 size-8 text-lg' : 'mb-2 size-12 text-2xl'} ${iconClass[outcome]}`}>
         {icon}
       </div>}
       <div className={`text-[18px] font-extrabold ${titleClass[outcome]}`}>{title}</div>
@@ -233,9 +229,8 @@ export function WorldCountriesAnswerFeedback({ result, onContinue, allowIncorrec
 
   if (!floating) return panel
 
-  const placement = floating === 'below' ? 'inset-x-0 top-full mt-2' : 'inset-0 items-center'
   return (
-    <div className={`pointer-events-none absolute z-20 flex justify-center px-3 ${placement}`}>
+    <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-3">
       {panel}
     </div>
   )
