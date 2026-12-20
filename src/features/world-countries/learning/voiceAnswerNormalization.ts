@@ -43,6 +43,7 @@ export function normalizeVoiceAnswer(text: string, kind: 'country' | 'capital', 
   const input = compactName(text)
   if (vocabulary.some(entry => entry.key === input)) return text
 
+  if (kind === 'country' && input === 'checkyouout' && scope.has('Czechia')) return 'Czechia'
   if (input.length < 5) return text
   const sound = soundKey(input)
   const matches = new Set<string>()
