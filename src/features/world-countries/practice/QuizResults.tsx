@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import type { Country, CountryId } from '@/features/world-countries/data/countries'
 import { CountryFlag } from '@/features/world-countries/ui/CountryFlag'
-import { QuizResultActions } from './QuizResultActions'
+import { QuizResultsFrame } from './QuizResultsFrame'
 import { getPracticeMissedCountryIds, summarizePracticeAnswers, type PracticeRecallAnswer, type PracticeQuizRun } from './practiceRun'
 
 export function QuizResults({ run, quizLabel = 'Quiz', answers, onRetryMissed, onNewQuiz, onChangeSetup }: {
@@ -19,15 +19,8 @@ export function QuizResults({ run, quizLabel = 'Quiz', answers, onRetryMissed, o
   const reviewHeading = run.skill === 'country-to-capital' ? 'Missed Capitals' : run.skill === 'capital-to-country' ? 'Missed Countries' : run.skill === 'flag-to-country' ? 'Missed Flag Questions' : 'Missed Flag Matches'
 
   return (
-    <section className="mx-auto w-full max-w-3xl space-y-6 py-8" aria-labelledby="world-countries-recall-quiz-results-heading">
-      <div className="space-y-2 text-center">
-        <p className="text-xs font-semibold uppercase tracking-wider text-violet-300">{quizLabel} · {run.scopeLabel}</p>
-        <h1 id="world-countries-recall-quiz-results-heading" className="text-3xl font-black text-zinc-100">Quiz complete</h1>
-        <p className="text-4xl font-black text-zinc-100">{summary.correct} / {run.countryIds.length}</p>
-        <p className="text-2xl font-bold text-zinc-300">{summary.accuracy}% accuracy</p>
-      </div>
-      <div className="grid grid-cols-2 gap-3" aria-label="Quiz score"><div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-center"><p className="text-xs uppercase tracking-wider text-zinc-500">Correct</p><p className="mt-1 text-2xl font-bold text-green-300">{summary.correct}</p></div><div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-center"><p className="text-xs uppercase tracking-wider text-zinc-500">Missed</p><p className="mt-1 text-2xl font-bold text-red-300">{missedCountryIds.length}</p></div></div>
-      <QuizResultActions missedCount={missedCountryIds.length} onRetryMissed={onRetryMissed} onNewQuiz={onNewQuiz} onChangeSetup={onChangeSetup} />
+    <QuizResultsFrame challenge={quizLabel} scope={run.scopeLabel} correct={summary.correct} total={run.countryIds.length}
+      onRetryMissed={onRetryMissed} onNewQuiz={onNewQuiz} onChangeSetup={onChangeSetup}>
       {missedCountryIds.length > 0 && (
         <section className="space-y-3" aria-labelledby="world-countries-recall-quiz-missed-heading">
           <div>
@@ -45,7 +38,7 @@ export function QuizResults({ run, quizLabel = 'Quiz', answers, onRetryMissed, o
           </ol>
         </section>
       )}
-    </section>
+    </QuizResultsFrame>
   )
 }
 

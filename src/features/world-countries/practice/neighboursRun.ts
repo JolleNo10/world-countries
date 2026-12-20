@@ -275,6 +275,8 @@ export function deriveNeighboursTargetProgress(target: NeighboursTargetState): N
   }
 }
 
+export const NEIGHBOURS_SCORING_RULE = 'A question counts as correct when you name every neighbour without hints or wrong guesses.'
+
 export function isNeighboursTargetPerfect(target: NeighboursTargetState): boolean {
   const progress = deriveNeighboursTargetProgress(target)
   return progress.revealedCount === 0

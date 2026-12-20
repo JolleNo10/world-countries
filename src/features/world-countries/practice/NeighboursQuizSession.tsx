@@ -1,40 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { useRails } from '@/app/layout/PageLayoutContext'
 import { resolveCountryName } from '@/features/world-countries/learning/answerMatching'
 import { GeographyOverviewMap } from '@/features/world-countries/maps/GeographyOverviewMap'
-import { TaskDock, useMapSurfacePresentation } from '@/features/world-countries/ui/MapSurface'
+import { TaskDock } from '@/features/world-countries/ui/MapSurface'
 import { getWorldCountriesTaskHighlightFill } from '@/features/world-countries/ui/WorldCountriesAnswerSemantics'
-import { useWorldCountriesAnswerFeedback } from '@/features/world-countries/ui/WorldCountriesAnswerFeedback'
+import { WorldCountriesAnswerFeedback, type WorldCountriesAnswerFeedbackResult } from '@/features/world-countries/ui/WorldCountriesAnswerFeedback'
 import { WorldCountriesMapActivitySurface, type WorldCountriesActivityTask } from '@/features/world-countries/ui/WorldCountriesActivity'
-import type { WorldCountriesTypedAnswerResult } from '@/features/world-countries/ui/WorldCountriesTypedAnswer'
 import {
   applyNeighboursGuess,
   deriveNeighboursTargetProgress,
   getCurrentNeighboursTarget,
+  isNeighboursTargetPerfect,
+  NEIGHBOURS_SCORING_RULE,
   revealNeighboursRemaining,
   revealNeighboursMap,
   showNeighboursNumber,
   type NeighboursQuizRun,
   type NeighboursQuizSessionState,
 } from './neighboursRun'
-import { NeighboursQuizCheckpointRail, NeighboursQuizSessionTools, type NeighboursQuizMapState } from './NeighboursQuizSessionTools'
+import { NeighboursQuizSessionTools, type NeighboursQuizMapState } from './NeighboursQuizSessionTools'
+import { getQuizContinueLabel, QuizSessionFrame } from './QuizSessionFrame'
 
-type NeighboursFeedback = WorldCountriesTypedAnswerResult | {
+type NeighboursFeedback = WorldCountriesAnswerFeedbackResult | {
   outcome: 'already-found'
   countryName?: string
-}
-
-function NeighboursQuizMapMeta({ targetIndex, totalTargets }: {
-  targetIndex: number
-  totalTargets: number
-}) {
-  const presentation = useMapSurfacePresentation()
-  return (
-    <div data-neighbours-map-meta className="space-y-1">
-      {presentation === 'standard' && <p>Question {targetIndex + 1} / {totalTargets}</p>}
-      <p>Type every Country that shares a land border with the target.</p>
-    </div>
-  )
 }
 
 export function NeighboursQuizSession({ challengeLabel, run, session, onSessionChange, onAdvance, onExit }: {
@@ -60,16 +48,7 @@ export function NeighboursQuizSession({ challengeLabel, run, session, onSessionC
     inputRef.current?.focus()
   }, [targetKey])
 
-  const clearFeedback = useCallback(() => {
-    setFeedback(null)
-    inputRef.current?.focus()
-  }, [])
   const answerFeedback = feedback && feedback.outcome !== 'already-found' ? feedback : null
-  const { feedbackOverlay, feedbackActive } = useWorldCountriesAnswerFeedback({
-    result: answerFeedback,
-    onContinue: clearFeedback,
-    allowFuzzySpellingPractice: false,
-  })
 
   const showNumber = useCallback(() => {
     onSessionChange(showNeighboursNumber(session))
@@ -78,14 +57,10 @@ export function NeighboursQuizSession({ challengeLabel, run, session, onSessionC
     onSessionChange(revealNeighboursMap(session))
   }, [onSessionChange, session])
   const revealRemaining = useCallback(() => {
+    setFeedback(null)
     onSessionChange(revealNeighboursRemaining(session))
   }, [onSessionChange, session])
-  const advanceTarget = useCallback(() => {
-    onAdvance()
-  }, [onAdvance])
-
-  const nextTargetLabel = session.targetIndex + 1 >= run.questions.length ? 'See results →' : 'Next Country →'
-  const sessionTools = useMemo(() => target ? (
+  const sessionTools = useMemo(() => target?.phase === 'active' ? (
     <NeighboursQuizSessionTools
       target={target}
       countryById={countryById}
@@ -95,18 +70,6 @@ export function NeighboursQuizSession({ challengeLabel, run, session, onSessionC
       onRevealRemaining={revealRemaining}
     />
   ) : null, [countryById, mapState, revealRemaining, showMap, showNumber, target])
-  const checkpointRail = useMemo(() => target && target.phase !== 'active' ? (
-    <NeighboursQuizCheckpointRail targetIndex={session.targetIndex} totalTargets={run.questions.length} />
-  ) : null, [run.questions.length, session.targetIndex, target])
-  const rails = useMemo(() => {
-    if (!target) return {}
-    const exitButton = onExit ? <button type="button" onClick={onExit} className="w-full rounded-lg border border-zinc-700 px-3 py-2 text-sm font-semibold text-zinc-300 hover:border-cyan-500 hover:text-zinc-100">Exit Quiz</button> : null
-    return target.phase === 'active'
-      ? { right: <div className="space-y-3">{sessionTools}{exitButton}</div>, rightLabel: 'Session' }
-      : { right: <div className="space-y-3">{checkpointRail}{exitButton}</div>, rightLabel: 'Checkpoint' }
-  }, [checkpointRail, onExit, sessionTools, target])
-  useRails(rails)
-
   if (!target || !targetCountry) return null
 
   const progress = deriveNeighboursTargetProgress(target)
@@ -120,11 +83,14 @@ export function NeighboursQuizSession({ challengeLabel, run, session, onSessionC
   ])
   const namedCountryIds = [...new Set([target.targetId, ...progress.resolvedIds])]
   const isCheckpoint = target.phase !== 'active'
+  const completed = session.targetIndex + Number(isCheckpoint)
+  const correct = session.targets.slice(0, completed).filter(isNeighboursTargetPerfect).length
+  const feedbackPanel = answerFeedback && <WorldCountriesAnswerFeedback result={answerFeedback} inline allowFuzzySpellingPractice={false} />
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const submittedAnswer = answer.trim()
-    if (!submittedAnswer || isCheckpoint || session.phase === 'complete' || feedbackActive) return
+    if (!submittedAnswer || isCheckpoint || session.phase === 'complete') return
     const resolution = resolveCountryName(submittedAnswer, run.countries, { fuzzy: run.fuzzyMatching })
     const result = applyNeighboursGuess(session, {
       countryId: resolution.country?.id,
@@ -138,17 +104,14 @@ export function NeighboursQuizSession({ challengeLabel, run, session, onSessionC
           ? resolution.kind === 'fuzzy' ? 'fuzzy' : 'exact'
           : 'incorrect',
         canonicalAnswer: resolution.country?.country ?? submittedAnswer,
-        answerKind: 'country',
         message: result.outcome === 'found'
-          ? result.outcome === 'found' && resolution.kind === 'fuzzy'
+          ? resolution.kind === 'fuzzy'
             ? `Spelling: ${resolution.country?.country}. You typed: ${submittedAnswer}`
             : 'Correct.'
           : resolution.country
             ? `${resolution.country.country} is not a neighbour.`
             : resolution.kind === 'ambiguous' ? 'That Country answer is ambiguous.' : 'Country not recognized.',
         submittedAnswer,
-        promptKey: targetKey ?? `${session.targetIndex}-${target.targetId}`,
-        latencyMs: 0,
       })
     }
     setAnswer('')
@@ -157,9 +120,9 @@ export function NeighboursQuizSession({ challengeLabel, run, session, onSessionC
   }
 
   const task: WorldCountriesActivityTask = {
-    direction: 'World Countries / Quiz · ' + challengeLabel,
     cue: <span id="world-countries-neighbours-quiz-question">Name the countries that border {targetCountry.country}</span>,
     answerKind: 'country',
+    showStandardProgress: target.showNumberUsed,
     progress: {
       label: 'Neighbours',
       current: progress.foundCount,
@@ -169,8 +132,18 @@ export function NeighboursQuizSession({ challengeLabel, run, session, onSessionC
   const checkpointDock = (
     <TaskDock variant="checkpoint" tone={target.phase === 'complete' ? 'ready' : 'neutral'} contentSizing="contained">
       <div data-neighbours-checkpoint-content className="min-w-0 w-full max-w-full space-y-3">
+        {answerFeedback?.outcome === 'fuzzy' && <p className="text-sm text-zinc-300">{answerFeedback.message}</p>}
+        <WorldCountriesAnswerFeedback
+          result={isNeighboursTargetPerfect(target)
+            ? { outcome: 'exact', canonicalAnswer: 'All neighbours found.', message: null }
+            : target.phase === 'complete'
+              ? { outcome: 'incorrect', canonicalAnswer: '', message: 'All neighbours found, with a hint or wrong guess.' }
+              : { outcome: 'revealed', canonicalAnswer: 'Review this target.', message: null }}
+          inline
+          continueLabel={getQuizContinueLabel(session.targetIndex + 1, run.questions.length)}
+          onContinue={onAdvance}
+        />
         <div>
-          <p className="text-sm font-semibold text-zinc-100">{target.phase === 'complete' ? 'All neighbours found.' : 'Review this target.'}</p>
           <p className="mt-1 text-xs text-zinc-400">{progress.foundCount} / {progress.totalCount} named · {progress.revealedCount} revealed · {target.incorrectGuesses.length} incorrect guess{target.incorrectGuesses.length === 1 ? '' : 'es'}{progress.hintUses > 0 ? ` · ${progress.hintUses} hint${progress.hintUses === 1 ? '' : 's'} used` : ''}</p>
         </div>
         <ul className="flex min-w-0 max-w-full flex-wrap gap-2" aria-label="Resolved neighbours">
@@ -182,50 +155,52 @@ export function NeighboursQuizSession({ challengeLabel, run, session, onSessionC
             </li>
           })}
         </ul>
-        <button type="button" data-primary-action autoFocus onClick={advanceTarget} className="w-full max-w-full rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">{nextTargetLabel}</button>
       </div>
     </TaskDock>
   )
   const answerDock = (
     <TaskDock variant="form">
       <div className="space-y-3">
+        {feedbackPanel}
+        {feedback?.outcome === 'already-found' && <p data-neighbours-informational-feedback role="status" className="text-sm font-semibold text-zinc-300">Already found{feedback.countryName ? ` ${feedback.countryName}` : ''}.</p>}
         <form onSubmit={submit} className="flex gap-2" autoComplete="off" data-np-autofill="off">
           <label className="sr-only" htmlFor="neighbours-answer">Recall answer</label>
           <input ref={inputRef} id="neighbours-answer" name="neighbours-answer" aria-describedby="world-countries-neighbours-quiz-question" value={answer} onChange={event => setAnswer(event.target.value)} autoComplete="off" data-np-autofill="off" spellCheck={false} autoCorrect="off" placeholder="Type your answer…" disabled={isCheckpoint} className="min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-base text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/30 disabled:opacity-50" />
           <button type="submit" disabled={!answer.trim() || isCheckpoint} className="rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-40">Check</button>
         </form>
-        {feedback?.outcome === 'already-found' && <p data-neighbours-informational-feedback role="status" className="text-sm font-semibold text-zinc-300">Already found{feedback.countryName ? ` ${feedback.countryName}` : ''}.</p>}
       </div>
     </TaskDock>
   )
 
   return (
-    <WorldCountriesMapActivitySurface
-      task={task}
-      map={
-        <>
-          <GeographyOverviewMap
-            level="world"
-            countryPopulation={run.countries}
-            highlightedCountryIds={[target.targetId]}
-            highlightFill={getWorldCountriesTaskHighlightFill('country')}
-            countryColorsById={countryColorsById}
-            hiddenCountryIds={hiddenCountryIds}
-            hideCountriesOutsidePopulation
-            namedCountryIds={namedCountryIds}
-            cameraIntent={{ kind: 'target-neighbourhood', targetCountryId: target.targetId, contextCountryIds: target.requiredNeighbourIds }}
-            interactive={false}
-            onMapStateChange={setMapState}
-            ariaLabel={`World map with ${targetCountry.country} highlighted for Neighbours Quiz`}
-          />
-          {mapState === 'error' && <p className="mt-2 text-center text-xs text-amber-300">The map is unavailable; continue with the typed Country prompt.</p>}
-          <div className="sr-only" aria-live="polite">{progress.foundCount} neighbours named. {progress.revealedCount} neighbours revealed.</div>
-        </>
-      }
-      mapMeta={<NeighboursQuizMapMeta targetIndex={session.targetIndex} totalTargets={run.questions.length} />}
-      feedbackOverlay={feedbackOverlay}
-      dock={isCheckpoint ? checkpointDock : answerDock}
-      dockPlacement="stacked"
-    />
+    <QuizSessionFrame challenge={challengeLabel} scope={run.scopeLabel ?? 'World'} position={session.targetIndex + 1}
+      total={run.questions.length} completed={completed} correct={correct} scoringRule={NEIGHBOURS_SCORING_RULE}
+      tools={sessionTools} onExit={onExit}>
+      <WorldCountriesMapActivitySurface
+        task={task}
+        map={
+          <>
+            <GeographyOverviewMap
+              level="world"
+              countryPopulation={run.countries}
+              highlightedCountryIds={[target.targetId]}
+              highlightFill={getWorldCountriesTaskHighlightFill('country')}
+              countryColorsById={countryColorsById}
+              hiddenCountryIds={hiddenCountryIds}
+              hideCountriesOutsidePopulation
+              namedCountryIds={namedCountryIds}
+              cameraIntent={{ kind: 'target-neighbourhood', targetCountryId: target.targetId, contextCountryIds: target.requiredNeighbourIds }}
+              interactive={false}
+              onMapStateChange={setMapState}
+              ariaLabel={`World map with ${targetCountry.country} highlighted for Neighbours Quiz`}
+            />
+            {mapState === 'error' && <p className="mt-2 text-center text-xs text-amber-300">The map is unavailable; continue with the typed Country prompt.</p>}
+            <div className="sr-only" aria-live="polite">{progress.foundCount} neighbours named. {progress.revealedCount} neighbours revealed.</div>
+          </>
+        }
+        dock={isCheckpoint ? checkpointDock : answerDock}
+        dockPlacement="stacked"
+      />
+    </QuizSessionFrame>
   )
 }

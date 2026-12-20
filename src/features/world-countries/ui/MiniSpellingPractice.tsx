@@ -11,6 +11,7 @@ interface SpellingPracticeControlsProps {
   practiceOpen: boolean
   onPracticeOpenChange: (open: boolean) => void
   onContinue: () => void
+  continueLabel?: string
 }
 
 function normalizeSpelling(value: string): string {
@@ -111,7 +112,7 @@ export function MiniSpellingPractice({ answer, onComplete }: MiniSpellingPractic
 }
 
 /** Actions and temporary inline practice state shared by eligible typed recall. */
-export function SpellingPracticeControls({ answer, practiceOpen, onPracticeOpenChange, onContinue }: SpellingPracticeControlsProps) {
+export function SpellingPracticeControls({ answer, practiceOpen, onPracticeOpenChange, onContinue, continueLabel = 'Continue' }: SpellingPracticeControlsProps) {
   const [practiceComplete, setPracticeComplete] = useState(false)
   const practiceButtonRef = useRef<HTMLButtonElement>(null)
   const continueButtonRef = useRef<HTMLButtonElement>(null)
@@ -148,7 +149,7 @@ export function SpellingPracticeControls({ answer, practiceOpen, onPracticeOpenC
           onClick={onContinue}
           className="rounded-[11px] border border-white/10 bg-white/[0.05] px-3 py-2.5 text-sm font-semibold text-zinc-100 transition-colors hover:bg-white/[0.09] focus:outline-none focus:ring-2 focus:ring-zinc-300/40 focus:ring-offset-2 focus:ring-offset-transparent"
         >
-          Continue
+          {continueLabel}
         </button>
       </div>
       {practiceOpen && (

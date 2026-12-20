@@ -1,5 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
-import { useRails } from '@/app/layout/PageLayoutContext'
+import { useCallback, type ReactNode } from 'react'
 import type { CountryId } from '@/features/world-countries/data/countries'
 import { evaluateRecallAnswer } from '@/features/world-countries/learning/recallAnswerEvaluation'
 import { deriveRecallTaskPresentation } from '@/features/world-countries/learning/recallTaskPresentation'
@@ -7,8 +6,7 @@ import { getCurrentRecallStep, getRecallSessionTotalSteps, type RecallSessionSta
 import { CountryFlag } from '@/features/world-countries/ui/CountryFlag'
 import { FlagSelectionQuestion } from '@/features/world-countries/ui/FlagSelectionQuestion'
 import { WorldCountriesTypedAnswer } from '@/features/world-countries/ui/WorldCountriesTypedAnswer'
-import { WorldCountriesPanel } from '@/features/world-countries/ui/WorldCountriesPanel'
-import { WorldCountriesSessionProgress } from '@/features/world-countries/ui/WorldCountriesActivity'
+import { getQuizContinueLabel, QuizSessionFrame } from './QuizSessionFrame'
 import type { PracticeFlagSelectionAnswer, PracticeQuizDirection, PracticeRecallAnswer, PracticeQuizRun } from './practiceRun'
 
 const revealButtonClass = 'w-full rounded-xl border border-zinc-700 bg-zinc-800 px-4 py-3 text-sm font-semibold text-zinc-300 hover:border-zinc-500 hover:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:cursor-not-allowed disabled:opacity-40'
@@ -24,12 +22,6 @@ export function RecallQuizSession({ challengeLabel, run, session, fuzzyMatching,
   onAdvance: (countryId: CountryId) => void
   onExit?: () => void
 }) {
-  const rails = useMemo(() => onExit ? ({
-    right: <WorldCountriesPanel><button type="button" onClick={onExit} className="w-full rounded-lg border border-zinc-700 px-3 py-2 text-sm font-semibold text-zinc-300 hover:border-cyan-500 hover:text-zinc-100">Exit Quiz</button></WorldCountriesPanel>,
-    rightLabel: 'Quiz',
-  }) : ({}), [onExit])
-  useRails(rails)
-
   const step = getCurrentRecallStep(session)
   const countryId = step?.countryId
   const country = run.countries.find(candidate => candidate.id === countryId)
@@ -41,6 +33,7 @@ export function RecallQuizSession({ challengeLabel, run, session, fuzzyMatching,
   const skill = step.skill
   const questionNumber = session.countryIndex + 1
   const totalQuestions = getRecallSessionTotalSteps(session)
+  const continueLabel = getQuizContinueLabel(questionNumber, totalQuestions)
   let question: string
   let controls: ReactNode
 
@@ -64,6 +57,7 @@ export function RecallQuizSession({ challengeLabel, run, session, fuzzyMatching,
           onAnswer(answer)
         }}
         onFeedbackComplete={advance}
+        continueLabel={continueLabel}
       />
     )
   } else {
@@ -97,14 +91,15 @@ export function RecallQuizSession({ challengeLabel, run, session, fuzzyMatching,
         }}
         reveal={{ canonicalAnswer: expectedAnswer, answerKind: task.answerKind, message: `The ${task.answerKind} is ${expectedAnswer}.` }}
         onTransition={advance}
+        continueLabel={continueLabel}
       >
         {typed => (
           <>
             {typed.input}
-            <button type="button" disabled={!typed.isAnswerable} onClick={() => {
+            {(!typed.feedbackActive || typed.outcome === 'wrong-kind') && <button type="button" disabled={!typed.isAnswerable} onClick={() => {
               if (!typed.reveal()) return
               onAnswer({ countryId: country.id, skill, outcome: 'revealed' })
-            }} className={revealButtonClass}>Don&apos;t know</button>
+            }} className={revealButtonClass}>Don&apos;t know</button>}
             {typed.feedbackOverlay}
           </>
         )}
@@ -113,17 +108,13 @@ export function RecallQuizSession({ challengeLabel, run, session, fuzzyMatching,
   }
 
   return (
-    <section className="mx-auto w-full max-w-2xl space-y-6 py-8" aria-labelledby="world-countries-recall-quiz-question">
-      <div className="space-y-2 text-center">
-        <p className="text-xs font-semibold uppercase tracking-wider text-violet-400" data-quiz-active-challenge>World Countries / Quiz · {challengeLabel}</p>
-        <p className="text-sm font-semibold tabular-nums text-zinc-500">Question {questionNumber} / {totalQuestions}</p>
-        <h1 id="world-countries-recall-quiz-question" className="text-3xl font-black text-zinc-100">{question}</h1>
-      </div>
+    <QuizSessionFrame challenge={challengeLabel} scope={run.scopeLabel} position={questionNumber} total={totalQuestions}
+      completed={answeredCount} correct={correctCount} onExit={onExit}>
+      <h1 id="world-countries-recall-quiz-question" className="text-center text-3xl font-black text-zinc-100">{question}</h1>
       {skill === 'flag-to-country' && <CountryFlag countryId={country.id} alt="Flag to identify" className="mx-auto h-44 w-full max-w-sm sm:h-60" />}
       <div className="space-y-3">
-        <WorldCountriesSessionProgress progress={{ label: 'Accuracy', current: correctCount, total: answeredCount }} />
         {controls}
       </div>
-    </section>
+    </QuizSessionFrame>
   )
 }

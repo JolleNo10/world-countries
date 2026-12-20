@@ -49,7 +49,7 @@ describe('Neighbours Quiz results', () => {
 
     expect(mount.textContent).toContain('Neighbours named')
     expect(mount.textContent).toContain('1 / 9')
-    expect(mount.textContent).toContain('Perfect Countries')
+    expect(mount.textContent).toContain('0 / 1 correct')
     expect(mount.textContent).toContain('Wrong guesses')
     expect(mount.textContent).toContain('Review imperfect Countries')
     expect(mount.querySelectorAll('[data-primary-action]')).toHaveLength(1)
@@ -80,7 +80,7 @@ describe('Neighbours Quiz results', () => {
     for (const neighbourId of required) session = applyNeighboursGuess(session, { countryId: neighbourId, submittedAnswer: country(neighbourId).country }).state
 
     const { mount, onRetryMissed } = renderResults(run, session)
-    expect(mount.textContent).toContain('Perfect Countries')
+    expect(mount.textContent).toContain('0 / 1 correct')
     expect(mount.textContent).toContain('0 / 1')
     expect(mount.textContent).toContain('Hint uses')
     expect(mount.textContent).toContain('Assistance')

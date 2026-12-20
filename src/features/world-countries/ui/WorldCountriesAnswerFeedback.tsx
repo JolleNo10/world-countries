@@ -13,11 +13,13 @@ export function useWorldCountriesAnswerFeedback({
   onContinue,
   allowIncorrectSpellingPractice = false,
   allowFuzzySpellingPractice = true,
+  continueLabel,
 }: {
   result: WorldCountriesAnswerFeedbackResult | null
   onContinue: () => void
   allowIncorrectSpellingPractice?: boolean
   allowFuzzySpellingPractice?: boolean
+  continueLabel?: string
 }): {
   feedbackOverlay: ReactNode | null
   feedbackActive: boolean
@@ -25,10 +27,10 @@ export function useWorldCountriesAnswerFeedback({
   const spellingPracticeAvailable = result !== null && isSpellingPracticeAvailable(result, allowIncorrectSpellingPractice, allowFuzzySpellingPractice)
 
   useEffect(() => {
-    if (!result || spellingPracticeAvailable) return
+    if (!result || spellingPracticeAvailable || continueLabel) return
     const timer = window.setTimeout(onContinue, getFeedbackDuration(result))
     return () => window.clearTimeout(timer)
-  }, [onContinue, result, spellingPracticeAvailable])
+  }, [continueLabel, onContinue, result, spellingPracticeAvailable])
 
   const feedbackOverlay = useMemo(() => result && (
     <WorldCountriesAnswerFeedback
@@ -36,8 +38,10 @@ export function useWorldCountriesAnswerFeedback({
       allowIncorrectSpellingPractice={allowIncorrectSpellingPractice}
       allowFuzzySpellingPractice={allowFuzzySpellingPractice}
       onContinue={onContinue}
+      inline={Boolean(continueLabel)}
+      continueLabel={continueLabel}
     />
-  ), [allowFuzzySpellingPractice, allowIncorrectSpellingPractice, onContinue, result])
+  ), [allowFuzzySpellingPractice, allowIncorrectSpellingPractice, continueLabel, onContinue, result])
 
   return { feedbackOverlay, feedbackActive: result !== null }
 }
@@ -123,16 +127,18 @@ const iconClass = {
   'wrong-kind': 'border-zinc-400/25 bg-zinc-400/10 text-zinc-200',
 } as const
 
-export function WorldCountriesAnswerFeedback({ result, onContinue, allowIncorrectSpellingPractice = false, allowFuzzySpellingPractice = true }: {
+export function WorldCountriesAnswerFeedback({ result, onContinue, allowIncorrectSpellingPractice = false, allowFuzzySpellingPractice = true, inline = false, continueLabel }: {
   result: WorldCountriesAnswerFeedbackResult
-  onContinue: () => void
+  onContinue?: () => void
   allowIncorrectSpellingPractice?: boolean
   allowFuzzySpellingPractice?: boolean
+  inline?: boolean
+  continueLabel?: string
 }) {
   const { outcome } = result
   const [practiceOpen, setPracticeOpen] = useState(false)
-  const spellingPracticeAvailable = isSpellingPracticeAvailable(result, allowIncorrectSpellingPractice, allowFuzzySpellingPractice)
-  const interactive = spellingPracticeAvailable
+  const spellingPracticeAvailable = Boolean(onContinue) && isSpellingPracticeAvailable(result, allowIncorrectSpellingPractice, allowFuzzySpellingPractice)
+  const interactive = spellingPracticeAvailable || Boolean(continueLabel)
   const title = outcome === 'exact' || outcome === 'fuzzy'
     ? 'Correct'
     : outcome === 'incorrect'
@@ -150,12 +156,13 @@ export function WorldCountriesAnswerFeedback({ result, onContinue, allowIncorrec
       : outcome === 'fuzzy'
         ? `Correct. Spelling: ${result.canonicalAnswer}. You typed: ${result.submittedAnswer ?? ''}`
         : `Correct. ${result.canonicalAnswer}`
-  const spellingPracticeControls = spellingPracticeAvailable && (
+  const spellingPracticeControls = spellingPracticeAvailable && onContinue && (
     <SpellingPracticeControls
       answer={result.canonicalAnswer}
       practiceOpen={practiceOpen}
       onPracticeOpenChange={setPracticeOpen}
       onContinue={onContinue}
+      continueLabel={continueLabel}
     />
   )
 
@@ -164,12 +171,12 @@ export function WorldCountriesAnswerFeedback({ result, onContinue, allowIncorrec
       data-world-answer-feedback
       data-world-answer-outcome={outcome}
       aria-label={`${title} answer feedback`}
-      className={`${feedbackShellClass} ${interactive ? 'pointer-events-auto' : ''} ${feedbackToneClass[outcome]}`}
+      className={`${inline ? 'w-full rounded-xl border px-4 py-3 text-left' : feedbackShellClass} ${interactive ? 'pointer-events-auto' : ''} ${feedbackToneClass[outcome]}`}
     >
       <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{statusText}</span>
-      <div aria-hidden="true" className={`mx-auto mb-2 grid size-12 place-items-center rounded-full border text-2xl font-black animate-world-answer-feedback-icon ${iconClass[outcome]}`}>
+      {!inline && <div aria-hidden="true" className={`mx-auto mb-2 grid size-12 place-items-center rounded-full border text-2xl font-black animate-world-answer-feedback-icon ${iconClass[outcome]}`}>
         {icon}
-      </div>
+      </div>}
       <div className={`text-[18px] font-extrabold ${titleClass[outcome]}`}>{title}</div>
 
       {outcome === 'exact' && (
@@ -211,6 +218,10 @@ export function WorldCountriesAnswerFeedback({ result, onContinue, allowIncorrec
         <div className={`mt-0.5 text-[13px] ${secondaryClass[outcome]}`}>
           <strong>{result.canonicalAnswer}</strong>
         </div>
+      )}
+      {inline && outcome === 'wrong-kind' && <p className="text-sm text-zinc-300">{result.message}</p>}
+      {continueLabel && onContinue && !spellingPracticeAvailable && (
+        <button type="button" autoFocus data-primary-action onClick={onContinue} className="mt-2 rounded-lg bg-cyan-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-cyan-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400">{continueLabel}</button>
       )}
     </section>
   )

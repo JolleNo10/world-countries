@@ -94,6 +94,9 @@ feedback lasts **1800 ms**. Resolved prompts advance after the relevant
 dwell without a generic Continue/Next action. Free Recall uses a local repeated-entry
 form: incorrect answers retry without disclosure, accepted Countries return to
 unordered entry, and a Capital can be skipped without ending the run.
+Quiz requests inline feedback with explicit continuation for resolved questions.
+In multi-answer questions, interim feedback stays beside the controls until the
+next guess or the question resolves.
 
 Free Recall uses the same feedback dwell but owns an unordered repeated-entry form. Its final accepted Country or Capital remains visible through feedback before results; Country-to-Capital entry and input focus are restored only after the enabled phase commits. Finish and Skip are disabled during feedback, and the center dock keeps Finish and result actions available when responsive layout suppresses rails.
 

@@ -316,10 +316,11 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
   />
 
   if (activeRun?.type === 'construct-the-flag') {
+    const challengeLabel = QUIZ_TYPE_DEFINITIONS[activeRun.type].label
     const index = activeRun.answers.length
     const target = activeRun.run.targets[index]
-    if (phase === 'session' && target) return <FlagConstructionQuestion key={target.id} target={target} position={index + 1} total={activeRun.run.targets.length} correctCount={activeRun.answers.filter(Boolean).length} onAdvance={correct => advanceFlag(index, correct)} onExit={changeSetup} />
-    if (phase === 'results') return <FlagConstructionResults run={activeRun.run} answers={activeRun.answers} onRetryMissed={retryMissed} onNewQuiz={startNewQuiz} onChangeSetup={changeSetup} />
+    if (phase === 'session' && target) return <FlagConstructionQuestion key={target.id} challengeLabel={challengeLabel} target={target} scope={activeRun.run.scopeLabel} position={index + 1} total={activeRun.run.targets.length} correctCount={activeRun.answers.filter(Boolean).length} onAdvance={correct => advanceFlag(index, correct)} onExit={changeSetup} />
+    if (phase === 'results') return <FlagConstructionResults challengeLabel={challengeLabel} run={activeRun.run} answers={activeRun.answers} onRetryMissed={retryMissed} onNewQuiz={startNewQuiz} onChangeSetup={changeSetup} />
   }
   if (phase === 'session' && activeRun?.type === 'recall') return <RecallQuizSession challengeLabel={activeRun.challengeLabel} run={activeRun.run} session={activeRun.session} fuzzyMatching={activeRun.run.fuzzyMatching} correctCount={activeRun.answers.filter(answer => isPracticeRecallCorrect(answer.outcome)).length} answeredCount={activeRun.answers.length} onAnswer={submitAnswer} onAdvance={advanceQuiz} onExit={changeSetup} />
   if (phase === 'session' && activeRun?.type === 'neighbours') return <NeighboursQuizSession challengeLabel={activeRun.challengeLabel} run={activeRun.run} session={activeRun.session} onSessionChange={updateNeighboursSession} onAdvance={advanceNeighbours} onExit={changeSetup} />

@@ -9,7 +9,7 @@ export type FlagSelectionResult = { latencyMs: number } & (
 )
 
 /** Mount with a distinct React key for each prompt. */
-export function FlagSelectionQuestion({ country, options, countriesById, cueId, revealButtonClass, onAnswer, onFeedbackComplete }: {
+export function FlagSelectionQuestion({ country, options, countriesById, cueId, revealButtonClass, onAnswer, onFeedbackComplete, continueLabel }: {
   country: Country
   options: readonly CountryId[]
   countriesById: ReadonlyMap<CountryId, Country>
@@ -17,6 +17,7 @@ export function FlagSelectionQuestion({ country, options, countriesById, cueId, 
   revealButtonClass: string
   onAnswer: (answer: FlagSelectionResult) => void
   onFeedbackComplete: () => void
+  continueLabel?: string
 }) {
   const [startedAt] = useState(() => performance.now())
   const answered = useRef(false)
@@ -31,7 +32,7 @@ export function FlagSelectionQuestion({ country, options, countriesById, cueId, 
         : undefined,
     }
   }, [answer, countriesById, country.country])
-  const { feedbackOverlay } = useWorldCountriesAnswerFeedback({ result: feedback, onContinue: onFeedbackComplete })
+  const { feedbackOverlay } = useWorldCountriesAnswerFeedback({ result: feedback, onContinue: onFeedbackComplete, continueLabel })
 
   function resolve(selectedCountryId?: CountryId) {
     if (answered.current || (selectedCountryId !== undefined && !options.includes(selectedCountryId))) return
@@ -46,6 +47,7 @@ export function FlagSelectionQuestion({ country, options, countriesById, cueId, 
 
   return (
     <>
+      {continueLabel && feedbackOverlay}
       <div role="group" aria-labelledby={cueId} className="grid grid-cols-2 gap-2 sm:gap-4">
         {options.map((id, index) => {
           const correct = answer !== null && id === country.id
@@ -68,8 +70,8 @@ export function FlagSelectionQuestion({ country, options, countriesById, cueId, 
           )
         })}
       </div>
-      <button type="button" disabled={answer !== null} onClick={() => resolve()} className={revealButtonClass}>Don&apos;t know</button>
-      {feedbackOverlay}
+      {(!continueLabel || !answer) && <button type="button" disabled={answer !== null} onClick={() => resolve()} className={revealButtonClass}>Don&apos;t know</button>}
+      {!continueLabel && feedbackOverlay}
     </>
   )
 }

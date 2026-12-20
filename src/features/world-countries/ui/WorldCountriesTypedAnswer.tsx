@@ -60,6 +60,7 @@ export function WorldCountriesTypedAnswer({
   retryOnIncorrect = false,
   allowIncorrectSpellingPractice = false,
   reveal,
+  continueLabel,
   children,
 }: {
   promptKey: string
@@ -72,6 +73,7 @@ export function WorldCountriesTypedAnswer({
   retryOnIncorrect?: boolean
   allowIncorrectSpellingPractice?: boolean
   reveal?: WorldCountriesTypedAnswerReveal
+  continueLabel?: string
   children: (state: WorldCountriesTypedAnswerRenderState) => ReactNode
 }) {
   const [result, setResult] = useState<WorldCountriesTypedAnswerResult | null>(null)
@@ -159,6 +161,7 @@ export function WorldCountriesTypedAnswer({
   const neutralFeedbackOverlay = wrongKindResult ? (
     <WorldCountriesAnswerFeedback
       result={wrongKindResult}
+      inline={Boolean(continueLabel)}
       onContinue={() => setWrongKindResult(current => current === wrongKindResult ? null : current)}
     />
   ) : null
@@ -185,6 +188,7 @@ export function WorldCountriesTypedAnswer({
   const { feedbackOverlay, feedbackActive } = useWorldCountriesAnswerFeedback({
     result: activeResult,
     allowIncorrectSpellingPractice,
+    continueLabel,
     onContinue: handleFeedbackContinue,
   })
   const visibleFeedbackOverlay = feedbackOverlay ?? neutralFeedbackOverlay

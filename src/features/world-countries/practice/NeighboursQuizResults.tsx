@@ -1,8 +1,9 @@
 import { useMemo } from 'react'
 import type { CountryId } from '@/features/world-countries/data/countries'
-import { QuizResultActions } from './QuizResultActions'
+import { QuizResultsFrame } from './QuizResultsFrame'
 import {
   deriveNeighboursTargetProgress,
+  NEIGHBOURS_SCORING_RULE,
   isNeighboursTargetPerfect,
   summarizeNeighboursRun,
   type NeighboursQuizRun,
@@ -23,18 +24,15 @@ export function NeighboursQuizResults({ run, quizLabel = 'Neighbours', session, 
   const targetById = useMemo(() => new Map(session.targets.map(target => [target.targetId, target])), [session.targets])
 
   return (
-    <section className="mx-auto w-full max-w-4xl space-y-6 py-8" aria-labelledby="world-countries-neighbours-quiz-results-heading">
-      <div className="space-y-2 text-center">
-        <p className="text-xs font-semibold uppercase tracking-wider text-violet-300">{quizLabel} / {run.scopeLabel ?? 'World'}</p>
-        <h1 id="world-countries-neighbours-quiz-results-heading" className="text-3xl font-black text-zinc-100">Quiz complete</h1>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-4" aria-label="Neighbours quiz score">
-        <ResultStat label="Neighbours named" value={`${summary.named} / ${summary.totalRequired}`} />
-        <ResultStat label="Perfect Countries" value={`${summary.perfectTargets} / ${summary.totalTargets}`} />
-        <ResultStat label="Wrong guesses" value={String(summary.incorrectGuesses)} />
-        <ResultStat label="Hint uses" value={String(summary.hintUses)} />
-      </div>
-      <QuizResultActions missedCount={summary.imperfectTargetIds.length} onRetryMissed={onRetryMissed} onNewQuiz={onNewQuiz} onChangeSetup={onChangeSetup} />
+    <QuizResultsFrame challenge={quizLabel} scope={run.scopeLabel ?? 'World'} correct={summary.perfectTargets} total={summary.totalTargets} scoringRule={NEIGHBOURS_SCORING_RULE}
+      onRetryMissed={onRetryMissed} onNewQuiz={onNewQuiz} onChangeSetup={onChangeSetup}
+      details={(
+        <div className="grid gap-3 sm:grid-cols-3" aria-label="Neighbours quiz score">
+          <ResultStat label="Neighbours named" value={`${summary.named} / ${summary.totalRequired}`} />
+          <ResultStat label="Wrong guesses" value={String(summary.incorrectGuesses)} />
+          <ResultStat label="Hint uses" value={String(summary.hintUses)} />
+        </div>
+      )}>
       {summary.imperfectTargetIds.length > 0 && (
         <section className="space-y-3" aria-labelledby="world-countries-neighbours-quiz-review-heading">
           <div>
@@ -51,7 +49,7 @@ export function NeighboursQuizResults({ run, quizLabel = 'Neighbours', session, 
           </ol>
         </section>
       )}
-    </section>
+    </QuizResultsFrame>
   )
 }
 

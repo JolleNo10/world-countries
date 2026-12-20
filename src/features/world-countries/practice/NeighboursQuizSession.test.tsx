@@ -131,7 +131,7 @@ describe('Neighbours Quiz session', () => {
     expect(mount.querySelector('[data-neighbours-progress]')?.textContent).toBe('2 found')
   })
 
-  it('uses shared positive feedback for exact and fuzzy neighbours without leaving inline result copy', () => {
+  it('keeps positive feedback beside the input until another guess or a new question', () => {
     vi.useFakeTimers()
     const germany = countries.find(country => country.id === 'DE')!
     const run = createNeighboursQuizRun({ scopeCountries: [germany], activeCountries: countries, questionCount: 'all', fuzzyMatching: true })!
@@ -141,11 +141,11 @@ describe('Neighbours Quiz session', () => {
     expect(mount.querySelector('[data-world-answer-outcome="exact"]')).not.toBeNull()
     expect(mount.querySelector('[data-world-answer-feedback]')?.textContent).toContain('Poland')
     expect(mount.querySelector('[data-neighbours-informational-feedback]')).toBeNull()
-    expect(mount.querySelector('[data-map-surface-dock] [role="status"]')).toBeNull()
+    expect(mount.querySelector('[data-map-surface-dock] [role="status"]')).not.toBeNull()
     expect(mount.querySelector('[data-neighbours-session-tools]')).not.toBeNull()
 
     act(() => vi.advanceTimersByTime(500))
-    expect(mount.querySelector('[data-world-answer-feedback]')).toBeNull()
+    expect(mount.querySelector('[data-world-answer-feedback]')?.textContent).toContain('Poland')
     expect(document.activeElement).toBe(mount.querySelector('#neighbours-answer'))
 
     submit(mount, 'Czech Republic')
@@ -157,12 +157,11 @@ describe('Neighbours Quiz session', () => {
     const fuzzyRun = createNeighboursQuizRun({ scopeCountries: [sweden], activeCountries: [sweden, countries.find(country => country.id === 'NO')!], questionCount: 'all', fuzzyMatching: true })!
     const fuzzy = renderSession(fuzzyRun)
     submit(fuzzy.mount, 'Noreway')
-    expect(fuzzy.mount.querySelector('[data-world-answer-outcome="fuzzy"]')).not.toBeNull()
-    expect(fuzzy.mount.querySelector('[data-fuzzy-answer-comparison]')?.textContent).toContain('Norway')
+    expect(fuzzy.mount.querySelector('[data-world-answer-outcome="exact"]')).not.toBeNull()
+    expect(fuzzy.mount.querySelector('[data-map-surface-dock]')?.textContent).toContain('Spelling: Norway')
     expect(fuzzy.mount.querySelector('[data-fuzzy-spelling-action="practice"]')).toBeNull()
     expect(fuzzy.mount.querySelector('[data-neighbours-informational-feedback]')).toBeNull()
-    act(() => vi.advanceTimersByTime(500))
-    expect(fuzzy.mount.querySelector('[data-world-answer-feedback]')).toBeNull()
+
   })
 
   it('uses shared correction feedback for incorrect, unknown, and ambiguous answers', () => {
@@ -178,7 +177,7 @@ describe('Neighbours Quiz session', () => {
     expect(mount.querySelectorAll('[aria-label="Found neighbours"] li')).toHaveLength(0)
     expect(mount.querySelector('[data-neighbours-progress]')?.textContent).toBe('0 found')
     act(() => vi.advanceTimersByTime(1800))
-    expect(mount.querySelector('[data-world-answer-feedback]')).toBeNull()
+    expect(mount.querySelector('[data-world-answer-feedback]')?.textContent).toContain('Spain is not a neighbour.')
 
     submit(mount, 'Atlantis')
     expect(mount.querySelector('[data-world-answer-outcome="incorrect"]')).not.toBeNull()
@@ -228,24 +227,22 @@ describe('Neighbours Quiz session', () => {
 
     act(() => toolButton(mount, 'Show number').click())
     submit(mount, sweden.country)
-    expect(mount.querySelector('[data-world-answer-outcome="exact"]')).not.toBeNull()
-    expect(mount.textContent).toContain('All neighbours found.')
+    expect(mount.querySelector('[data-world-answer-outcome="incorrect"]')).not.toBeNull()
+    expect(mount.textContent).toContain('All neighbours found, with a hint or wrong guess.')
     expect(mount.textContent).toContain('1 hint used')
     expect(mount.querySelectorAll<HTMLButtonElement>('button[data-primary-action]')).toHaveLength(1)
-    expect(mount.textContent).toContain('See results →')
+    expect(mount.textContent).toContain('See results')
     expect(mount.querySelector<HTMLInputElement>('#neighbours-answer')).toBeNull()
     expect(mount.querySelector('[data-neighbours-session-tools]')).toBeNull()
-    expect(mount.querySelector('[data-neighbours-checkpoint-rail]')).not.toBeNull()
-    expect(mount.querySelector('[data-neighbours-checkpoint-rail] button')).toBeNull()
     expect(mount.querySelector<HTMLElement>('[data-testid="neighbours-map"]')?.dataset.neighbourhoodTarget).toBe('NO')
     act(() => vi.advanceTimersByTime(499))
     expect(mount.querySelector('[data-world-answer-feedback]')).not.toBeNull()
     act(() => vi.advanceTimersByTime(1))
-    expect(mount.querySelector('[data-world-answer-feedback]')).toBeNull()
+    expect(mount.querySelector('[data-world-answer-feedback]')).not.toBeNull()
     act(() => vi.advanceTimersByTime(500))
     expect(onAdvance).not.toHaveBeenCalled()
 
-    act(() => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'See results →')?.click())
+    act(() => [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'See results')?.click())
     expect(onAdvance).toHaveBeenCalledOnce()
   })
 
@@ -259,7 +256,6 @@ describe('Neighbours Quiz session', () => {
 
     expect(mount.textContent).toContain('Review this target.')
     expect(mount.querySelector('[data-neighbours-session-tools]')).toBeNull()
-    expect(mount.querySelector('[data-neighbours-checkpoint-rail]')).not.toBeNull()
     expect(mount.textContent).toContain('Poland')
     expect(mount.textContent).toContain('Named')
     expect(mount.textContent).toContain('Austria')
@@ -291,9 +287,9 @@ describe('Neighbours Quiz session', () => {
     submit(mount, 'Poland')
     expect(taskProgress()).toContain('Neighbours 1 / 9')
     expect(taskProgress()).toContain('11%')
-    expect(mount.querySelector('[data-map-surface-map] [data-world-answer-outcome="exact"]')).not.toBeNull()
+    expect(mount.querySelector('[data-map-surface-dock] [data-world-answer-outcome="exact"]')).not.toBeNull()
     act(() => vi.advanceTimersByTime(500))
-    expect(mount.querySelector('[data-world-answer-feedback]')).toBeNull()
+    expect(mount.querySelector('[data-world-answer-feedback]')?.textContent).toContain('Poland')
 
     act(() => mount.querySelector<HTMLButtonElement>('[aria-label="Collapse map"]')?.click())
     act(() => toolButton(mount, 'Reveal remaining').click())
@@ -375,7 +371,7 @@ describe('Neighbours Quiz session', () => {
     expect(mount.querySelector('[data-world-countries-task-progress] [role="progressbar"] > div')?.getAttribute('style')).toContain('width: 0%')
     expect(mount.querySelectorAll('[data-world-countries-task-progress]')).toHaveLength(1)
     expect(mount.querySelector('[data-world-countries-task-context]')).toBeNull()
-    expect(mount.textContent).not.toContain('Question 1 / 1')
+    expect(mount.textContent).toContain('Question 1 / 1')
     expect(mount.querySelector('#neighbours-answer')).not.toBeNull()
     expect(mount.querySelector('[data-map-surface-dock]')?.textContent).not.toContain('Show number')
     expect(mount.querySelector('[data-map-surface-dock]')?.textContent).not.toContain('Show map')
@@ -389,7 +385,7 @@ describe('Neighbours Quiz session', () => {
     act(() => mount.querySelector<HTMLButtonElement>('[aria-label="Collapse map"]')?.click())
     expect(mount.querySelector('[data-map-surface-companion]')).toBeNull()
     expect(mount.querySelector('[data-neighbours-session-tools]')).not.toBeNull()
-    expect(mount.querySelector('[data-neighbours-map-meta]')?.textContent).toContain('Question 1 / 1')
+    expect(mount.textContent).toContain('Question 1 / 1')
     expect(mount.textContent).toContain('Show number')
     expect(mount.textContent).toContain('Show map')
     expect(mount.textContent).toContain('Reveal remaining')

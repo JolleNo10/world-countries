@@ -103,7 +103,15 @@ scope, generated flag options, question order and the current fuzzy-matching
 setting. Active sessions use that committed configuration; retry preserves the
 relevant snapshot, while a new quiz samples again from current valid setup.
 
-Ordinary recall, Neighbours and Construct the Flag keep their separate session engines. Quiz exits
+Ordinary recall, Neighbours and Construct the Flag keep their separate session engines.
+All challenges compose the Practice-owned quiz session and results frames for
+question progress, both rails, and the score. A correct question earns one
+point. Neighbours counts a target only when all neighbours are named without
+hints or errors, using the same criterion for the score and Retry missed.
+Challenges supply their prompts, answer controls, and review details. Separate
+challenge layouts would duplicate the progress, scoring presentation and exit
+controls. Quiz keeps feedback alongside the answer controls and advances only
+on explicit continuation after a resolved question. Quiz exits
 from an active run to its local setup, and results expose Retry missed, New quiz
 and Change setup in that order when misses exist (New quiz first when none do).
 Results summarize the finite run and never present accuracy or review as
