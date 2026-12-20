@@ -26,8 +26,7 @@ const vocabulary = countries.flatMap(place =>
   }),
 )
 
-// Resolve against all places first so the scope cannot break a tie or override a valid answer.
-export function normalizeVoiceAnswer(text: string, kind: 'country' | 'capital', scope: ReadonlySet<string>): string {
+export function collapseRepeatedPlaceName(text: string): string {
   const input = compactName(text)
   if (vocabulary.some(entry => entry.key === input)) return text
 
@@ -36,6 +35,13 @@ export function normalizeVoiceAnswer(text: string, kind: 'country' | 'capital', 
     if (!key || key.length >= input.length || input.length % key.length !== 0) continue
     if (key.repeat(input.length / key.length) === input) return name
   }
+  return text
+}
+
+// Resolve against all places first so the scope cannot break a tie or override a valid answer.
+export function normalizeVoiceAnswer(text: string, kind: 'country' | 'capital', scope: ReadonlySet<string>): string {
+  const input = compactName(text)
+  if (vocabulary.some(entry => entry.key === input)) return text
 
   if (input.length < 5) return text
   const sound = soundKey(input)

@@ -1,4 +1,4 @@
-import { normalizeVoiceAnswer } from '../learning/voiceAnswerNormalization'
+import { collapseRepeatedPlaceName, normalizeVoiceAnswer } from '../learning/voiceAnswerNormalization'
 import type { WorldCountriesAnswerKind } from './WorldCountriesAnswerSemantics'
 import { useVoiceHotwords, useVoiceSession } from './VoiceAnswerSession'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -41,8 +41,9 @@ export function VoiceAnswer({ answerKind, answers, attempt, paused, onAnswer }: 
     void captureAnswer(recording.signal, audio => {
       recording.abort()
       setStatus('Transcribing')
-      void transcribe(audio, request.signal, hotwords, prompt).then(text => {
+      void transcribe(audio, request.signal, hotwords, prompt).then(transcript => {
         if (request.signal.aborted) return
+        const text = collapseRepeatedPlaceName(transcript)
         if (text) {
           const answer = normalizeVoiceAnswer(text, answerKind, names)
           setHeard(answer === text ? text : text + '\u201d \u2192 \u201c' + answer)
