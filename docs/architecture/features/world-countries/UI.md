@@ -182,4 +182,7 @@ a device-configured English speech service. Hotwords use the full activity
 scope and requested answer kind, sorted independently of question order.
 Pools below ten names expand to the represented continents, then to the
 active population if still small.
-Prompt-specific hotwords were rejected because they favor the expected answer.
+Before grading, voice input can normalize a unique close spelling or sound
+variant in this vocabulary. Exact names and aliases worldwide take precedence,
+and competing matches prevent correction. The expected answer never selects
+a correction or hotword because that would bias grading.

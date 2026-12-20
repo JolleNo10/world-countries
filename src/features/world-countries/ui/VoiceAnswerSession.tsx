@@ -1,7 +1,7 @@
 import type { Country } from '../data/countries'
 import { useCountryPopulation } from '../CountryPopulationContext'
 import type { WorldCountriesAnswerKind } from './WorldCountriesAnswerSemantics'
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
 
 const VoiceSession = createContext<[boolean, (value: boolean) => void] | null>(null)
 
@@ -24,6 +24,10 @@ export function useVoiceSession() {
 export function useVoiceHotwords(kind: WorldCountriesAnswerKind) {
   const scope = useContext(VoiceScope)
   const population = useCountryPopulation()
+  return useMemo(() => buildVoiceVocabulary(scope, population, kind), [scope, population, kind])
+}
+
+function buildVoiceVocabulary(scope: readonly Country[], population: readonly Country[], kind: WorldCountriesAnswerKind) {
   const names = new Set(scope.map(country => country[kind]))
   // Widen small pools without using the current question or the remaining answers.
   if (names.size < 10) {
@@ -35,5 +39,5 @@ export function useVoiceHotwords(kind: WorldCountriesAnswerKind) {
       for (const country of population) names.add(country[kind])
     }
   }
-  return [...names].sort().join(', ')
+  return { names, hotwords: [...names].sort().join(', ') }
 }
