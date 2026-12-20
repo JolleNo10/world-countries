@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react'
 import { useRails } from '@/app/layout/PageLayoutContext'
+import { WorldCountriesFeedbackOverlayHost } from '@/features/world-countries/ui/WorldCountriesAnswerFeedback'
 import { WorldCountriesSessionProgressBar } from '@/features/world-countries/ui/WorldCountriesActivity'
 import { WorldCountriesPanel } from '@/features/world-countries/ui/WorldCountriesPanel'
 
@@ -47,16 +48,18 @@ export function QuizSessionFrame({ challenge, scope, position, total, completed,
   useRails(rails)
 
   return (
-    <section className="mx-auto w-full space-y-4 py-4">
-      <header className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-950/75 px-4 py-3">
-        <p data-quiz-active-challenge className="text-xs font-bold uppercase tracking-wider text-violet-300">{challenge}</p>
-        <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm font-semibold tabular-nums">
-          <span className="text-zinc-200">Question {position} / {total}</span>
-          <span className="text-green-300">{correct} correct</span>
-        </div>
-        <WorldCountriesSessionProgressBar progressPercent={total > 0 ? completed / total * 100 : 0} label="Questions answered" />
-      </header>
-      {children}
-    </section>
+    <WorldCountriesFeedbackOverlayHost>
+      <section className="mx-auto w-full space-y-4 py-4">
+        <header className="space-y-2 rounded-xl border border-zinc-800 bg-zinc-950/75 px-4 py-3">
+          <p data-quiz-active-challenge className="text-xs font-bold uppercase tracking-wider text-violet-300">{challenge}</p>
+          <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm font-semibold tabular-nums">
+            <span className="text-zinc-200">Question {position} / {total}</span>
+            <span className="text-green-300">{correct} correct</span>
+          </div>
+          <WorldCountriesSessionProgressBar progressPercent={total > 0 ? completed / total * 100 : 0} label="Questions answered" />
+        </header>
+        {children}
+      </section>
+    </WorldCountriesFeedbackOverlayHost>
   )
 }

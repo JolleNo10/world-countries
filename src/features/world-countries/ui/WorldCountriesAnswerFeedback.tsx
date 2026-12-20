@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { WorldCountriesTypedAnswerResult } from './WorldCountriesTypedAnswer'
 import { SpellingPracticeControls } from './MiniSpellingPractice'
 
@@ -7,6 +8,27 @@ export type WorldCountriesAnswerFeedbackResult = Pick<WorldCountriesTypedAnswerR
 
 export const SUCCESS_FEEDBACK_DURATION_MS = 500
 export const CORRECTION_FEEDBACK_DURATION_MS = 1800
+
+const FeedbackOverlayContext = createContext<HTMLDivElement | null | undefined>(undefined)
+
+export function WorldCountriesFeedbackOverlayHost({ children }: { children: ReactNode }) {
+  const [host, setHost] = useState<HTMLDivElement | null>(null)
+
+  return (
+    <FeedbackOverlayContext.Provider value={host}>
+      <div className="relative">
+        {children}
+        <div ref={setHost} data-world-feedback-overlay className="pointer-events-none absolute inset-x-0 top-0 z-40 flex justify-center px-3" />
+      </div>
+    </FeedbackOverlayContext.Provider>
+  )
+}
+
+export function WorldCountriesFeedbackOverlay({ children }: { children: ReactNode }) {
+  const host = useContext(FeedbackOverlayContext)
+  if (host === undefined) return children
+  return host ? createPortal(children, host) : null
+}
 
 export function useWorldCountriesAnswerFeedback({
   result,
@@ -38,7 +60,6 @@ export function useWorldCountriesAnswerFeedback({
       allowIncorrectSpellingPractice={allowIncorrectSpellingPractice}
       allowFuzzySpellingPractice={allowFuzzySpellingPractice}
       onContinue={onContinue}
-      floating={Boolean(continueLabel)}
       continueLabel={continueLabel}
     />
   ), [allowFuzzySpellingPractice, allowIncorrectSpellingPractice, continueLabel, onContinue, result])
@@ -127,15 +148,16 @@ const iconClass = {
   'wrong-kind': 'border-zinc-400/25 bg-zinc-400/10 text-zinc-200',
 } as const
 
-export function WorldCountriesAnswerFeedback({ result, onContinue, allowIncorrectSpellingPractice = false, allowFuzzySpellingPractice = true, inline = false, floating, continueLabel }: {
+export function WorldCountriesAnswerFeedback({ result, onContinue, allowIncorrectSpellingPractice = false, allowFuzzySpellingPractice = true, inline: inlineRequested = false, continueLabel }: {
   result: WorldCountriesAnswerFeedbackResult
   onContinue?: () => void
   allowIncorrectSpellingPractice?: boolean
   allowFuzzySpellingPractice?: boolean
   inline?: boolean
-  floating?: boolean
   continueLabel?: string
 }) {
+  const floating = useContext(FeedbackOverlayContext) !== undefined
+  const inline = inlineRequested && !floating
   const { outcome } = result
   const [practiceOpen, setPracticeOpen] = useState(false)
   const spellingPracticeAvailable = Boolean(onContinue) && isSpellingPracticeAvailable(result, allowIncorrectSpellingPractice, allowFuzzySpellingPractice)
@@ -227,11 +249,5 @@ export function WorldCountriesAnswerFeedback({ result, onContinue, allowIncorrec
     </section>
   )
 
-  if (!floating) return panel
-
-  return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-3">
-      {panel}
-    </div>
-  )
+  return <WorldCountriesFeedbackOverlay>{panel}</WorldCountriesFeedbackOverlay>
 }

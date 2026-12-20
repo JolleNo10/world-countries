@@ -3,7 +3,7 @@ import { resolveCountryName } from '@/features/world-countries/learning/answerMa
 import { GeographyOverviewMap } from '@/features/world-countries/maps/GeographyOverviewMap'
 import { TaskDock } from '@/features/world-countries/ui/MapSurface'
 import { getWorldCountriesTaskHighlightFill } from '@/features/world-countries/ui/WorldCountriesAnswerSemantics'
-import { WorldCountriesAnswerFeedback, type WorldCountriesAnswerFeedbackResult } from '@/features/world-countries/ui/WorldCountriesAnswerFeedback'
+import { WorldCountriesAnswerFeedback, WorldCountriesFeedbackOverlay, type WorldCountriesAnswerFeedbackResult } from '@/features/world-countries/ui/WorldCountriesAnswerFeedback'
 import { WorldCountriesMapActivitySurface, type WorldCountriesActivityTask } from '@/features/world-countries/ui/WorldCountriesActivity'
 import {
   applyNeighboursGuess,
@@ -48,7 +48,7 @@ export function NeighboursQuizSession({ challengeLabel, run, session, onSessionC
     inputRef.current?.focus()
   }, [targetKey])
 
-  const answerFeedback = feedback && feedback.outcome !== 'already-found' ? feedback : null
+  const guessFeedback = feedback && feedback.outcome !== 'already-found' ? feedback : null
 
   const showNumber = useCallback(() => {
     onSessionChange(showNeighboursNumber(session))
@@ -85,7 +85,13 @@ export function NeighboursQuizSession({ challengeLabel, run, session, onSessionC
   const isCheckpoint = target.phase !== 'active'
   const completed = session.targetIndex + Number(isCheckpoint)
   const correct = session.targets.slice(0, completed).filter(isNeighboursTargetPerfect).length
-  const feedbackPanel = answerFeedback && <WorldCountriesAnswerFeedback result={answerFeedback} inline allowFuzzySpellingPractice={false} />
+  const answerFeedback: WorldCountriesAnswerFeedbackResult | null = !isCheckpoint
+    ? guessFeedback
+    : isNeighboursTargetPerfect(target)
+      ? { outcome: 'exact', canonicalAnswer: 'All neighbours found.', message: null }
+      : target.phase === 'complete'
+        ? { outcome: 'incorrect', canonicalAnswer: '', message: 'All neighbours found, with a hint or wrong guess.' }
+        : { outcome: 'revealed', canonicalAnswer: 'Review this target.', message: null }
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -132,17 +138,7 @@ export function NeighboursQuizSession({ challengeLabel, run, session, onSessionC
   const checkpointDock = (
     <TaskDock variant="checkpoint" tone={target.phase === 'complete' ? 'ready' : 'neutral'} contentSizing="contained">
       <div data-neighbours-checkpoint-content className="min-w-0 w-full max-w-full space-y-3">
-        {answerFeedback?.outcome === 'fuzzy' && <p className="text-sm text-zinc-300">{answerFeedback.message}</p>}
-        <WorldCountriesAnswerFeedback
-          result={isNeighboursTargetPerfect(target)
-            ? { outcome: 'exact', canonicalAnswer: 'All neighbours found.', message: null }
-            : target.phase === 'complete'
-              ? { outcome: 'incorrect', canonicalAnswer: '', message: 'All neighbours found, with a hint or wrong guess.' }
-              : { outcome: 'revealed', canonicalAnswer: 'Review this target.', message: null }}
-          inline
-          continueLabel={getQuizContinueLabel(session.targetIndex + 1, run.questions.length)}
-          onContinue={onAdvance}
-        />
+        {guessFeedback?.outcome === 'fuzzy' && <p className="text-sm text-zinc-300">{guessFeedback.message}</p>}
         <div>
           <p className="mt-1 text-xs text-zinc-400">{progress.foundCount} / {progress.totalCount} named · {progress.revealedCount} revealed · {target.incorrectGuesses.length} incorrect guess{target.incorrectGuesses.length === 1 ? '' : 'es'}{progress.hintUses > 0 ? ` · ${progress.hintUses} hint${progress.hintUses === 1 ? '' : 's'} used` : ''}</p>
         </div>
@@ -161,8 +157,6 @@ export function NeighboursQuizSession({ challengeLabel, run, session, onSessionC
   const answerDock = (
     <TaskDock variant="form">
       <div className="space-y-3">
-        {feedbackPanel}
-        {feedback?.outcome === 'already-found' && <p data-neighbours-informational-feedback role="status" className="text-sm font-semibold text-zinc-300">Already found{feedback.countryName ? ` ${feedback.countryName}` : ''}.</p>}
         <form onSubmit={submit} className="flex gap-2" autoComplete="off" data-np-autofill="off">
           <label className="sr-only" htmlFor="neighbours-answer">Recall answer</label>
           <input ref={inputRef} id="neighbours-answer" name="neighbours-answer" aria-describedby="world-countries-neighbours-quiz-question" value={answer} onChange={event => setAnswer(event.target.value)} autoComplete="off" data-np-autofill="off" spellCheck={false} autoCorrect="off" placeholder="Type your answer…" disabled={isCheckpoint} className="min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-base text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/30 disabled:opacity-50" />
@@ -176,6 +170,19 @@ export function NeighboursQuizSession({ challengeLabel, run, session, onSessionC
     <QuizSessionFrame challenge={challengeLabel} scope={run.scopeLabel ?? 'World'} position={session.targetIndex + 1}
       total={run.questions.length} completed={completed} correct={correct} scoringRule={NEIGHBOURS_SCORING_RULE}
       tools={sessionTools} onExit={onExit}>
+      {answerFeedback && <WorldCountriesAnswerFeedback
+        result={answerFeedback}
+        allowFuzzySpellingPractice={false}
+        continueLabel={isCheckpoint ? getQuizContinueLabel(session.targetIndex + 1, run.questions.length) : undefined}
+        onContinue={isCheckpoint ? onAdvance : undefined}
+      />}
+      {!isCheckpoint && feedback?.outcome === 'already-found' && (
+        <WorldCountriesFeedbackOverlay>
+          <p data-neighbours-informational-feedback role="status" className="rounded-xl border border-zinc-700 bg-zinc-900 px-5 py-3 text-center text-sm font-semibold text-zinc-300">
+            Already found{feedback.countryName ? ` ${feedback.countryName}` : ''}.
+          </p>
+        </WorldCountriesFeedbackOverlay>
+      )}
       <WorldCountriesMapActivitySurface
         task={task}
         map={

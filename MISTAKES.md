@@ -5,6 +5,9 @@
   feedback to the answer controls, which still put it below the requested
   area. Anchor the card to the top of the recall quiz column so it overlays
   the progress and prompt region marked in the screenshot.
+- The placement correction reached only recall because Construct the Flag
+  and Neighbours rendered their feedback independently. Put shared placement
+  in the quiz frame and check every session engine when changing quiz feedback.
 
 # Restore startup and settings boundaries
 

@@ -108,15 +108,13 @@ export function RecallQuizSession({ challengeLabel, run, session, fuzzyMatching,
   }
 
   return (
-    <div className="relative">
-      <QuizSessionFrame challenge={challengeLabel} scope={run.scopeLabel} position={questionNumber} total={totalQuestions}
-        completed={answeredCount} correct={correctCount} onExit={onExit}>
-        <h1 id="world-countries-recall-quiz-question" className="text-center text-3xl font-black text-zinc-100">{question}</h1>
-        {skill === 'flag-to-country' && <CountryFlag countryId={country.id} alt="Flag to identify" className="mx-auto h-44 w-full max-w-sm sm:h-60" />}
-        <div className="space-y-3">
-          {controls}
-        </div>
-      </QuizSessionFrame>
-    </div>
+    <QuizSessionFrame challenge={challengeLabel} scope={run.scopeLabel} position={questionNumber} total={totalQuestions}
+      completed={answeredCount} correct={correctCount} onExit={onExit}>
+      <h1 id="world-countries-recall-quiz-question" className="text-center text-3xl font-black text-zinc-100">{question}</h1>
+      {skill === 'flag-to-country' && <CountryFlag countryId={country.id} alt="Flag to identify" className="mx-auto h-44 w-full max-w-sm sm:h-60" />}
+      <div className="space-y-3">
+        {controls}
+      </div>
+    </QuizSessionFrame>
   )
 }

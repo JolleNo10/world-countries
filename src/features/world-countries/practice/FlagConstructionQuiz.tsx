@@ -94,8 +94,8 @@ export function FlagConstructionQuestion({ challengeLabel, target, scope, positi
       message: complete ? 'Completed with a miss. ' + description : null,
     }
     : draft.feedback
-  const renderFeedback = feedback && (
-    <WorldCountriesAnswerFeedback result={feedback} inline allowFuzzySpellingPractice={false}
+  const answerFeedback = feedback && (
+    <WorldCountriesAnswerFeedback result={feedback} allowFuzzySpellingPractice={false}
       continueLabel={resolved ? getQuizContinueLabel(position, total) : undefined}
       onContinue={resolved ? () => onAdvance(correct) : undefined} />
   )
@@ -106,7 +106,7 @@ export function FlagConstructionQuestion({ challengeLabel, target, scope, positi
       scoringRule="Find the outline and every colour without wrong guesses or revealing the flag to earn a correct answer."
       onExit={onExit}>
       <h1 ref={heading} tabIndex={-1} id="flag-construction-country" className="text-center text-3xl font-bold text-zinc-100">{target.name}</h1>
-      {(resolved || !draft.outlineFound || rasterState.status !== 'ready') && renderFeedback}
+      {answerFeedback}
       {resolved ? (
         <div className="space-y-4 rounded-xl border border-zinc-800 p-4 text-center">
           <CountryFlag countryId={target.id} alt={target.name + ' flag'} className="h-48 w-full" />
@@ -127,7 +127,6 @@ export function FlagConstructionQuestion({ challengeLabel, target, scope, positi
       ) : rasterState.status === 'ready' ? (
         <>
           <FlagPreview raster={rasterState.raster} colours={colours} found={found} />
-          {renderFeedback}
           <fieldset className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <legend className="mb-3 text-sm font-semibold text-zinc-200">Which colours are on the flag?</legend>
             {(Object.keys(FLAG_COLOURS) as FlagColour[]).map((colour, index) => {

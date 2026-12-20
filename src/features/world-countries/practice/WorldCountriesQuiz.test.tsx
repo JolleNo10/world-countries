@@ -220,7 +220,7 @@ describe('World Countries Quiz', () => {
     expect(load).not.toHaveBeenCalled()
 
     clickButton(mount, 'Square')
-    expect(mount.textContent).toContain('Square is not the right outline')
+    expect(mount.querySelector('[data-world-feedback-overlay]')?.textContent).toContain('Square is not the right outline')
     await act(async () => clickButton(mount, 'Rectangle'))
     expect(mount.querySelector('[role="alert"]')?.textContent).toContain('could not load')
     await act(async () => clickButton(mount, 'Retry loading'))
@@ -243,6 +243,7 @@ describe('World Countries Quiz', () => {
     clickButton(mount, 'White')
     clickButton(mount, 'Red')
     clickButton(mount, 'Blue')
+    expect(mount.querySelector('[data-world-feedback-overlay] [data-primary-action]')?.textContent).toBe('See results')
     clickButton(mount, 'See results')
     expect(mount.textContent).toContain('1 / 1 correct')
     expect(mount.textContent).not.toContain('Retry missed')
@@ -285,6 +286,7 @@ describe('World Countries Quiz', () => {
 
     act(() => typeInto(mount.querySelector<HTMLInputElement>('input')!, norway.country))
     clickButton(mount, 'Check')
+    expect(mount.querySelector('[data-world-feedback-overlay] [data-primary-action]')?.textContent).toBe('See results')
     continueQuiz(mount)
 
     expect(mount.textContent).toContain('1 / 1')
@@ -465,7 +467,7 @@ describe('World Countries Quiz', () => {
       choices().find(choice => source(choice) === getCountryFlagUrl(first.id))?.click()
     })
     expect(choices().every(choice => choice.disabled)).toBe(true)
-    expect(mount.textContent).toContain(`You selected ${selected.country}`)
+    expect(mount.querySelector('[data-world-feedback-overlay]')?.textContent).toContain(`You selected ${selected.country}`)
     expect(mount.textContent).toContain('Correct flag')
     expect(mount.querySelector('[role="progressbar"][aria-label="Questions answered"]')?.getAttribute('aria-valuenow')).toBe('25')
     expect(mount.textContent).toContain('0 correct')

@@ -131,7 +131,7 @@ describe('Neighbours Quiz session', () => {
     expect(mount.querySelector('[data-neighbours-progress]')?.textContent).toBe('2 found')
   })
 
-  it('keeps positive feedback beside the input until another guess or a new question', () => {
+  it('keeps positive feedback visible until another guess or a new question', () => {
     vi.useFakeTimers()
     const germany = countries.find(country => country.id === 'DE')!
     const run = createNeighboursQuizRun({ scopeCountries: [germany], activeCountries: countries, questionCount: 'all', fuzzyMatching: true })!
@@ -141,7 +141,7 @@ describe('Neighbours Quiz session', () => {
     expect(mount.querySelector('[data-world-answer-outcome="exact"]')).not.toBeNull()
     expect(mount.querySelector('[data-world-answer-feedback]')?.textContent).toContain('Poland')
     expect(mount.querySelector('[data-neighbours-informational-feedback]')).toBeNull()
-    expect(mount.querySelector('[data-map-surface-dock] [role="status"]')).not.toBeNull()
+    expect(mount.querySelector('[data-world-feedback-overlay] [role="status"]')).not.toBeNull()
     expect(mount.querySelector('[data-neighbours-session-tools]')).not.toBeNull()
 
     act(() => vi.advanceTimersByTime(500))
@@ -287,7 +287,7 @@ describe('Neighbours Quiz session', () => {
     submit(mount, 'Poland')
     expect(taskProgress()).toContain('Neighbours 1 / 9')
     expect(taskProgress()).toContain('11%')
-    expect(mount.querySelector('[data-map-surface-dock] [data-world-answer-outcome="exact"]')).not.toBeNull()
+    expect(mount.querySelector('[data-world-feedback-overlay] [data-world-answer-outcome="exact"]')).not.toBeNull()
     act(() => vi.advanceTimersByTime(500))
     expect(mount.querySelector('[data-world-answer-feedback]')?.textContent).toContain('Poland')
 
@@ -310,7 +310,8 @@ describe('Neighbours Quiz session', () => {
     expect(content).not.toBeNull()
     expect(content?.className).toContain('min-w-0')
     expect(content?.className).toContain('max-w-full')
-    expect(dock?.querySelectorAll('[data-primary-action]')).toHaveLength(1)
+    expect(mount.querySelectorAll('[data-primary-action]')).toHaveLength(1)
+    expect(mount.querySelector('[data-world-feedback-overlay] [data-primary-action]')?.textContent).toBe('See results')
     expect(mount.querySelector('[data-map-surface-companion]')).toBeNull()
   })
 

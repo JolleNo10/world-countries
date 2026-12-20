@@ -110,10 +110,11 @@ point. Neighbours counts a target only when all neighbours are named without
 hints or errors, using the same criterion for the score and Retry missed.
 Challenges supply their prompts, answer controls, and review details. Separate
 challenge layouts would duplicate the progress, scoring presentation and exit
-controls. Ordinary recall Quiz presents feedback in a floating card over the
-question view. Quiz advances only on explicit continuation after a resolved
-question. Quiz exits
-from an active run to its local setup, and results expose Retry missed, New quiz
+controls. The shared quiz session frame hosts feedback over the top of the
+question column. The challenge engines supply outcomes and continuation actions.
+Challenge-local feedback placement was rejected because it can diverge across
+engines. Quiz advances only on explicit continuation after a resolved question.
+Quiz exits from an active run to its local setup, and results expose Retry missed, New quiz
 and Change setup in that order when misses exist (New quiz first when none do).
 Results summarize the finite run and never present accuracy or review as
 mastery. Quiz writes no evidence, milestones, schedules, scores or history.
