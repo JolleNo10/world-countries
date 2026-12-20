@@ -1,11 +1,15 @@
-import { useVoiceSession } from './VoiceAnswerSession'
-﻿import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { WorldCountriesAnswerKind } from './WorldCountriesAnswerSemantics'
+import { useVoiceHotwords, useVoiceSession } from './VoiceAnswerSession'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { captureAnswer, transcribe } from '@/core/voiceInput'
 
-// Independent of the prompt and eligible answers.
-const hotwords = "Ouagadougou, N'Djamena, Antananarivo, Naypyidaw, Yamoussoukro, Chișinău, Reykjavík, Ljubljana, Sri Jayawardenepura Kotte"
-
-export function VoiceAnswer({ attempt, paused, onAnswer }: { attempt: unknown; paused: boolean; onAnswer: (text: string) => void }) {
+export function VoiceAnswer({ answerKind, attempt, paused, onAnswer }: {
+  answerKind: WorldCountriesAnswerKind
+  attempt: unknown
+  paused: boolean
+  onAnswer: (text: string) => void
+}) {
+  const hotwords = useVoiceHotwords(answerKind)
   const [enabled, setEnabled] = useVoiceSession()
   const [status, setStatus] = useState('')
   const [heard, setHeard] = useState('')
@@ -42,6 +46,6 @@ export function VoiceAnswer({ attempt, paused, onAnswer }: { attempt: unknown; p
       }).catch(failed)
     }).catch(failed)
     return () => { recording.abort(); request.abort() }
-  }, [attempt, paused, enabled, covered, cycle, setEnabled])
+  }, [attempt, paused, enabled, covered, cycle, setEnabled, hotwords])
   return <div className="text-sm"><button type="button" aria-pressed={enabled} onClick={() => { setStatus(''); setEnabled(!enabled) }}>Voice answers {enabled ? 'on' : 'off'}</button> <span role="status">{enabled && (paused || covered) ? 'Paused' : status}{heard && ' · Heard “' + heard + '”'}</span></div>
 }

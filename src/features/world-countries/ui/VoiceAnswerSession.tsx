@@ -1,10 +1,19 @@
-﻿import { createContext, useContext, useState, type ReactNode } from 'react'
+import type { Country } from '../data/countries'
+import { useCountryPopulation } from '../CountryPopulationContext'
+import type { WorldCountriesAnswerKind } from './WorldCountriesAnswerSemantics'
+import { createContext, useContext, useState, type ReactNode } from 'react'
 
 const VoiceSession = createContext<[boolean, (value: boolean) => void] | null>(null)
 
-export function VoiceAnswerSession({ children }: { children: ReactNode }) {
+const VoiceScope = createContext<readonly Country[]>([])
+
+export function VoiceAnswerSession({ children, scope }: { children: ReactNode; scope: readonly Country[] }) {
   const state = useState(false)
-  return <VoiceSession.Provider value={state}>{children}</VoiceSession.Provider>
+  return (
+    <VoiceSession.Provider value={state}>
+      <VoiceScope.Provider value={scope}>{children}</VoiceScope.Provider>
+    </VoiceSession.Provider>
+  )
 }
 
 export function useVoiceSession() {
@@ -12,3 +21,19 @@ export function useVoiceSession() {
   return useContext(VoiceSession) ?? local
 }
 
+export function useVoiceHotwords(kind: WorldCountriesAnswerKind) {
+  const scope = useContext(VoiceScope)
+  const population = useCountryPopulation()
+  const names = new Set(scope.map(country => country[kind]))
+  // Widen small pools without using the current question or the remaining answers.
+  if (names.size < 10) {
+    const continents = new Set(scope.map(country => country.continent))
+    for (const country of population) {
+      if (continents.has(country.continent)) names.add(country[kind])
+    }
+    if (names.size < 10) {
+      for (const country of population) names.add(country[kind])
+    }
+  }
+  return [...names].sort().join(', ')
+}

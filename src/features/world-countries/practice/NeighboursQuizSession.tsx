@@ -172,7 +172,7 @@ export function NeighboursQuizSession({ challengeLabel, run, session, onSessionC
           <input ref={inputRef} id="neighbours-answer" name="neighbours-answer" aria-describedby="world-countries-neighbours-quiz-question" value={answer} onChange={event => setAnswer(event.target.value)} autoComplete="off" data-np-autofill="off" spellCheck={false} autoCorrect="off" placeholder="Type your answer…" disabled={isCheckpoint} className="min-w-0 flex-1 rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-base text-zinc-100 outline-none placeholder:text-zinc-600 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/30 disabled:opacity-50" />
           <button type="submit" disabled={!answer.trim() || isCheckpoint} className="rounded-xl bg-cyan-600 px-4 py-3 text-sm font-semibold text-white hover:bg-cyan-500 disabled:cursor-not-allowed disabled:opacity-40">Check</button>
         </form>
-        <VoiceAnswer attempt={session} paused={isCheckpoint} onAnswer={value => submit(value, true)} />
+        <VoiceAnswer answerKind="country" attempt={session} paused={isCheckpoint} onAnswer={value => submit(value, true)} />
       </div>
     </TaskDock>
   )

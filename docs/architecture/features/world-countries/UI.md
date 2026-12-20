@@ -178,5 +178,8 @@ Country/Capital mnemonic assistance so it cannot disclose the expected answer.
 Typed geography sessions own a transient voice toggle across prompt changes.
 The answer control captures one utterance at a time and submits the transcript
 through its workflow evaluator with fuzzy credit disabled. Transcription uses
-a device-configured English speech service and a fixed geography vocabulary.
+a device-configured English speech service. Hotwords use the full activity
+scope and requested answer kind, sorted independently of question order.
+Pools below ten names expand to the represented continents, then to the
+active population if still small.
 Prompt-specific hotwords were rejected because they favor the expected answer.

@@ -438,12 +438,12 @@ export function WorldCountriesToday({
       recordCompletion: purpose === 'curriculum',
       recordFinalRecallEvidence: true,
     }
-    if (track === 'flags') return <VoiceAnswerSession key={activity.launchId}><FlagLearningFlow key={activity.launchId} {...flowProps} completionHandoff={completionHandoff} /></VoiceAnswerSession>
+    if (track === 'flags') return <VoiceAnswerSession scope={countryEntries} key={activity.launchId}><FlagLearningFlow key={activity.launchId} {...flowProps} completionHandoff={completionHandoff} /></VoiceAnswerSession>
 
     const learningState = learningStates.find(state => state.subregionId === subregionId)
     const countriesEstablished = isWorldCountriesCountryLayerEstablished(countryEntries, subregionId, learningState, recallProgress ?? new Map())
     const LearningFlow = track === 'countries' ? CountryLearningFlow : CapitalLearningFlow
-    return <VoiceAnswerSession key={activity.launchId}><LearningFlow
+    return <VoiceAnswerSession scope={countryEntries} key={activity.launchId}><LearningFlow
       key={activity.launchId}
       {...flowProps}
       countriesEstablished={countriesEstablished}
@@ -457,7 +457,7 @@ export function WorldCountriesToday({
   }
 
   if (activity.kind === 'review') {
-    return <VoiceAnswerSession><TodayReviewSession
+    return <VoiceAnswerSession scope={scopedCountries}><TodayReviewSession
       candidates={activity.candidates}
       activeCountries={scopedCountries}
       fuzzyMatching={settings.worldCountriesFuzzyAnswerMatching}

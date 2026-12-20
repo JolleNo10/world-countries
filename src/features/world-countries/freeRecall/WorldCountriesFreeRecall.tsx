@@ -173,7 +173,7 @@ export function WorldCountriesFreeRecall({ answerMode: _answerMode, onExit, retu
 
   return (
     <>
-      <VoiceAnswerSession><FreeRecallSessionView run={run} onSessionChange={session => setActiveRun(current => current?.identity === identity ? { ...current, run: { ...current.run, session } } : current)} onSessionComplete={session => completeSession(identity, session)} onBackToSetup={() => changeSetup(identity)} /></VoiceAnswerSession>
+      <VoiceAnswerSession scope={run.scopeCountries}><FreeRecallSessionView run={run} onSessionChange={session => setActiveRun(current => current?.identity === identity ? { ...current, run: { ...current.run, session } } : current)} onSessionComplete={session => completeSession(identity, session)} onBackToSetup={() => changeSetup(identity)} /></VoiceAnswerSession>
     </>
   )
 }
