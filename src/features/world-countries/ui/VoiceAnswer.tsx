@@ -4,13 +4,14 @@ import { useVoiceHotwords, useVoiceSession } from './VoiceAnswerSession'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { captureAnswer, transcribe } from '@/core/voiceInput'
 
-export function VoiceAnswer({ answerKind, attempt, paused, onAnswer }: {
+export function VoiceAnswer({ answerKind, answers, attempt, paused, onAnswer }: {
   answerKind: WorldCountriesAnswerKind
+  answers: readonly string[]
   attempt: unknown
   paused: boolean
   onAnswer: (text: string) => void
 }) {
-  const { names, hotwords } = useVoiceHotwords(answerKind)
+  const { names, hotwords, prompt } = useVoiceHotwords(answerKind, answers)
   const [enabled, setEnabled] = useVoiceSession()
   const [status, setStatus] = useState('')
   const [heard, setHeard] = useState('')
@@ -40,7 +41,7 @@ export function VoiceAnswer({ answerKind, attempt, paused, onAnswer }: {
     void captureAnswer(recording.signal, audio => {
       recording.abort()
       setStatus('Transcribing')
-      void transcribe(audio, request.signal, hotwords).then(text => {
+      void transcribe(audio, request.signal, hotwords, prompt).then(text => {
         if (request.signal.aborted) return
         if (text) {
           const answer = normalizeVoiceAnswer(text, answerKind, names)
@@ -51,6 +52,6 @@ export function VoiceAnswer({ answerKind, attempt, paused, onAnswer }: {
       }).catch(failed)
     }).catch(failed)
     return () => { recording.abort(); request.abort() }
-  }, [attempt, paused, enabled, covered, cycle, setEnabled, hotwords, answerKind, names])
+  }, [attempt, paused, enabled, covered, cycle, setEnabled, prompt, hotwords, answerKind, names])
   return <div className="text-sm"><button type="button" aria-pressed={enabled} onClick={() => { setStatus(''); setEnabled(!enabled) }}>Voice answers {enabled ? 'on' : 'off'}</button> <span role="status">{enabled && (paused || covered) ? 'Paused' : status}{heard && ' · Heard “' + heard + '”'}</span></div>
 }

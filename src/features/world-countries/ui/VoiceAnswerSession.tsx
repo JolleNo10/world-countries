@@ -21,10 +21,21 @@ export function useVoiceSession() {
   return useContext(VoiceSession) ?? local
 }
 
-export function useVoiceHotwords(kind: WorldCountriesAnswerKind) {
+export function useVoiceHotwords(kind: WorldCountriesAnswerKind, answers: readonly string[]) {
   const scope = useContext(VoiceScope)
   const population = useCountryPopulation()
-  return useMemo(() => buildVoiceVocabulary(scope, population, kind), [scope, population, kind])
+  const names = useMemo(() => buildVoiceVocabulary(scope, population, kind), [scope, population, kind])
+  const priority = new Set(answers)
+  const targets = population.filter(country => priority.has(country[kind]))
+  const places = targets.length ? targets : scope
+  const [first] = places
+  let region = 'the world'
+  if (first && places.every(place => place.subregionId === first.subregionId)) region = first.subregion
+  else if (first && places.every(place => place.continent === first.continent)) region = first.continent
+
+  const category = kind === 'capital' ? 'Capital cities' : 'Countries'
+  const hotwords = [...new Set([...priority, ...[...names].sort()])].join(', ')
+  return { names, hotwords, prompt: category + ' of ' + region + ':' }
 }
 
 function buildVoiceVocabulary(scope: readonly Country[], population: readonly Country[], kind: WorldCountriesAnswerKind) {
@@ -39,5 +50,5 @@ function buildVoiceVocabulary(scope: readonly Country[], population: readonly Co
       for (const country of population) names.add(country[kind])
     }
   }
-  return { names, hotwords: [...names].sort().join(', ') }
+  return names
 }

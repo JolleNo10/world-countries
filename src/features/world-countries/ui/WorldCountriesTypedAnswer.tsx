@@ -179,7 +179,7 @@ export function WorldCountriesTypedAnswer({
       compact
       accent={answerAccent.typingInput}
     />
-    <VoiceAnswer answerKind={answerKind} attempt={promptKey} paused={Boolean(activeResult || wrongKindResult)} onAnswer={value => submit(value, true)} />
+    <VoiceAnswer answerKind={answerKind} answers={[correctAnswer]} attempt={promptKey} paused={Boolean(activeResult || wrongKindResult)} onAnswer={value => submit(value, true)} />
     </>
   )
   const handleFeedbackContinue = useCallback(() => {

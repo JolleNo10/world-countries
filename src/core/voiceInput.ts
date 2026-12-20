@@ -14,13 +14,15 @@ export function saveVoiceSetting(key: keyof typeof voiceDefaults, value: string)
 }
 
 
-export async function transcribe(audio: Blob, signal: AbortSignal, hotwords: string) {
+export async function transcribe(audio: Blob, signal: AbortSignal, hotwords: string, prompt?: string) {
   const body = new FormData()
   body.append('file', audio, 'answer.wav')
   body.append('model', voiceSetting('model'))
   body.append('language', 'en')
+  body.append('temperature', '0.1')
   body.append('response_format', 'json')
   body.append('hotwords', hotwords)
+  if (prompt) body.append('prompt', prompt)
   body.append('vad_filter', 'true')
   const endpoint = voiceSetting('server').replace(/\/+$/, '') + '/audio/transcriptions'
   let response: Response

@@ -179,10 +179,13 @@ Typed geography sessions own a transient voice toggle across prompt changes.
 The answer control captures one utterance at a time and submits the transcript
 through its workflow evaluator with fuzzy credit disabled. Transcription uses
 a device-configured English speech service. Hotwords use the full activity
-scope and requested answer kind, sorted independently of question order.
+scope and requested answer kind. Expected answers come first, followed by
+the other names alphabetically. The prompt describes the answer kind and
+the narrowest shared geography of the valid answers (subregion, continent
+or world). This gives recognition context even in a mixed quiz.
 Pools below ten names expand to the represented continents, then to the
 active population if still small.
 Before grading, voice input can normalize a unique close spelling or sound
 variant in this vocabulary. Exact names and aliases worldwide take precedence,
-and competing matches prevent correction. The expected answer never selects
-a correction or hotword because that would bias grading.
+and competing matches prevent correction. Correction uses the full vocabulary
+independently of hotword order to avoid favoring the expected answer.
