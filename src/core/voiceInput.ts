@@ -19,10 +19,21 @@ export async function transcribe(audio: Blob, signal: AbortSignal, hotwords: str
   body.append('file', audio, 'answer.wav')
   body.append('model', voiceSetting('model'))
   body.append('language', 'en')
+  body.append('response_format', 'json')
   body.append('hotwords', hotwords)
   body.append('vad_filter', 'true')
-  const response = await fetch(voiceSetting('server').replace(/\/+$/, '') + '/audio/transcriptions', { method: 'POST', body, signal })
-  if (!response.ok) throw new Error('Transcription failed (HTTP ' + response.status + ')')
+  const endpoint = voiceSetting('server').replace(/\/+$/, '') + '/audio/transcriptions'
+  let response: Response
+  try {
+    response = await fetch(endpoint, { method: 'POST', body, signal })
+  } catch (error) {
+    if (signal.aborted) throw error
+    throw new Error('Could not reach ' + endpoint + '. Check that the server is running and allows browser requests from ' + window.location.origin + '. ' + (error instanceof Error ? error.message : ''))
+  }
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '')
+    throw new Error('Transcription server returned HTTP ' + response.status + (detail ? ': ' + detail.slice(0, 240) : ''))
+  }
   const { text } = await response.json()
   if (typeof text !== 'string') throw new Error('Missing transcription')
   return text.trim().replace(/^[\s.,!?]+|[\s.,!?]+$/g, '')
