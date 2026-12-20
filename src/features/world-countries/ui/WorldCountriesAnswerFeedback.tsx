@@ -8,18 +8,22 @@ export type WorldCountriesAnswerFeedbackResult = Pick<WorldCountriesTypedAnswerR
 export const SUCCESS_FEEDBACK_DURATION_MS = 500
 export const CORRECTION_FEEDBACK_DURATION_MS = 1800
 
+type FloatingFeedbackPlacement = 'below' | 'center'
+
 export function useWorldCountriesAnswerFeedback({
   result,
   onContinue,
   allowIncorrectSpellingPractice = false,
   allowFuzzySpellingPractice = true,
   continueLabel,
+  floating,
 }: {
   result: WorldCountriesAnswerFeedbackResult | null
   onContinue: () => void
   allowIncorrectSpellingPractice?: boolean
   allowFuzzySpellingPractice?: boolean
   continueLabel?: string
+  floating?: FloatingFeedbackPlacement
 }): {
   feedbackOverlay: ReactNode | null
   feedbackActive: boolean
@@ -38,10 +42,10 @@ export function useWorldCountriesAnswerFeedback({
       allowIncorrectSpellingPractice={allowIncorrectSpellingPractice}
       allowFuzzySpellingPractice={allowFuzzySpellingPractice}
       onContinue={onContinue}
-      floating={Boolean(continueLabel)}
+      floating={floating}
       continueLabel={continueLabel}
     />
-  ), [allowFuzzySpellingPractice, allowIncorrectSpellingPractice, continueLabel, onContinue, result])
+  ), [allowFuzzySpellingPractice, allowIncorrectSpellingPractice, continueLabel, floating, onContinue, result])
 
   return { feedbackOverlay, feedbackActive: result !== null }
 }
@@ -127,13 +131,13 @@ const iconClass = {
   'wrong-kind': 'border-zinc-400/25 bg-zinc-400/10 text-zinc-200',
 } as const
 
-export function WorldCountriesAnswerFeedback({ result, onContinue, allowIncorrectSpellingPractice = false, allowFuzzySpellingPractice = true, inline = false, floating = false, continueLabel }: {
+export function WorldCountriesAnswerFeedback({ result, onContinue, allowIncorrectSpellingPractice = false, allowFuzzySpellingPractice = true, inline = false, floating, continueLabel }: {
   result: WorldCountriesAnswerFeedbackResult
   onContinue?: () => void
   allowIncorrectSpellingPractice?: boolean
   allowFuzzySpellingPractice?: boolean
   inline?: boolean
-  floating?: boolean
+  floating?: FloatingFeedbackPlacement
   continueLabel?: string
 }) {
   const { outcome } = result
@@ -229,8 +233,9 @@ export function WorldCountriesAnswerFeedback({ result, onContinue, allowIncorrec
 
   if (!floating) return panel
 
+  const placement = floating === 'below' ? 'inset-x-0 top-full mt-2' : 'inset-0 items-center'
   return (
-    <div className="pointer-events-none fixed inset-0 z-40 flex items-end justify-center px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:pb-6">
+    <div className={`pointer-events-none absolute z-20 flex justify-center px-3 ${placement}`}>
       {panel}
     </div>
   )

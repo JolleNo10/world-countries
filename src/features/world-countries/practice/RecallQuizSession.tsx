@@ -95,12 +95,14 @@ export function RecallQuizSession({ challengeLabel, run, session, fuzzyMatching,
       >
         {typed => (
           <>
-            {typed.input}
+            <div className="relative">
+              {typed.input}
+              {typed.feedbackOverlay}
+            </div>
             {(!typed.feedbackActive || typed.outcome === 'wrong-kind') && <button type="button" disabled={!typed.isAnswerable} onClick={() => {
               if (!typed.reveal()) return
               onAnswer({ countryId: country.id, skill, outcome: 'revealed' })
             }} className={revealButtonClass}>Don&apos;t know</button>}
-            {typed.feedbackOverlay}
           </>
         )}
       </WorldCountriesTypedAnswer>

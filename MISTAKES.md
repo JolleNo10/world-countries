@@ -1,3 +1,9 @@
+# Quiz answer feedback
+
+- Fixing the feedback card to the viewport bottom separated it from the
+  question and answer, especially on tall screens. Anchor feedback to the
+  active answer controls so it stays nearby without shifting the layout.
+
 # Restore startup and settings boundaries
 
 - Adding a feature runtime import to the low-level settings module pulled the

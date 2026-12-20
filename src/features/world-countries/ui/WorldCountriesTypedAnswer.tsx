@@ -158,10 +158,11 @@ export function WorldCountriesTypedAnswer({
 
   const isPositive = activeResult?.outcome === 'exact' || activeResult?.outcome === 'fuzzy'
   const answerAccent = getWorldCountriesAnswerAccent(answerKind)
+  const floating = continueLabel ? 'below' : undefined
   const neutralFeedbackOverlay = wrongKindResult ? (
     <WorldCountriesAnswerFeedback
       result={wrongKindResult}
-      floating={Boolean(continueLabel)}
+      floating={floating}
       onContinue={() => setWrongKindResult(current => current === wrongKindResult ? null : current)}
     />
   ) : null
@@ -189,6 +190,7 @@ export function WorldCountriesTypedAnswer({
     result: activeResult,
     allowIncorrectSpellingPractice,
     continueLabel,
+    floating,
     onContinue: handleFeedbackContinue,
   })
   const visibleFeedbackOverlay = feedbackOverlay ?? neutralFeedbackOverlay
