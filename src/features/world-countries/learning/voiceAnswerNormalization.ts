@@ -21,7 +21,7 @@ const vocabulary = countries.flatMap(place =>
     const aliases = kind === 'country' ? place.countryAliases : place.capitalAliases
     return [place[kind], ...(aliases ?? [])].map(name => {
       const key = compactName(name)
-      return { kind, canonical: place[kind], key, sound: soundKey(key) }
+      return { name, kind, canonical: place[kind], key, sound: soundKey(key) }
     })
   }),
 )
@@ -29,8 +29,15 @@ const vocabulary = countries.flatMap(place =>
 // Resolve against all places first so the scope cannot break a tie or override a valid answer.
 export function normalizeVoiceAnswer(text: string, kind: 'country' | 'capital', scope: ReadonlySet<string>): string {
   const input = compactName(text)
-  if (input.length < 5 || vocabulary.some(entry => entry.key === input)) return text
+  if (vocabulary.some(entry => entry.key === input)) return text
 
+  // Only collapse repetitions of a complete known name or alias.
+  for (const { key, name } of vocabulary) {
+    if (!key || key.length >= input.length || input.length % key.length !== 0) continue
+    if (key.repeat(input.length / key.length) === input) return name
+  }
+
+  if (input.length < 5) return text
   const sound = soundKey(input)
   const matches = new Set<string>()
   for (const entry of vocabulary) {
