@@ -167,7 +167,6 @@ export function WorldCountriesTypedAnswer({
     />
   ) : null
   const input = (
-    <>
     <TypingInput
       resetKey={`${promptKey}-${attemptResetKey}`}
       onAnswer={submit}
@@ -178,9 +177,8 @@ export function WorldCountriesTypedAnswer({
       showCorrectAnswer={false}
       compact
       accent={answerAccent.typingInput}
+      endAction={<VoiceAnswer answerKind={answerKind} answers={[correctAnswer]} attempt={promptKey} paused={Boolean(activeResult || wrongKindResult)} onAnswer={value => submit(value, true)} />}
     />
-    <VoiceAnswer answerKind={answerKind} answers={[correctAnswer]} attempt={promptKey} paused={Boolean(activeResult || wrongKindResult)} onAnswer={value => submit(value, true)} />
-    </>
   )
   const handleFeedbackContinue = useCallback(() => {
     if (activeResult?.outcome === 'incorrect' && retryOnIncorrect) {

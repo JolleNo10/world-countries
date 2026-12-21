@@ -1,4 +1,4 @@
-import { useRef, useEffect, useState, type FormEvent } from 'react'
+import { useRef, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 interface Props {
   onAnswer: (value: string) => void
   answeredCorrect: boolean | null
@@ -7,6 +7,7 @@ interface Props {
   ariaDescribedBy?: string
   resetKey?: string | number
   showCorrectAnswer?: boolean
+  endAction?: ReactNode
   compact?: boolean
   accent?: {
     borderClassName: string
@@ -15,7 +16,7 @@ interface Props {
   }
 }
 
-export function TypingInput({ onAnswer, answeredCorrect, correctAnswer, ariaLabel = 'Recall answer', ariaDescribedBy, resetKey, showCorrectAnswer = true, compact = false, accent }: Props) {
+export function TypingInput({ onAnswer, answeredCorrect, correctAnswer, ariaLabel = 'Recall answer', ariaDescribedBy, resetKey, showCorrectAnswer = true, compact = false, endAction, accent }: Props) {
   const [value, setValue] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
   const submittedRef = useRef(false)
@@ -73,12 +74,17 @@ export function TypingInput({ onAnswer, answeredCorrect, correctAnswer, ariaLabe
           aria-label={ariaLabel}
           aria-describedby={ariaDescribedBy}
           disabled={answeredCorrect !== null}
-          className={`${compact ? 'flex-1 bg-zinc-800/95 px-4 py-3 text-base' : 'flex-1 bg-zinc-800 px-5 py-4 text-xl'} outline-none font-medium placeholder-zinc-600
+          className={`${compact ? 'flex-1 bg-zinc-800/95 px-4 py-3 text-base' : 'flex-1 bg-zinc-800 px-5 py-4 text-xl'} min-w-0 outline-none font-medium placeholder-zinc-600
             ${answeredCorrect === true ? 'text-green-300' : ''}
             ${answeredCorrect === false ? 'animate-shake text-red-300' : ''}
             ${answeredCorrect === null ? 'text-zinc-100' : ''}
           `}
         />
+        {endAction && (
+          <div className={compact ? 'flex items-center bg-zinc-800/95 pr-1' : 'flex items-center bg-zinc-800 pr-1'}>
+            {endAction}
+          </div>
+        )}
         {answeredCorrect === null && (
           <button
             type="submit"

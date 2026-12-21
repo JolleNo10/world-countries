@@ -35,7 +35,7 @@ export function VoiceAnswer({ answerKind, answers, attempt, paused, onAnswer }: 
       if (request.signal.aborted) return
       setEnabled(false)
       console.error('Voice input failed', error)
-      setStatus('Voice input unavailable. Try again.')
+      setStatus('Voice input unavailable')
     }
     setStatus('Listening')
     void captureAnswer(recording.signal, audio => {
@@ -56,7 +56,7 @@ export function VoiceAnswer({ answerKind, answers, attempt, paused, onAnswer }: 
   }, [attempt, paused, enabled, covered, cycle, setEnabled, prompt, hotwords, answerKind, names])
   const state = !enabled ? 'Off' : paused || covered ? 'Paused' : status
   return (
-    <div className="flex items-center gap-2 text-sm">
+    <div className="flex shrink-0 items-center text-xs">
       <button
         type="button"
         aria-label="Voice answers"
@@ -81,7 +81,7 @@ export function VoiceAnswer({ answerKind, answers, attempt, paused, onAnswer }: 
           )}
         </svg>
       </button>
-      <span role="status" className={!enabled && status ? 'text-amber-300' : 'sr-only'}>
+      <span role="status" className={!enabled && status ? 'max-w-20 leading-tight text-amber-300' : 'sr-only'}>
         {enabled ? state : status}
       </span>
     </div>
