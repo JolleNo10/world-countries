@@ -95,7 +95,7 @@ export function FlagConstructionQuestion({ challengeLabel, target, scope, positi
     })
   }
 
-  const description = FLAG_OUTLINES[outline] + ' · ' + colours.map(colour => FLAG_COLOURS[colour].label).join(', ')
+  const description = FLAG_OUTLINES[outline] + ' · ' + answerColours.map(colour => FLAG_COLOURS[colour].label).join(', ')
   const feedback: WorldCountriesAnswerFeedbackResult | null = resolved
     ? {
       outcome: correct ? 'exact' : complete ? 'incorrect' : 'revealed',
