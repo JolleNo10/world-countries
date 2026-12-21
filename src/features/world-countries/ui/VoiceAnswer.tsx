@@ -14,7 +14,6 @@ export function VoiceAnswer({ answerKind, answers, attempt, paused, onAnswer }: 
   const { names, hotwords, prompt } = useVoiceHotwords(answerKind, answers)
   const [enabled, setEnabled] = useVoiceSession()
   const [status, setStatus] = useState('')
-  const [heard, setHeard] = useState('')
   const [cycle, setCycle] = useState(0)
   const [covered, setCovered] = useState(false)
   const submit = useRef(onAnswer)
@@ -35,7 +34,8 @@ export function VoiceAnswer({ answerKind, answers, attempt, paused, onAnswer }: 
     const failed = (error: unknown) => {
       if (request.signal.aborted) return
       setEnabled(false)
-      setStatus(error instanceof Error ? error.message : 'Voice input unavailable')
+      console.error('Voice input failed', error)
+      setStatus('Voice input unavailable. Try again.')
     }
     setStatus('Listening')
     void captureAnswer(recording.signal, audio => {
@@ -46,7 +46,7 @@ export function VoiceAnswer({ answerKind, answers, attempt, paused, onAnswer }: 
         const text = collapseRepeatedPlaceName(transcript)
         if (text) {
           const answer = normalizeVoiceAnswer(text, answerKind, names)
-          setHeard(answer === text ? text : text + '\u201d \u2192 \u201c' + answer)
+          console.debug('Voice answer', { transcript, answer })
           submit.current(answer)
         }
         setCycle(value => value + 1)
@@ -54,5 +54,36 @@ export function VoiceAnswer({ answerKind, answers, attempt, paused, onAnswer }: 
     }).catch(failed)
     return () => { recording.abort(); request.abort() }
   }, [attempt, paused, enabled, covered, cycle, setEnabled, prompt, hotwords, answerKind, names])
-  return <div className="text-sm"><button type="button" aria-pressed={enabled} onClick={() => { setStatus(''); setEnabled(!enabled) }}>Voice answers {enabled ? 'on' : 'off'}</button> <span role="status">{enabled && (paused || covered) ? 'Paused' : status}{heard && ' · Heard “' + heard + '”'}</span></div>
+  const state = !enabled ? 'Off' : paused || covered ? 'Paused' : status
+  return (
+    <div className="flex items-center gap-2 text-sm">
+      <button
+        type="button"
+        aria-label="Voice answers"
+        aria-pressed={enabled}
+        title={`Voice answers: ${state}`}
+        onClick={() => { setStatus(''); setEnabled(!enabled) }}
+        className={`inline-flex size-10 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-cyan-400 ${
+          enabled && state !== 'Paused'
+            ? 'bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25'
+            : 'text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100'
+        }`}
+      >
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+          strokeLinecap="round" strokeLinejoin="round"
+          className={`size-5 ${state === 'Listening' ? 'motion-safe:animate-pulse' : state === 'Transcribing' ? 'motion-safe:animate-spin' : ''}`}>
+          {state === 'Transcribing' ? <path d="M21 12a9 9 0 1 1-9-9" /> : (
+            <>
+              <rect x="9" y="2" width="6" height="13" rx="3" />
+              <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3" />
+              {!enabled && <path d="M3 3l18 18" />}
+            </>
+          )}
+        </svg>
+      </button>
+      <span role="status" className={!enabled && status ? 'text-amber-300' : 'sr-only'}>
+        {enabled ? state : status}
+      </span>
+    </div>
+  )
 }
