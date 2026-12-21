@@ -99,6 +99,8 @@ describe('DrillSession map presentation', () => {
     const railMount = document.createElement('div')
     document.body.append(mount, railMount)
 
+    const onExit = vi.fn()
+
     await act(async () => {
       root = createRoot(mount)
       root.render(createElement(DrillSession, {
@@ -109,7 +111,7 @@ describe('DrillSession map presentation', () => {
         entries: [norway, sweden],
         onAnswer: vi.fn(),
         onContinueStep: vi.fn(),
-        onExit: vi.fn(),
+        onExit,
       }))
     })
 
@@ -123,6 +125,11 @@ describe('DrillSession map presentation', () => {
       mount.querySelector<HTMLButtonElement>('[aria-label="Expand map"]')?.click()
       await Promise.resolve()
     })
+
+    const exitButton = [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Exit Drill'))
+    expect(exitButton?.textContent).toContain('Exit Drill')
+    act(() => exitButton?.click())
+    expect(onExit).toHaveBeenCalledOnce()
 
     const taskPrompt = mount.querySelector('[data-world-countries-task]')
     const progressCard = mount.querySelector('[data-world-countries-task-progress]')
