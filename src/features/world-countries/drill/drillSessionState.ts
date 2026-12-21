@@ -1,4 +1,5 @@
 import type { CountryId } from '@/features/world-countries/data/countries'
+import { shuffleItems } from '@/core/shuffleItems'
 import type { AttemptEvidenceKind } from '@/core/learning'
 import type { RecallSkill } from '@/features/world-countries/learning/recallTargets'
 import {
@@ -31,6 +32,7 @@ export interface DrillSessionConfig {
   skills?: readonly RecallSkill[]
   /** Optional pre-ranked order supplied by the Drill workflow. */
   countryOrder?: readonly CountryId[]
+  randomizeSteps?: boolean
 }
 
 export interface DrillSessionState extends RecallSessionState {
@@ -54,6 +56,13 @@ export function createDrillSession(config: DrillSessionConfig): DrillSessionStat
       countryIds: config.countryIds,
       skills: config.skills ?? getSkillsForDrillMode(config.mode),
       countryOrder: config.countryOrder,
+      ...(config.randomizeSteps ? {
+        stepOrder: shuffleItems(
+          (config.countryOrder ?? config.countryIds).flatMap(countryId =>
+            (config.skills ?? getSkillsForDrillMode(config.mode)).map(skill => ({ countryId, skill })),
+          ),
+        ),
+      } : {}),
     }),
   }
 }

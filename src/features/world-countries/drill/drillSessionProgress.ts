@@ -17,7 +17,7 @@ export function deriveDrillSessionProgress(state: DrillSessionState): DrillSessi
   const totalSteps = getDrillSessionTotalSteps(state)
   const totalCountries = state.countryOrder.length
   const skillsPerCountry = getDrillSessionSkills(state).length
-  const currentCompletedSteps = state.countryIndex * skillsPerCountry + state.stepIndex
+  const currentCompletedSteps = state.stepCursor ?? state.countryIndex * skillsPerCountry + state.stepIndex
   const completedSteps = state.phase === 'complete'
     ? totalSteps
     : Math.min(Math.max(0, currentCompletedSteps), totalSteps)

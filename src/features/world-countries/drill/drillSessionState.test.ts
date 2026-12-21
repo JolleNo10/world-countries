@@ -28,6 +28,22 @@ describe('World Countries Drill session', () => {
     expect(getCurrentDrillStep(submitDrillStep(state, false).state)).toEqual({ countryId: 'NO', skill: 'country-to-capital' })
   })
 
+  it('randomizes every selected Country and skill as an independent step', () => {
+    let state = createDrillSession({ mode: 'countries-capitals-flags', countryIds: ['NO', 'SE', 'DK'], randomizeSteps: true })
+    const seen: string[] = []
+    while (state.phase === 'active') {
+      const step = getCurrentDrillStep(state)
+      expect(step).not.toBeNull()
+      seen.push(step!.countryId + ':' + step!.skill)
+      state = submitDrillStep(state, true).state
+    }
+    expect(seen).toHaveLength(9)
+    expect(new Set(seen).size).toBe(9)
+    expect(seen).toContain('NO:location-to-country')
+    expect(seen).toContain('SE:country-to-capital')
+    expect(seen).toContain('DK:flag-to-country')
+  })
+
   it('completes a single-skill Country run after one atomic attempt per Country', () => {
     let state = createDrillSession({ mode: 'countries', countryIds: ['NO'] })
     const result = submitDrillStep(state, false)

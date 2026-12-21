@@ -204,6 +204,7 @@ export function WorldCountriesDrill({ answerMode, onExit, returnLabel = 'Back to
           ...(launch.skills ? { skills: launch.skills } : {}),
           countryIds: launch.countryIds,
           countryOrder: launch.countryOrder,
+          randomizeSteps: launch.activity === 'drill' && startPreferences.order === 'random',
         }),
         selection: launch.selection,
         scopeLabel: launch.scopeLabel,
