@@ -26,6 +26,7 @@ export interface FlagColourSample {
 export interface FlagConstructionDefinition {
   outline: FlagOutline
   colours: readonly FlagColour[]
+  primaryColours: readonly FlagColour[]
   samples: readonly FlagColourSample[]
 }
 
@@ -244,12 +245,59 @@ const palettes: Readonly<Partial<Record<CountryId, FlagPalette>>> = {
   ZW: { black: [0x000000], green: [0x006400], red: [0xd40000], white: [0xffffff], yellow: [0xffd200] }, // africa/zi.json
 }
 
+export type FlagBaseShape = { orientation?: 'vertical' | 'horizontal'; bands?: readonly { colour: FlagColour; ratio: number }[]; custom?: 'dominican' | 'equatorial-guinea' | 'montenegro' | 'fiji' | 'dominica' | 'uruguay'; primary?: readonly FlagColour[] }
+
+const baseShapes: Partial<Record<CountryId, FlagBaseShape>> = {
+  DO: { custom: 'dominican', primary: ['blue', 'white', 'red'] },
+  GQ: { custom: 'equatorial-guinea', primary: ['green', 'white', 'red', 'blue'] },
+  ME: { custom: 'montenegro', primary: ['yellow', 'red'] },
+  FJ: { custom: 'fiji', primary: ['blue', 'red', 'white'] },
+  DM: { custom: 'dominica', primary: ['green', 'yellow', 'white', 'black', 'red'] },
+  UY: { custom: 'uruguay', primary: ['blue', 'white', 'yellow'] },
+  AD: { orientation: 'vertical', bands: [{ colour: 'blue', ratio: 32 }, { colour: 'yellow', ratio: 36 }, { colour: 'red', ratio: 32 }] },
+  AF: { orientation: 'vertical', bands: [{ colour: 'black', ratio: 1 }, { colour: 'red', ratio: 1 }, { colour: 'green', ratio: 1 }] },
+  BO: { orientation: 'horizontal', bands: [{ colour: 'red', ratio: 1 }, { colour: 'yellow', ratio: 1 }, { colour: 'green', ratio: 1 }] },
+  BZ: { orientation: 'horizontal', bands: [{ colour: 'red', ratio: 1 }, { colour: 'blue', ratio: 8 }, { colour: 'red', ratio: 1 }] },
+  CR: { orientation: 'horizontal', bands: [{ colour: 'blue', ratio: 1 }, { colour: 'white', ratio: 1 }, { colour: 'red', ratio: 2 }, { colour: 'white', ratio: 1 }, { colour: 'blue', ratio: 1 }] },
+  EC: { orientation: 'horizontal', bands: [{ colour: 'yellow', ratio: 2 }, { colour: 'blue', ratio: 1 }, { colour: 'red', ratio: 1 }] },
+  EG: { orientation: 'horizontal', bands: [{ colour: 'red', ratio: 1 }, { colour: 'white', ratio: 1 }, { colour: 'black', ratio: 1 }] },
+  ES: { orientation: 'horizontal', bands: [{ colour: 'red', ratio: 1 }, { colour: 'yellow', ratio: 2 }, { colour: 'red', ratio: 1 }] },
+  GT: { orientation: 'vertical', bands: [{ colour: 'blue', ratio: 1 }, { colour: 'white', ratio: 1 }, { colour: 'blue', ratio: 1 }] },
+  HR: { orientation: 'horizontal', bands: [{ colour: 'red', ratio: 1 }, { colour: 'white', ratio: 1 }, { colour: 'blue', ratio: 1 }] },
+  HT: { orientation: 'horizontal', bands: [{ colour: 'blue', ratio: 1 }, { colour: 'red', ratio: 1 }] },
+  MD: { orientation: 'vertical', bands: [{ colour: 'blue', ratio: 1 }, { colour: 'yellow', ratio: 1 }, { colour: 'red', ratio: 1 }] },
+  MT: { orientation: 'vertical', bands: [{ colour: 'white', ratio: 1 }, { colour: 'red', ratio: 1 }] },
+  MX: { orientation: 'vertical', bands: [{ colour: 'green', ratio: 1 }, { colour: 'white', ratio: 1 }, { colour: 'red', ratio: 1 }] },
+  NI: { orientation: 'horizontal', bands: [{ colour: 'blue', ratio: 1 }, { colour: 'white', ratio: 1 }, { colour: 'blue', ratio: 1 }] },
+  PE: { orientation: 'vertical', bands: [{ colour: 'red', ratio: 1 }, { colour: 'white', ratio: 1 }, { colour: 'red', ratio: 1 }] },
+  PT: { orientation: 'vertical', bands: [{ colour: 'green', ratio: 2 }, { colour: 'red', ratio: 3 }] },
+  PY: { orientation: 'horizontal', bands: [{ colour: 'red', ratio: 1 }, { colour: 'white', ratio: 1 }, { colour: 'blue', ratio: 1 }] },
+  RS: { orientation: 'horizontal', bands: [{ colour: 'red', ratio: 1 }, { colour: 'blue', ratio: 1 }, { colour: 'white', ratio: 1 }] },
+  SI: { orientation: 'horizontal', bands: [{ colour: 'white', ratio: 1 }, { colour: 'blue', ratio: 1 }, { colour: 'red', ratio: 1 }] },
+  SK: { orientation: 'horizontal', bands: [{ colour: 'white', ratio: 1 }, { colour: 'blue', ratio: 1 }, { colour: 'red', ratio: 1 }] },
+  SM: { orientation: 'horizontal', bands: [{ colour: 'white', ratio: 1 }, { colour: 'blue', ratio: 1 }] },
+  SV: { orientation: 'horizontal', bands: [{ colour: 'blue', ratio: 1 }, { colour: 'white', ratio: 1 }, { colour: 'blue', ratio: 1 }] },
+  UG: { orientation: 'horizontal', bands: [{ colour: 'black', ratio: 1 }, { colour: 'yellow', ratio: 1 }, { colour: 'red', ratio: 1 }, { colour: 'black', ratio: 1 }, { colour: 'yellow', ratio: 1 }, { colour: 'red', ratio: 1 }] },
+  VA: { orientation: 'vertical', bands: [{ colour: 'yellow', ratio: 1 }, { colour: 'white', ratio: 1 }] },
+}
+
 export function getFlagConstructionDefinition(countryId: CountryId): FlagConstructionDefinition | undefined {
   const palette = Object.prototype.hasOwnProperty.call(palettes, countryId) ? palettes[countryId] : undefined
   if (!palette) return undefined
-
   const outline = countryId === 'NP' ? 'pennant' : countryId === 'CH' || countryId === 'VA' ? 'square' : 'rectangle'
   const colours = (Object.keys(FLAG_COLOURS) as FlagColour[]).filter(colour => palette[colour])
+  const primaryColours = baseShapes[countryId] ? baseShapes[countryId]!.primary ?? colours.filter(colour => baseShapes[countryId]!.bands?.some(band => band.colour === colour)) : colours
   const samples = colours.flatMap(colour => (palette[colour] ?? []).map(rgb => ({ colour, rgb })))
-  return { outline, colours, samples }
+  return { outline, colours, primaryColours, samples }
+}
+
+export function getFlagConstructionBaseShape(countryId: CountryId): FlagBaseShape | undefined {
+  return baseShapes[countryId]
+}
+
+export function classifyFlagConstructionGuess(countryId: CountryId, colour: FlagColour, mode: 'primary' | 'all'): 'answer' | 'emblem-detail' | 'absent' {
+  const definition = getFlagConstructionDefinition(countryId)
+  if (!definition) return 'absent'
+  if ((mode === 'all' ? definition.colours : definition.primaryColours).includes(colour)) return 'answer'
+  return mode === 'primary' && definition.colours.includes(colour) ? 'emblem-detail' : 'absent'
 }

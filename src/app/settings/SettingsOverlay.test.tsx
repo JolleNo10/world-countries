@@ -104,6 +104,7 @@ describe('Settings World Countries full-data transfer', () => {
       worldCountriesIncludedEntityGroups: ['territories'],
       worldCountriesFuzzyAnswerMatching: false,
       worldCountriesNewItemsPerSet: 'all',
+      worldCountriesFlagColours: 'primary',
       offlineMode: false,
       masteryLatencyFactor: 2,
     }))
@@ -124,6 +125,7 @@ describe('Settings World Countries full-data transfer', () => {
       worldCountriesIncludedEntityGroups: ['territories'],
       worldCountriesFuzzyAnswerMatching: false,
       worldCountriesNewItemsPerSet: 'all',
+      worldCountriesFlagColours: 'primary',
       offlineMode: false,
       answerMode: 'typing',
     }, new Date(2026, 7, 16, 12))

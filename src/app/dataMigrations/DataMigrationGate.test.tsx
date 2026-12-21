@@ -283,7 +283,7 @@ describe('full-data restore recovery', () => {
 
     const backup = {
       ...memoTransfer,
-      settings: { ...memoTransfer.settings, worldCountriesIncludedEntityGroups: ['territories', 'unknown'] },
+      settings: { ...memoTransfer.settings, worldCountriesIncludedEntityGroups: ['territories', 'unknown'], worldCountriesFlagColours: 'all' },
     }
     await restoreFullData(parseWorldCountriesData(JSON.stringify(backup)))
 

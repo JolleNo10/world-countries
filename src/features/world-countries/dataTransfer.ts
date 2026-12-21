@@ -35,6 +35,7 @@ interface TransferSettings {
   worldCountriesIncludedEntityGroups: readonly string[]
   worldCountriesFuzzyAnswerMatching: boolean
   worldCountriesNewItemsPerSet: LearningSetMaximum
+  worldCountriesFlagColours?: 'primary' | 'all'
   offlineMode: boolean
   answerMode: AnswerMode
 }
@@ -50,6 +51,7 @@ export async function exportWorldCountriesData(
     worldCountriesIncludedEntityGroups,
     worldCountriesFuzzyAnswerMatching,
     worldCountriesNewItemsPerSet,
+    worldCountriesFlagColours,
     offlineMode,
     answerMode,
   }: TransferSettings,
@@ -59,6 +61,7 @@ export async function exportWorldCountriesData(
     worldCountriesIncludedEntityGroups: [...worldCountriesIncludedEntityGroups],
     worldCountriesFuzzyAnswerMatching,
     worldCountriesNewItemsPerSet,
+    worldCountriesFlagColours,
     offlineMode,
     answerMode,
   }
@@ -187,18 +190,20 @@ function parseSettings(value: unknown): TransferSettings {
     worldCountriesIncludedEntityGroups: groups,
     worldCountriesFuzzyAnswerMatching,
     worldCountriesNewItemsPerSet,
+    worldCountriesFlagColours,
     offlineMode,
     answerMode,
   } = value
   if (!Array.isArray(groups) || !groups.every(group => typeof group === 'string')
     || typeof worldCountriesFuzzyAnswerMatching !== 'boolean' || typeof offlineMode !== 'boolean'
-    || !isVersionOneLearningSetMaximum(worldCountriesNewItemsPerSet) || !isAnswerMode(answerMode)) {
+    || !isVersionOneLearningSetMaximum(worldCountriesNewItemsPerSet) || (worldCountriesFlagColours !== undefined && worldCountriesFlagColours !== 'primary' && worldCountriesFlagColours !== 'all') || !isAnswerMode(answerMode)) {
     throw new Error('The backup contains invalid application settings.')
   }
   return {
     worldCountriesIncludedEntityGroups: groups,
     worldCountriesFuzzyAnswerMatching,
     worldCountriesNewItemsPerSet,
+    ...(worldCountriesFlagColours === undefined ? {} : { worldCountriesFlagColours }),
     offlineMode,
     answerMode,
   }

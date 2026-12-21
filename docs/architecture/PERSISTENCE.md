@@ -74,7 +74,7 @@ Architecturally significant groups are:
 | Owner | Keys/state |
 | --- | --- |
 | `core/ui` | `world-countries-answer-mode` and `world-countries-hide-options` hold answer preferences. |
-| `app/settings` | `world-countries-settings` holds offline mode, fuzzy matching, raw included entity-group strings, the maximum new items per Set (`3`, `4`, `5`, or `all`), active `sessionUnmasteredShare`, and legacy `masteryLatencyFactor`. |
+| `app/settings` | `world-countries-settings` holds offline mode, fuzzy matching, raw included entity-group strings, the default-primary `worldCountriesFlagColours` preference (omitted when default for legacy canonical restore compatibility), the maximum new items per Set (`3`, `4`, `5`, or `all`), active `sessionUnmasteredShare`, and legacy `masteryLatencyFactor`. |
 | `app/dataMigrations` | `world-countries-data-model-version` holds the application-wide logical user-data version. |
 | World Countries | `world-countries-world-metadata`, `world-countries-continent-metadata`, `world-countries-subregion-metadata`, `world-countries-subregion-learning`, `world-countries-subregion-learning-membership`, `world-countries-recite-progress`, `world-countries-drill-preferences`, and `world-countries-journey-preference`. |
 

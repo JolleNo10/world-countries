@@ -136,7 +136,7 @@ unrelated fallback flags would remove the visual comparison this mode tests.
 The existing flag selection direction, scoring and retry lifecycle serve both
 Match Flags and Similar Flags.
 
-Construct the Flag owns a Quiz-local answer catalog keyed by canonical Country ID. Its curated colour families determine scoring and its samples map the bundled artwork to progressive colour reveals. Treating each SVG paint value as a separate answer would make grading depend on shading and artwork implementation. The run snapshots eligible targets and their definitions. A wrong guess or reveal counts as a miss, and advancement is explicit after resolution.
+Construct the Flag owns a Quiz-local answer catalog keyed by canonical Country ID. Its curated colour families determine scoring and its samples map bundled artwork to progressive colour reveals. The default run asks for primary flag colours; emblem-only colours are neutral and do not affect score or completion. The optional Include emblem colours setting restores the full-colour challenge, and the run snapshots that setting with eligible targets. Declarative base-shape previews hide emblem details where needed, while full-art flags retain their raster preview with emblem-only colour families masked until primary colours are complete. Treating each SVG paint value as a separate answer would make grading depend on shading and artwork implementation. A wrong primary guess or explicit reveal counts as a miss, and advancement is explicit after resolution.
 
 Neighbours has a Practice-owned multi-answer session because one target
 accepts multiple Countries. The shared World-wide Subregion scope supplies

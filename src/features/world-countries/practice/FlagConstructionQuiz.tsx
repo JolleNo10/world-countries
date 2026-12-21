@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { WorldCountriesAnswerFeedback, type WorldCountriesAnswerFeedbackResult } from '@/features/world-countries/ui/WorldCountriesAnswerFeedback'
 import { CountryFlag } from '@/features/world-countries/ui/CountryFlag'
-import { FLAG_COLOURS, FLAG_OUTLINES, type FlagColour, type FlagOutline } from './flagConstructionCatalog'
+import type { CountryId } from '@/features/world-countries/data/countries'
+import { classifyFlagConstructionGuess, getFlagConstructionBaseShape, FLAG_COLOURS, FLAG_OUTLINES, type FlagColour, type FlagOutline } from './flagConstructionCatalog'
 import { loadFlagRaster, renderFlagPixels, type FlagRaster } from './flagConstructionPixels'
 import type { FlagConstructionRun, FlagConstructionTarget } from './flagConstructionRun'
 import { QuizResultsFrame } from './QuizResultsFrame'
@@ -15,17 +16,19 @@ interface Draft {
   missed: boolean
   revealed: boolean
   feedback: WorldCountriesAnswerFeedbackResult | null
+  detail: string | null
 }
 
-const initialDraft: Draft = { outlineFound: false, guessedColours: [], missed: false, revealed: false, feedback: null }
+const initialDraft: Draft = { outlineFound: false, guessedColours: [], missed: false, revealed: false, feedback: null, detail: null }
 type RasterState = { status: 'loading' | 'error' } | { status: 'ready'; raster: FlagRaster }
 
-export function FlagConstructionQuestion({ challengeLabel, target, scope, position, total, correctCount, onAdvance, onExit }: {
+export function FlagConstructionQuestion({ challengeLabel, target, scope, position, total, colourMode, correctCount, onAdvance, onExit }: {
   challengeLabel: string
   target: FlagConstructionTarget
   scope: string
   position: number
   total: number
+  colourMode: 'primary' | 'all'
   correctCount: number
   onAdvance: (correct: boolean) => void
   onExit: () => void
@@ -34,8 +37,9 @@ export function FlagConstructionQuestion({ challengeLabel, target, scope, positi
   const [loadAttempt, setLoadAttempt] = useState(0)
   const [rasterState, setRasterState] = useState<RasterState>({ status: 'loading' })
   const { outline, colours, samples } = target.definition
-  const found = new Set(draft.guessedColours.filter(colour => colours.includes(colour)))
-  const complete = found.size === colours.length
+  const answerColours = colourMode === 'primary' ? target.definition.primaryColours : colours
+  const found = new Set(draft.guessedColours.filter(colour => answerColours.includes(colour)))
+  const complete = found.size === answerColours.length
   const resolved = draft.revealed || complete
   const correct = complete && !draft.missed
   const firstColour = useRef<HTMLButtonElement>(null)
@@ -71,12 +75,17 @@ export function FlagConstructionQuestion({ challengeLabel, target, scope, positi
   function guessColour(colour: FlagColour) {
     setDraft(current => {
       if (current.revealed || current.guessedColours.includes(colour) ||
-        colours.every(candidate => current.guessedColours.includes(candidate))) return current
-      const present = colours.includes(colour)
+        answerColours.every(candidate => current.guessedColours.includes(candidate))) return current
+      const guess = classifyFlagConstructionGuess(target.id, colour, colourMode)
+      if (guess === 'emblem-detail') {
+        return { ...current, feedback: null, detail: FLAG_COLOURS[colour].label + ' is an emblem colour and does not count in this mode.' }
+      }
+      const present = guess === 'answer'
       return {
         ...current,
         guessedColours: [...current.guessedColours, colour],
         missed: current.missed || !present,
+        detail: null,
         feedback: {
           outcome: present ? 'exact' : 'incorrect',
           canonicalAnswer: FLAG_COLOURS[colour].label + ' is on the flag.',
@@ -103,10 +112,11 @@ export function FlagConstructionQuestion({ challengeLabel, target, scope, positi
   return (
     <QuizSessionFrame challenge={challengeLabel} scope={scope} position={position} total={total}
       completed={position - 1 + Number(resolved)} correct={correctCount + Number(resolved && correct)}
-      scoringRule="Find the outline and every colour without wrong guesses or revealing the flag to earn a correct answer."
+      scoringRule={colourMode === 'primary' ? "Find the outline and primary flag colours without wrong guesses or revealing the flag to earn a correct answer." : "Find the outline and every colour without wrong guesses or revealing the flag to earn a correct answer."}
       onExit={onExit}>
       <h1 ref={heading} tabIndex={-1} id="flag-construction-country" className="text-center text-3xl font-bold text-zinc-100">{target.name}</h1>
       {answerFeedback}
+      {!resolved && draft.detail && <p role="status" className="text-center text-sm text-zinc-300">{draft.detail}</p>}
       {resolved ? (
         <div className="space-y-4 rounded-xl border border-zinc-800 p-4 text-center">
           <CountryFlag countryId={target.id} alt={target.name + ' flag'} className="h-48 w-full" />
@@ -126,7 +136,7 @@ export function FlagConstructionQuestion({ challengeLabel, target, scope, positi
         </fieldset>
       ) : rasterState.status === 'ready' ? (
         <>
-          <FlagPreview raster={rasterState.raster} colours={colours} found={found} />
+          <FlagPreview raster={rasterState.raster} countryId={target.id} colourMode={colourMode} colours={colours} samples={samples} found={found} />
           <fieldset className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <legend className="mb-3 text-sm font-semibold text-zinc-200">Which colours are on the flag?</legend>
             {(Object.keys(FLAG_COLOURS) as FlagColour[]).map((colour, index) => {
@@ -160,19 +170,69 @@ export function FlagConstructionQuestion({ challengeLabel, target, scope, positi
   )
 }
 
-function FlagPreview({ raster, colours, found }: {
+function FlagPreview({ raster, countryId, colourMode, colours, samples, found }: {
   raster: FlagRaster
+  countryId: CountryId
+  colourMode: 'primary' | 'all'
   colours: readonly FlagColour[]
+  samples: readonly { colour: FlagColour; rgb: number }[]
   found: ReadonlySet<FlagColour>
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
     const context = canvas.current?.getContext('2d')
     if (!context) return
+    const shape = colourMode === 'primary' ? getFlagConstructionBaseShape(countryId) : undefined
+    if (shape?.custom) {
+      const fillFor = (colour: FlagColour) => {
+        const rgb = samples.find(sample => sample.colour === colour)?.rgb
+        return found.has(colour) && rgb !== undefined ? '#' + rgb.toString(16).padStart(6, '0') : '#64748b'
+      }
+      const w = raster.width, h = raster.height
+      if (shape.custom === 'fiji' || shape.custom === 'dominica' || shape.custom === 'uruguay') {
+        const output = context.createImageData(w, h)
+        renderFlagPixels(raster.pixels, raster.labels, colours, found, output.data)
+        context.putImageData(output, 0, 0)
+        if (shape.custom === 'fiji') { context.fillStyle = fillFor('blue'); context.fillRect(w * 0.55, 0, w * 0.45, h) }
+        if (shape.custom === 'dominica') { context.fillStyle = fillFor('red'); context.beginPath(); context.arc(w / 2, h / 2, h * 0.14, 0, Math.PI * 2); context.fill() }
+        return
+      }
+      context.clearRect(0, 0, w, h)
+      if (shape.custom === 'montenegro') {
+        context.fillStyle = fillFor('yellow'); context.fillRect(0, 0, w, h)
+        context.fillStyle = fillFor('red'); context.fillRect(h * 0.05, h * 0.05, w - h * 0.1, h * 0.9)
+        return
+      }
+      if (shape.custom === 'equatorial-guinea') {
+        const hs = [fillFor('green'), fillFor('white'), fillFor('red')]
+        hs.forEach((fill, i) => { context.fillStyle = fill; context.fillRect(0, i * h / 3, w, h / 3 + 1) })
+        context.fillStyle = fillFor('blue'); context.beginPath(); context.moveTo(0, 0); context.lineTo(w * 0.25, h / 2); context.lineTo(0, h); context.closePath(); context.fill()
+        return
+      }
+      if (shape.custom === 'dominican') {
+        context.fillStyle = fillFor('white'); context.fillRect(0, 0, w, h)
+        context.fillStyle = fillFor('blue'); context.fillRect(0, 0, w * 0.433, h * 0.4); context.fillRect(w * 0.567, h * 0.6, w * 0.433, h * 0.4)
+        context.fillStyle = fillFor('red'); context.fillRect(w * 0.567, 0, w * 0.433, h * 0.4); context.fillRect(0, h * 0.6, w * 0.433, h * 0.4)
+        return
+      }
+    }
+    if (shape?.bands) {
+      context.clearRect(0, 0, raster.width, raster.height)
+      const total = shape.bands.reduce((sum, band) => sum + band.ratio, 0)
+      let cursor = 0
+      shape.bands.forEach(band => {
+        const rgb = samples.find(sample => sample.colour === band.colour)?.rgb
+        const fill = found.has(band.colour) && rgb !== undefined ? '#' + rgb.toString(16).padStart(6, '0') : '#64748b'
+        context.fillStyle = fill
+        if (shape.orientation === 'vertical') { const width = raster.width * band.ratio / total; context.fillRect(cursor, 0, width + 1, raster.height); cursor += width }
+        else { const height = raster.height * band.ratio / total; context.fillRect(0, cursor, raster.width, height + 1); cursor += height }
+      })
+      return
+    }
     const output = context.createImageData(raster.width, raster.height)
     renderFlagPixels(raster.pixels, raster.labels, colours, found, output.data)
     context.putImageData(output, 0, 0)
-  }, [colours, found, raster])
+  }, [colourMode, colours, countryId, found, raster, samples])
   return <canvas ref={canvas} width={raster.width} height={raster.height} role="img"
     aria-label={found.size ? 'Flag preview showing ' + [...found].map(colour => FLAG_COLOURS[colour].label).join(', ') : 'Uncoloured flag outline'}
     className="mx-auto block h-auto"
@@ -196,7 +256,7 @@ export function FlagConstructionResults({ challengeLabel, run, answers, onRetryM
         <ul className="space-y-2">
           {missed.map(target => <li key={target.id} className="flex gap-3 rounded-lg border border-zinc-800 p-3 text-sm text-zinc-300">
             <CountryFlag countryId={target.id} alt="" className="h-6 w-10 shrink-0" />
-            <span>{target.name} · {FLAG_OUTLINES[target.definition.outline]} · {target.definition.colours.map(colour => FLAG_COLOURS[colour].label).join(', ')}</span>
+            <span>{target.name} · {FLAG_OUTLINES[target.definition.outline]} · {(run.colourMode === 'primary' ? target.definition.primaryColours : target.definition.colours).map(colour => FLAG_COLOURS[colour].label).join(', ')}</span>
           </li>)}
         </ul>
       </section>}

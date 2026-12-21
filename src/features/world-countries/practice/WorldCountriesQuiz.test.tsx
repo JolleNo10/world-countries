@@ -210,6 +210,7 @@ describe('World Countries Quiz', () => {
       putImageData: (output: ImageData) => outputs.push(output.data),
     } as unknown as CanvasRenderingContext2D)
     const france = countries.find(country => country.id === 'FR')!
+    localStorage.setItem('world-countries-settings', JSON.stringify({ worldCountriesFlagColours: 'all' }))
     const mount = renderQuiz([france])
     selectQuizType(mount, 'construct-the-flag')
     startQuiz(mount)
@@ -247,6 +248,30 @@ describe('World Countries Quiz', () => {
     clickButton(mount, 'See results')
     expect(mount.textContent).toContain('1 / 1 correct')
     expect(mount.textContent).not.toContain('Retry missed')
+  })
+
+  it('ignores Mexico emblem details in primary mode and scores the base flag', async () => {
+    vi.spyOn(flagPixels, 'loadFlagRaster').mockResolvedValue({ width: 3, height: 1, pixels: new Uint8ClampedArray([0, 104, 71, 255, 255, 255, 255, 255, 206, 17, 38, 255]), labels: new Uint8Array([1, 2, 3]) })
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ createImageData: () => ({ data: new Uint8ClampedArray(12) }), putImageData: () => undefined, clearRect: () => undefined, fillRect: () => undefined, set fillStyle(_value: string) {} } as unknown as CanvasRenderingContext2D)
+    const mexico = countries.find(country => country.id === 'MX')!
+    const mount = renderQuiz([mexico])
+    selectQuizType(mount, 'construct-the-flag')
+    startQuiz(mount)
+    await act(async () => clickButton(mount, 'Rectangle'))
+    expect(mount.querySelector('[aria-label="Quiz progress"]')?.textContent).toContain('Answered0 / 1')
+    expect(mount.querySelector('canvas')).not.toBeNull()
+    clickButton(mount, 'Blue')
+    clickButton(mount, 'Brown')
+    expect(mount.querySelector('[role="status"]')?.textContent).toBe('Brown is an emblem colour and does not count in this mode.')
+    expect(mount.querySelector('[aria-label="Quiz progress"]')?.textContent).toContain('Answered0 / 1')
+    expect(mount.textContent).not.toContain('Completed with a miss')
+    clickButton(mount, 'Green')
+    clickButton(mount, 'Red')
+    clickButton(mount, 'White')
+    expect(mount.querySelector('canvas')).toBeNull()
+    expect(mount.querySelector('img[alt="Mexico flag"]')).not.toBeNull()
+    clickButton(mount, 'See results')
+    expect(mount.textContent).toContain('1 / 1 correct')
   })
 
   it('counts revealing before choosing an outline as a miss', () => {

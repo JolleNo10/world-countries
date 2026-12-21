@@ -14,6 +14,7 @@ export interface FlagConstructionTarget {
 export interface FlagConstructionRun {
   scopeLabel: string
   targets: readonly FlagConstructionTarget[]
+  colourMode: 'primary' | 'all'
 }
 
 export function getFlagConstructionTargets(countries: readonly Country[]): FlagConstructionTarget[] {
@@ -31,9 +32,11 @@ export function createFlagConstructionRun(
   targets: readonly FlagConstructionTarget[],
   scopeLabel: string,
   count: PracticeQuestionCount,
+  colourMode: 'primary' | 'all' = 'primary',
 ): FlagConstructionRun {
   return {
     scopeLabel,
+    colourMode,
     targets: shuffleItems(targets).slice(0, count === 'all' ? targets.length : count),
   }
 }

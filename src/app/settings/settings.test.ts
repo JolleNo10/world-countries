@@ -39,12 +39,13 @@ describe('default settings', () => {
       worldCountriesFuzzyAnswerMatching: true,
       worldCountriesNewItemsPerSet: 3,
       worldCountriesIncludedEntityGroups: [],
+      worldCountriesFlagColours: 'primary',
     }
 
     expect(loadSettings()).toEqual(defaults)
     expect(getItem.mock.calls).toEqual([['world-countries-settings']])
     saveSettings(loadSettings())
-    expect(JSON.parse(localStorage.getItem('world-countries-settings')!)).toEqual(defaults)
+    expect(JSON.parse(localStorage.getItem('world-countries-settings')!)).toEqual({ masteryLatencyFactor: 1.4, offlineMode: false, sessionUnmasteredShare: 0.5, worldCountriesFuzzyAnswerMatching: true, worldCountriesNewItemsPerSet: 3, worldCountriesIncludedEntityGroups: [] })
     expect(localStorage.getItem('major-settings')).toBe(memo)
     expect(localStorage.getItem('major-pi-answer-size')).toBe('10')
   })
@@ -68,7 +69,7 @@ describe('default settings', () => {
 
     expect(loadSettings()).toEqual(settings)
     saveSettings(loadSettings())
-    expect(JSON.parse(localStorage.getItem('world-countries-settings')!)).toEqual(settings)
+    expect(loadSettings()).toEqual(settings)
   })
 
   it('round-trips the pre-change canonical settings representation exactly', () => {

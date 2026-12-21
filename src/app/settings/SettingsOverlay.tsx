@@ -52,6 +52,7 @@ export function SettingsOverlay({ onClose, pwa, answerMode, onRestoreSuspensionC
         worldCountriesIncludedEntityGroups: settings.worldCountriesIncludedEntityGroups,
         worldCountriesFuzzyAnswerMatching: settings.worldCountriesFuzzyAnswerMatching,
         worldCountriesNewItemsPerSet: settings.worldCountriesNewItemsPerSet,
+        worldCountriesFlagColours: settings.worldCountriesFlagColours,
         offlineMode: settings.offlineMode,
         answerMode,
       }, exportedAt)
@@ -213,6 +214,19 @@ export function SettingsOverlay({ onClose, pwa, answerMode, onRestoreSuspensionC
         </p>
       )}
           <SettingsGroup label="World Countries">
+          <section>
+            <h3 className="font-semibold text-zinc-100">Flag colours</h3>
+            <p className="mt-1 text-sm text-zinc-500">Choose whether Construct the Flag asks about the main flag design or every colour, including emblems.</p>
+            <div className="mt-3 flex gap-2" role="group" aria-label="Flag colours">
+              {(['primary', 'all'] as const).map(mode => <button key={mode} type="button"
+                aria-pressed={settings.worldCountriesFlagColours === mode}
+                onClick={() => update({ worldCountriesFlagColours: mode })}
+                className={`rounded-lg border px-3 py-2 text-sm font-semibold ${settings.worldCountriesFlagColours === mode ? 'border-cyan-500 bg-cyan-500/15 text-cyan-200' : 'border-zinc-700 bg-zinc-900 text-zinc-400'}`}>
+                {mode === 'primary' ? 'Primary colours only' : 'Include emblem colours'}
+              </button>)}
+            </div>
+          </section>
+
           <section>
             <h3 className="font-semibold text-zinc-100">Primary Country set</h3>
             <p className="mt-1 text-sm text-zinc-500">UN Member States ({UN_MEMBER_COUNTRY_IDS.length}) are always included. Add optional geopolitical groups below.</p>

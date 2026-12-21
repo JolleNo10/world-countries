@@ -20,6 +20,7 @@ export interface Settings {
   worldCountriesNewItemsPerSet: LearningSetMaximum
   // Optional canonical geopolitical groups added to the default UN Member State set.
   worldCountriesIncludedEntityGroups: readonly string[]
+  worldCountriesFlagColours: 'primary' | 'all'
 }
 
 export const SETTINGS_STORAGE_KEY = 'world-countries-settings'
@@ -31,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   worldCountriesFuzzyAnswerMatching: true,
   worldCountriesNewItemsPerSet: 3,
   worldCountriesIncludedEntityGroups: [],
+  worldCountriesFlagColours: 'primary',
 }
 
 export const WORLD_COUNTRIES_NEW_ITEMS_PER_SET_OPTIONS: LearningSetMaximum[] = [3, 4, 5, 'all']
@@ -55,6 +57,7 @@ function canonicalSettings(stored: Partial<Settings> | null): Settings {
     worldCountriesFuzzyAnswerMatching,
     worldCountriesNewItemsPerSet,
     worldCountriesIncludedEntityGroups,
+    worldCountriesFlagColours,
   } = stored ?? {}
 
   return {
@@ -70,6 +73,7 @@ function canonicalSettings(stored: Partial<Settings> | null): Settings {
       : DEFAULT_SETTINGS.worldCountriesFuzzyAnswerMatching,
     worldCountriesNewItemsPerSet: normalizeWorldCountriesNewItemsPerSet(worldCountriesNewItemsPerSet),
     worldCountriesIncludedEntityGroups: normalizePersistedEntityGroupIds(worldCountriesIncludedEntityGroups),
+    worldCountriesFlagColours: worldCountriesFlagColours === 'all' ? 'all' : 'primary',
   }
 }
 
@@ -88,7 +92,10 @@ export function loadSettings(): Settings {
 }
 
 export function serializeSettings(settings: Settings): string {
-  return JSON.stringify(canonicalSettings(settings))
+  const canonical = canonicalSettings(settings)
+  const stored = { ...canonical } as Partial<Settings>
+  if (canonical.worldCountriesFlagColours === DEFAULT_SETTINGS.worldCountriesFlagColours) delete stored.worldCountriesFlagColours
+  return JSON.stringify(stored)
 }
 
 export function saveSettings(settings: Settings): void {

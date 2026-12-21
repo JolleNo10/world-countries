@@ -185,7 +185,7 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
     if (setupQuestionTargetCount === 0 || !isPracticeQuestionCountValid(normalizedQuestionCount, setupQuestionTargetCount)) return
     const scopeLabel = getQuizScopeSummary(normalizedSelection, activeCountries, selectionMetadata, worldOrder)
     if (quizType === 'construct-the-flag') {
-      const run = createFlagConstructionRun(flagConstructionTargets, scopeLabel, normalizedQuestionCount)
+      const run = createFlagConstructionRun(flagConstructionTargets, scopeLabel, normalizedQuestionCount, settings.worldCountriesFlagColours)
       if (run.targets.length === 0) return
       setActiveRun({ type: 'construct-the-flag', run, answers: [] })
     } else if (quizSkill) {
@@ -199,7 +199,7 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
     }
     setPhase('session')
     setHoveredGroupId(null)
-  }, [activeCountries, flagConstructionTargets, flagOptionMode, normalizedQuestionCount, quizSkill, quizType, selectionMetadata, settings.worldCountriesFuzzyAnswerMatching, setupQuestionTargetCount, setupScopeCountries, normalizedSelection, worldOrder])
+  }, [activeCountries, flagConstructionTargets, flagOptionMode, normalizedQuestionCount, quizSkill, quizType, selectionMetadata, settings.worldCountriesFuzzyAnswerMatching, settings.worldCountriesFlagColours, setupQuestionTargetCount, setupScopeCountries, normalizedSelection, worldOrder])
 
   const recallRun = activeRun?.type === 'recall' ? activeRun.run : null
   const submitAnswer = useCallback((answer: PracticeRecallAnswer) => {
@@ -263,7 +263,7 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
     } else if (activeRun.type === 'construct-the-flag') {
       const missed = activeRun.run.targets.filter((_, index) => !activeRun.answers[index])
       if (missed.length === 0) return
-      const run = createFlagConstructionRun(missed, activeRun.run.scopeLabel, 'all')
+      const run = createFlagConstructionRun(missed, activeRun.run.scopeLabel, 'all', activeRun.run.colourMode)
       setActiveRun({ type: 'construct-the-flag', run, answers: [] })
     } else {
       const missedTargetIds = summarizeNeighboursRun(activeRun.run, activeRun.session).imperfectTargetIds
@@ -320,7 +320,7 @@ export function WorldCountriesQuiz({ answerMode: _answerMode, onExit, returnLabe
     const challengeLabel = QUIZ_TYPE_DEFINITIONS[activeRun.type].label
     const index = activeRun.answers.length
     const target = activeRun.run.targets[index]
-    if (phase === 'session' && target) return <FlagConstructionQuestion key={target.id} challengeLabel={challengeLabel} target={target} scope={activeRun.run.scopeLabel} position={index + 1} total={activeRun.run.targets.length} correctCount={activeRun.answers.filter(Boolean).length} onAdvance={correct => advanceFlag(index, correct)} onExit={changeSetup} />
+    if (phase === 'session' && target) return <FlagConstructionQuestion key={target.id} challengeLabel={challengeLabel} target={target} scope={activeRun.run.scopeLabel} position={index + 1} total={activeRun.run.targets.length} colourMode={activeRun.run.colourMode} correctCount={activeRun.answers.filter(Boolean).length} onAdvance={correct => advanceFlag(index, correct)} onExit={changeSetup} />
     if (phase === 'results') return <FlagConstructionResults challengeLabel={challengeLabel} run={activeRun.run} answers={activeRun.answers} onRetryMissed={retryMissed} onNewQuiz={startNewQuiz} onChangeSetup={changeSetup} />
   }
   if (phase === 'session' && activeRun?.type === 'recall') return <VoiceAnswerSession scope={setupScopeCountries}><RecallQuizSession challengeLabel={activeRun.challengeLabel} run={activeRun.run} session={activeRun.session} fuzzyMatching={activeRun.run.fuzzyMatching} correctCount={activeRun.answers.filter(answer => isPracticeRecallCorrect(answer.outcome)).length} answeredCount={activeRun.answers.length} onAnswer={submitAnswer} onAdvance={advanceQuiz} onExit={changeSetup} /></VoiceAnswerSession>
