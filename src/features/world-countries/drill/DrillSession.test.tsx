@@ -117,6 +117,10 @@ describe('DrillSession map presentation', () => {
 
     expect(mount.querySelector('[data-world-countries-task-progress]')).toBeNull()
     expect(mount.querySelector('[data-world-countries-task][data-world-countries-task-presentation="standard"]')).not.toBeNull()
+    const exitButton = mount.querySelector<HTMLButtonElement>('[aria-label="Exit Drill"]')
+    expect(exitButton).not.toBeNull()
+    act(() => exitButton?.click())
+    expect(onExit).toHaveBeenCalledOnce()
     renderRightRail(railMount)
     expect(railMount.textContent).toContain('Country 1 / 2')
     expect(railMount.textContent).not.toContain('Location → Country')
@@ -125,11 +129,6 @@ describe('DrillSession map presentation', () => {
       mount.querySelector<HTMLButtonElement>('[aria-label="Expand map"]')?.click()
       await Promise.resolve()
     })
-
-    const exitButton = [...mount.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Exit Drill'))
-    expect(exitButton?.textContent).toContain('Exit Drill')
-    act(() => exitButton?.click())
-    expect(onExit).toHaveBeenCalledOnce()
 
     const taskPrompt = mount.querySelector('[data-world-countries-task]')
     const progressCard = mount.querySelector('[data-world-countries-task-progress]')
@@ -725,7 +724,7 @@ describe('DrillSession map presentation', () => {
       }))
     })
 
-    await act(async () => mount.querySelector<HTMLButtonElement>('button:not([aria-label="Expand map"])')?.click())
+    await act(async () => mount.querySelector<HTMLButtonElement>('[data-task-dock] button')?.click())
     expect(onContinueStep).not.toHaveBeenCalled()
     await act(async () => vi.advanceTimersByTime(499))
     expect(onContinueStep).not.toHaveBeenCalled()

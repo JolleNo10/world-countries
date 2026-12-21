@@ -17,6 +17,7 @@ export interface WorldCountriesActivityTask {
   direction?: ReactNode
   cue: ReactNode
   sessionContext?: ReactNode
+  actions?: ReactNode
   answerKind?: WorldCountriesAnswerKind
   reviewReason?: ReactNode
   progress?: WorldCountriesActivityProgress
@@ -115,6 +116,7 @@ export function WorldCountriesTaskContext({ task }: {
             )}
           </div>
         </div>
+        {task.actions && <div className="mt-2 flex justify-end">{task.actions}</div>}
         {!expanded && progress && (
           <div data-world-countries-task-progress className="mt-2 min-w-0 text-left">
             <WorldCountriesSessionProgress progress={progress} variant="embedded" />

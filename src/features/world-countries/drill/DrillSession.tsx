@@ -164,12 +164,12 @@ export function DrillSession({
     direction: task.direction,
     cue: task.cue,
     sessionContext: (
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-zinc-300">{resolvedScopeLabel} {'\u00b7'} {getDrillModeDefinition(state.mode).label}</span>
-        <button type="button" onClick={onExit} className="shrink-0 rounded-md border border-zinc-700 px-2.5 py-1.5 text-xs font-semibold text-zinc-300 hover:border-zinc-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
-          Exit Drill
-        </button>
-      </div>
+      <span className="text-zinc-300">{resolvedScopeLabel} {'\u00b7'} {getDrillModeDefinition(state.mode).label}</span>
+    ),
+    actions: (
+      <button type="button" aria-label="Exit Drill" onClick={onExit} className="rounded-md border border-zinc-700 px-2.5 py-1.5 text-xs font-semibold text-zinc-300 hover:border-zinc-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500">
+        Exit Drill
+      </button>
     ),
     answerKind,
     progress: {
