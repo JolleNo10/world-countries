@@ -27,6 +27,14 @@ const vocabulary = countries.flatMap(place =>
 )
 
 export function collapseRepeatedPlaceName(text: string): string {
+  const words = normalizePlaceName(text).split(' ').filter(Boolean)
+  if (words.length === 0) return ''
+  if (words.length > 20 || text.length > 160) return ''
+  for (let size = 1; size * 4 <= words.length; size += 1) {
+    if (words.length % size !== 0) continue
+    if (words.every((word, index) => word === words[index % size])) return ''
+  }
+
   const input = compactName(text)
   if (vocabulary.some(entry => entry.key === input)) return text
 

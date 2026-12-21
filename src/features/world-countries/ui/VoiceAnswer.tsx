@@ -14,10 +14,12 @@ export function VoiceAnswer({ answerKind, answers, attempt, paused, onAnswer }: 
   const { names, hotwords, prompt } = useVoiceHotwords(answerKind, answers)
   const [enabled, setEnabled] = useVoiceSession()
   const [status, setStatus] = useState('')
+  const [notice, setNotice] = useState('')
   const [cycle, setCycle] = useState(0)
   const [covered, setCovered] = useState(false)
   const submit = useRef(onAnswer)
   useLayoutEffect(() => { submit.current = onAnswer })
+  useEffect(() => { setNotice('') }, [attempt, enabled])
   useEffect(() => {
     if (!enabled) return
     const check = () => setCovered(Boolean(document.querySelector('[aria-modal="true"]')) || document.hidden)
@@ -45,9 +47,12 @@ export function VoiceAnswer({ answerKind, answers, attempt, paused, onAnswer }: 
         if (request.signal.aborted) return
         const text = collapseRepeatedPlaceName(transcript)
         if (text) {
+          setNotice('')
           const answer = normalizeVoiceAnswer(text, answerKind, names)
           console.debug('Voice answer', { transcript, answer })
           submit.current(answer)
+        } else {
+          setNotice("Couldn't understand input. Try again.")
         }
         setCycle(value => value + 1)
       }).catch(failed)
@@ -62,7 +67,7 @@ export function VoiceAnswer({ answerKind, answers, attempt, paused, onAnswer }: 
         aria-label="Voice answers"
         aria-pressed={enabled}
         title={`Voice answers: ${state}`}
-        onClick={() => { setStatus(''); setEnabled(!enabled) }}
+        onClick={() => { setStatus(''); setNotice(''); setEnabled(!enabled) }}
         className={`inline-flex size-10 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-cyan-400 ${
           enabled && state !== 'Paused'
             ? 'bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25'
@@ -81,8 +86,8 @@ export function VoiceAnswer({ answerKind, answers, attempt, paused, onAnswer }: 
           )}
         </svg>
       </button>
-      <span role="status" className={!enabled && status ? 'max-w-20 leading-tight text-amber-300' : 'sr-only'}>
-        {enabled ? state : status}
+      <span role="status" className={notice || (!enabled && status) ? 'max-w-40 leading-tight text-amber-300' : 'sr-only'}>
+        {notice || (enabled ? state : status)}
       </span>
     </div>
   )
